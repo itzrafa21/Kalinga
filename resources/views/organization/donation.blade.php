@@ -61,6 +61,12 @@
       line-height: 1.45;
       max-width: 42rem;
     }
+    .page-top-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.65rem;
+    }
     .btn-primary, .btn-secondary, .btn-ghost, .btn-table {
       display: inline-flex;
       align-items: center;
@@ -383,9 +389,14 @@
         <div>
           <p>Run fundraising campaigns for your organization.</p>
         </div>
-        <a class="btn-primary" href="/donation/campaigns/create">
-          <i class="bi bi-plus-lg"></i> Create campaign
-        </a>
+        <div class="page-top-actions">
+          <a class="btn-secondary" href="/donation/campaigns/history">
+            <i class="bi bi-clock-history"></i> Campaign history
+          </a>
+          <a class="btn-primary" href="/donation/campaigns/create">
+            <i class="bi bi-plus-lg"></i> Create campaign
+          </a>
+        </div>
       </div>
 
       <section class="stats">

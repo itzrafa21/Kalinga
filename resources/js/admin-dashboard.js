@@ -1016,13 +1016,18 @@ async function loadOrganizationsData({ force = false } = {}) {
                     id: d.id,
                     ...d.data(),
                 }));
-                orgs.sort((a, b) =>
-                    String(a.name || a.orgName || "").localeCompare(
+                orgs.sort((a, b) => {
+                    const diff = compareCreatedAtDesc(
+                        a.createdAt || a.registeredAt || a.submittedAt,
+                        b.createdAt || b.registeredAt || b.submittedAt
+                    );
+                    if (diff !== 0) return diff;
+                    return String(a.name || a.orgName || "").localeCompare(
                         String(b.name || b.orgName || ""),
                         undefined,
                         { sensitivity: "base" }
-                    )
-                );
+                    );
+                });
                 return orgs;
             },
             { force, maxAgeMs: ADMIN_FRESH_MS }
@@ -1081,7 +1086,13 @@ function renderOrganizationsTable(list) {
         return;
     }
 
-    tbody.innerHTML = list
+    const sorted = [...list].sort((a, b) =>
+        compareCreatedAtDesc(
+            a.createdAt || a.registeredAt || a.submittedAt,
+            b.createdAt || b.registeredAt || b.submittedAt
+        )
+    );
+    tbody.innerHTML = sorted
         .map((org) => {
             const name = org.name || org.orgName || "Unnamed organization";
             const email = org.email || "—";
@@ -1307,7 +1318,13 @@ function renderAdminMissionsTable(missions) {
         return;
     }
 
-    tbody.innerHTML = missions
+    const sortedMissions = [...missions].sort((a, b) =>
+        compareCreatedAtDesc(
+            a.createdAt || a.submittedAt,
+            b.createdAt || b.submittedAt
+        )
+    );
+    tbody.innerHTML = sortedMissions
         .map((mission) => {
             const statusBadge = getStatusBadgeClass(mission.status);
             const normalizedStatus = (mission.status || "").toLowerCase();
@@ -1437,13 +1454,12 @@ async function loadMissionsData({ force = false } = {}) {
                             liveName || mission.orgName || "Unknown",
                     };
                 });
-                enriched.sort((a, b) => {
-                    const aStatus = (a.status || "").toLowerCase();
-                    const bStatus = (b.status || "").toLowerCase();
-                    if (aStatus === "pending" && bStatus !== "pending") return -1;
-                    if (aStatus !== "pending" && bStatus === "pending") return 1;
-                    return 0;
-                });
+                enriched.sort((a, b) =>
+                    compareCreatedAtDesc(
+                        a.createdAt || a.submittedAt,
+                        b.createdAt || b.submittedAt
+                    )
+                );
                 return enriched;
             },
             { force, maxAgeMs: ADMIN_FRESH_MS }
@@ -1641,6 +1657,12 @@ function toTimestampMs(value) {
     const d = value instanceof Date ? value : new Date(value);
     const ms = d.getTime();
     return Number.isNaN(ms) ? null : ms;
+}
+
+function compareCreatedAtDesc(aVal, bVal) {
+    const aMs = toTimestampMs(aVal) ?? -Infinity;
+    const bMs = toTimestampMs(bVal) ?? -Infinity;
+    return bMs - aMs;
 }
 
 function pickEarlierDate(a, b) {
@@ -1986,7 +2008,13 @@ function renderVolunteersTable(volunteers) {
         return;
     }
 
-    tbody.innerHTML = volunteers
+    const sortedVolunteers = [...volunteers].sort((a, b) =>
+        compareCreatedAtDesc(
+            a.createdAt || a.registeredAt || a.joinedAt,
+            b.createdAt || b.registeredAt || b.joinedAt
+        )
+    );
+    tbody.innerHTML = sortedVolunteers
         .map((volunteer) => {
             const status = deriveVolunteerStatus(volunteer);
             const statusClass = getVolunteerStatusBadgeClass(status);
@@ -2045,11 +2073,16 @@ async function loadVolunteersData({ force = false } = {}) {
 
     const EMPTY_STATS = { missionsCompleted: 0, totalHours: 0 };
     const sortVolunteerRows = (rows) =>
-        rows.sort((a, b) =>
-            String(a.name).localeCompare(String(b.name), undefined, {
+        rows.sort((a, b) => {
+            const diff = compareCreatedAtDesc(
+                a.createdAt || a.registeredAt || a.joinedAt,
+                b.createdAt || b.registeredAt || b.joinedAt
+            );
+            if (diff !== 0) return diff;
+            return String(a.name).localeCompare(String(b.name), undefined, {
                 sensitivity: "base",
-            })
-        );
+            });
+        });
 
     volunteersRefreshInFlight = (async () => {
         try {
@@ -2520,18 +2553,9 @@ async function loadCampaignsData({ force = false } = {}) {
                     ...d.data(),
                 }));
                 campaigns.sort((a, b) =>
-                    String(
-                        b.submittedAt?.toDate?.() ||
-                            b.updatedAt?.toDate?.() ||
-                            b.createdAt ||
-                            ""
-                    ).localeCompare(
-                        String(
-                            a.submittedAt?.toDate?.() ||
-                                a.updatedAt?.toDate?.() ||
-                                a.createdAt ||
-                                ""
-                        )
+                    compareCreatedAtDesc(
+                        a.createdAt || a.submittedAt || a.publishedAt,
+                        b.createdAt || b.submittedAt || b.publishedAt
                     )
                 );
                 return campaigns;
@@ -2560,7 +2584,13 @@ function renderCampaignsTable(list) {
         return;
     }
 
-    tbody.innerHTML = list
+    const sortedCampaigns = [...list].sort((a, b) =>
+        compareCreatedAtDesc(
+            a.createdAt || a.submittedAt || a.publishedAt,
+            b.createdAt || b.submittedAt || b.publishedAt
+        )
+    );
+    tbody.innerHTML = sortedCampaigns
         .map((c) => {
             const status = String(c.status || "draft");
             const viewBtn = `<a class="btn btn-sm btn-outline-primary me-1" href="/admin/campaigns/${encodeURIComponent(c.id)}" title="View Campaign"><i class="ti ti-eye"></i> View</a>`;
@@ -2882,18 +2912,9 @@ async function loadSettlementsData({ force = false } = {}) {
                         history = fallbackSnap.docs
                             .map((d) => ({ id: d.id, ...d.data() }))
                             .sort((a, b) =>
-                                String(
-                                    b.settledAt?.toDate?.() ||
-                                        b.createdAt?.toDate?.() ||
-                                        b.createdAt ||
-                                        ""
-                                ).localeCompare(
-                                    String(
-                                        a.settledAt?.toDate?.() ||
-                                            a.createdAt?.toDate?.() ||
-                                            a.createdAt ||
-                                            ""
-                                    )
+                                compareCreatedAtDesc(
+                                    a.settledAt || a.createdAt,
+                                    b.settledAt || b.createdAt
                                 )
                             );
                     } catch (fallbackErr) {
@@ -2991,8 +3012,11 @@ function filterSettlements() {
         );
     }
 
-    filtered.sort(
-        (a, b) => campaignOutstandingCentavos(b) - campaignOutstandingCentavos(a)
+    filtered.sort((a, b) =>
+        compareCreatedAtDesc(
+            a.createdAt || a.publishedAt || a.updatedAt,
+            b.createdAt || b.publishedAt || b.updatedAt
+        )
     );
     renderSettlementsTable(filtered);
 }

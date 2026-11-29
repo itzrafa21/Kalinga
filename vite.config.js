@@ -33,6 +33,7 @@ export default defineConfig({
                 'resources/js/volunteer.js',
                 'resources/js/volunteer-details.js',
                 'resources/js/organization-donations.js',
+                'resources/js/organization-campaign-history.js',
                 'resources/js/organization-campaign-form.js',
                 'resources/js/organization-campaign-details.js',
                 'resources/js/donation-checkout.js',

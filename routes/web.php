@@ -48,6 +48,9 @@ Route::get('/donation', function () {
 Route::get('/donation/campaigns/create', function () {
     return view('organization.campaign-form');
 });
+Route::get('/donation/campaigns/history', function () {
+    return view('organization.campaign-history');
+});
 Route::get('/donation/campaigns/{campaignId}/edit', function (string $campaignId) {
     return view('organization.campaign-form', ['campaignId' => $campaignId]);
 })->where('campaignId', '[^/]+');
