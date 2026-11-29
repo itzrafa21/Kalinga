@@ -192,25 +192,51 @@
       background: #166534;
       color: #fff;
     }
-    .table-wrap { overflow-x: auto; }
+    .table-wrap {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(56, 107, 87, 0.08);
+      border: 1px solid #d8e8df;
+      overflow-x: auto;
+    }
     table.campaigns-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
     }
     table.campaigns-table th,
     table.campaigns-table td {
-      padding: 0.95rem 0.65rem;
-      border-bottom: 1px solid #f3f4f6;
+      padding: 12px 14px;
       text-align: left;
       vertical-align: middle;
     }
-    table.campaigns-table th {
-      color: #9ca3af;
-      font-size: 0.72rem;
-      font-weight: 700;
+    table.campaigns-table thead th {
+      background: #386b57;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      border-bottom: 2px solid #163d30;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    table.campaigns-table thead th:first-child {
+      border-radius: 11px 0 0 0;
+    }
+    table.campaigns-table thead th:last-child {
+      border-radius: 0 11px 0 0;
+    }
+    table.campaigns-table tbody td {
+      color: #374151;
+      background: #fff;
+      border-bottom: 1px solid #c5d9ce;
+    }
+    table.campaigns-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+    table.campaigns-table tbody tr:hover td {
+      background: #f8fbf9;
     }
     .campaign-title {
       font-weight: 700;
@@ -417,13 +443,6 @@
               <tr><td colspan="5" class="empty-state">Loading…</td></tr>
             </tbody>
           </table>
-        </div>
-
-        <div class="share-cta" id="shareCta">
-          <p>Share your campaign to get your first donation. Send the link to your members and post it on your page.</p>
-          <button type="button" class="btn-primary" id="copyPrimaryCampaignLink">
-            <i class="bi bi-link-45deg"></i> Copy campaign link
-          </button>
         </div>
       </section>
     </div>

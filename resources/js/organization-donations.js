@@ -178,9 +178,6 @@ function renderCampaignRows() {
           </td>
           <td>
             <div class="row-actions">
-              <button type="button" class="btn-table" data-copy-link="${escapeHtml(c.id)}">
-                <i class="bi bi-link-45deg"></i> Copy link
-              </button>
               <a class="btn-table solid" href="/donation/campaigns/${encodeURIComponent(c.id)}">View</a>
               <button type="button" class="btn-icon" data-more-toggle="${escapeHtml(c.id)}" aria-label="More actions">
                 <i class="bi bi-three-dots"></i>
