@@ -355,7 +355,7 @@
     <div class="donation-page__body">
       <div class="page-top">
         <div>
-          <p>Run fundraising campaigns for your organization. Donors pay through Maya Checkout (sandbox).</p>
+          <p>Run fundraising campaigns for your organization.</p>
         </div>
         <a class="btn-primary" href="/donation/campaigns/create">
           <i class="bi bi-plus-lg"></i> Create campaign
