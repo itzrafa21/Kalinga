@@ -883,7 +883,6 @@
               <option value="pending_approval">Pending approval</option>
               <option value="published">Published</option>
               <option value="rejected">Rejected</option>
-              <option value="draft">Draft</option>
               <option value="closed">Closed</option>
             </select>
           </div>
@@ -898,7 +897,8 @@
                   <th>Organization</th>
                   <th>Target</th>
                   <th>Raised</th>
-                  <th>Dates</th>
+                  <th>Start Date</th>
+                  <th>End Date</th>
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>

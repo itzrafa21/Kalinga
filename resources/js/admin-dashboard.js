@@ -2618,10 +2618,16 @@ async function loadCampaignsData({ force = false } = {}) {
                         query(collection(db, "donation_campaigns"), limit(100))
                     );
                 }
-                const campaigns = snap.docs.map((d) => ({
-                    id: d.id,
-                    ...d.data(),
-                }));
+                const campaigns = snap.docs
+                    .map((d) => ({
+                        id: d.id,
+                        ...d.data(),
+                    }))
+                    .filter(
+                        (c) =>
+                            String(c.status || "").toLowerCase() !==
+                            CAMPAIGN_STATUS.DRAFT
+                    );
                 campaigns.sort((a, b) =>
                     compareCreatedAtDesc(
                         a.createdAt || a.submittedAt || a.publishedAt,
@@ -2640,7 +2646,7 @@ async function loadCampaignsData({ force = false } = {}) {
         const tbody = document.getElementById("campaignsTableBody");
         if (tbody) {
             tbody.innerHTML =
-                '<tr><td colspan="7" class="text-center text-danger">Error loading campaigns</td></tr>';
+                '<tr><td colspan="9" class="text-center text-danger">Error loading campaigns</td></tr>';
         }
     }
 }
@@ -2650,17 +2656,27 @@ function renderCampaignsTable(list) {
     if (!tbody) return;
     if (!list.length) {
         tbody.innerHTML =
-            '<tr><td colspan="8" class="text-center">No campaigns found</td></tr>';
+            '<tr><td colspan="9" class="text-center">No campaigns found</td></tr>';
         return;
     }
 
-    const sortedCampaigns = [...list].sort((a, b) =>
-        compareCreatedAtDesc(
-            a.createdAt || a.submittedAt || a.publishedAt,
-            b.createdAt || b.submittedAt || b.publishedAt,
-            adminCreatedAtSortDir.campaigns
+    const sortedCampaigns = [...list]
+        .filter(
+            (c) =>
+                String(c.status || "").toLowerCase() !== CAMPAIGN_STATUS.DRAFT
         )
-    );
+        .sort((a, b) =>
+            compareCreatedAtDesc(
+                a.createdAt || a.submittedAt || a.publishedAt,
+                b.createdAt || b.submittedAt || b.publishedAt,
+                adminCreatedAtSortDir.campaigns
+            )
+        );
+    if (!sortedCampaigns.length) {
+        tbody.innerHTML =
+            '<tr><td colspan="9" class="text-center">No campaigns found</td></tr>';
+        return;
+    }
     tbody.innerHTML = sortedCampaigns
         .map((c) => {
             const status = String(c.status || "draft");
@@ -2694,7 +2710,8 @@ function renderCampaignsTable(list) {
                 ? escapeHtml(formatCentavos(c.raisedAmountCentavos))
                 : "—"
         }</td>
-        <td>${escapeHtml(c.startDate || "—")} → ${escapeHtml(c.endDate || "—")}</td>
+        <td class="text-nowrap">${escapeHtml(c.startDate || "—")}</td>
+        <td class="text-nowrap">${escapeHtml(c.endDate || "—")}</td>
         <td><span class="badge ${status === "published" ? "bg-success" : status === "pending_approval" ? "bg-warning text-dark" : status === "rejected" ? "bg-danger" : "bg-secondary"}">${escapeHtml(campaignStatusLabel(status))}</span></td>
         <td class="text-nowrap">${viewBtn}${approveBtn}${rejectBtn}</td>
       </tr>`;
