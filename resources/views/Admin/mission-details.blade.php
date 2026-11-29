@@ -94,42 +94,66 @@
     .org-page__footer[hidden] { display: none !important; }
     .org-page__status { padding: 2rem 1.5rem; color: #64748b; }
     .org-page__status.is-error { color: #b91c1c; }
-    .org-page__body { overflow-y: auto; flex: 1; min-height: 0; }
-    .org-fields { display: grid; grid-template-columns: 1fr; }
+    .org-page__body { overflow-y: auto; flex: 1; min-height: 0; background: #f8faf9; }
+    .org-fields {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      padding: 1.25rem 1.5rem 1.5rem;
+    }
+    .mission-hero-banner {
+      grid-column: 1 / -1;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid #d8e8df;
+      background: #e8f5ee;
+      padding: 0;
+      cursor: pointer;
+      display: block;
+      width: 100%;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+    .mission-hero-banner img {
+      display: block;
+      width: 100%;
+      height: 260px;
+      object-fit: cover;
+    }
     .org-section-label {
       grid-column: 1 / -1;
-      padding: 0.85rem 1.5rem 0.35rem;
-      font-size: 0.72rem;
+      padding: 0.25rem 0 0;
+      font-size: 0.78rem;
       font-weight: 700;
       letter-spacing: 0.06em;
       text-transform: uppercase;
-      color: #16a34a;
-      background: #f8faf9;
-      border-top: 1px solid #eee;
-      border-bottom: 1px solid #f3f4f6;
+      color: #386b57;
     }
-    .org-section-label:first-child { border-top: none; }
     .org-detail-row {
       display: flex;
       align-items: flex-start;
       gap: 0.85rem;
-      padding: 1rem 1.5rem;
-      border-bottom: 1px solid #eee;
+      padding: 1rem 1.15rem;
+      background: #ffffff;
+      border: 1px solid #d8e8df;
+      border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(56, 107, 87, 0.05);
       min-width: 0;
+    }
+    .org-detail-row--full {
       grid-column: 1 / -1;
     }
     .org-detail-row__icon {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
       background: #e8f5ee;
-      color: #16a34a;
+      color: #386b57;
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      font-size: 0.9rem;
-      margin-top: 0.1rem;
+      font-size: 0.95rem;
+      margin-top: 0.05rem;
     }
     .org-detail-row__content {
       flex: 1;
@@ -137,23 +161,29 @@
       flex-direction: column;
       align-items: stretch;
       justify-content: flex-start;
-      gap: 0.35rem;
+      gap: 0.25rem;
       min-width: 0;
     }
     .org-detail-row__label {
-      font-weight: 600;
-      color: #333;
-      font-size: 0.92rem;
+      font-weight: 700;
+      color: #64748b;
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
     }
     .org-detail-row__value {
-      color: #555;
-      font-size: 0.92rem;
-      text-align: justify;
-      text-justify: inter-word;
+      color: #0f172a;
+      font-size: 0.95rem;
+      font-weight: 500;
+      text-align: left;
       line-height: 1.55;
       word-break: break-word;
       white-space: pre-wrap;
       width: 100%;
+    }
+    @media (max-width: 768px) {
+      .org-fields { grid-template-columns: 1fr; padding: 1rem; }
+      .mission-hero-banner img { height: 200px; }
     }
     .org-detail-row__value a {
       color: #15803d;

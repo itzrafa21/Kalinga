@@ -48,9 +48,9 @@ function showText(value) {
     return text ? escapeHtml(text) : "—";
 }
 
-function detailRow(iconClass, label, valueHtml) {
+function detailRow(iconClass, label, valueHtml, { fullWidth = false } = {}) {
     return `
-        <div class="org-detail-row">
+        <div class="org-detail-row${fullWidth ? " org-detail-row--full" : ""}">
             <div class="org-detail-row__icon"><i class="fas ${iconClass}"></i></div>
             <div class="org-detail-row__content">
                 <span class="org-detail-row__label">${escapeHtml(label)}</span>
@@ -131,10 +131,9 @@ function missionImageDownloadHtml(src) {
     const href = value.startsWith("//") ? `https:${value}` : value;
     const fileName = "mission-image.jpg";
     return `
-        <span class="org-doc-meta">
-            <button type="button" class="org-doc-view" data-doc-url="${escapeHtml(href)}" data-doc-name="${escapeHtml(fileName)}">${escapeHtml(fileName)}</button>
-            <span class="org-doc-meta__sub">Tap to view</span>
-        </span>`;
+        <button type="button" class="mission-hero-banner org-doc-view" data-doc-url="${escapeHtml(href)}" data-doc-name="${escapeHtml(fileName)}" title="Click to view full image">
+            <img src="${escapeHtml(href)}" alt="Mission image" loading="lazy">
+        </button>`;
 }
 
 function formatDocumentSize(bytes) {
@@ -204,16 +203,16 @@ function renderMission(mission, orgDisplayName) {
     });
 
     const missionRows = [
-        detailRow("fa-flag", "Mission Name:", showText(mission.missionName || mission.name)),
-        detailRow("fa-building", "Organization:", orgHtml),
-        detailRow("fa-tag", "Type:", showText(mission.type)),
+        imageHtml || "",
+        detailRow("fa-flag", "Mission Name", showText(mission.missionName || mission.name)),
+        detailRow("fa-building", "Organization", orgHtml),
+        detailRow("fa-tag", "Type", showText(mission.type)),
         detailRow(
             "fa-info-circle",
-            "Status:",
+            "Status",
             `<span class="org-status-badge ${escapeHtml(statusKey)}">${escapeHtml(statusLabel)}</span>`
         ),
-        detailRow("fa-align-left", "Description:", showText(mission.description)),
-        imageHtml ? detailRow("fa-image", "Mission Image:", imageHtml) : "",
+        detailRow("fa-align-left", "Description", showText(mission.description), { fullWidth: true }),
     ]
         .filter(Boolean)
         .join("");
@@ -259,9 +258,10 @@ function renderMission(mission, orgDisplayName) {
                           ${meta ? `<span class="org-doc-meta__sub">${escapeHtml(meta)} · Tap to view</span>` : `<span class="org-doc-meta__sub">Tap to view</span>`}
                         </span>`;
                   })
-                  .join("")}</div>`
+                  .join("")}</div>`,
+              { fullWidth: true }
           )
-        : detailRow("fa-folder-open", "Files:", "—");
+        : detailRow("fa-folder-open", "Files", "—", { fullWidth: true });
 
     const submissionRows = [
         detailRow("fa-paper-plane", "Submitted:", formatSubmittedAt(mission)),
