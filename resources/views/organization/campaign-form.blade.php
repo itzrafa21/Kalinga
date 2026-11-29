@@ -329,6 +329,30 @@
       white-space: nowrap;
       min-width: 3.5rem;
     }
+    .need-qty-name {
+      width: 100%;
+      padding: 0.5rem 0.65rem;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font: inherit;
+      background: #fff;
+      color: #0f172a;
+    }
+    .need-qty-remove {
+      flex-shrink: 0;
+      width: 2rem;
+      height: 2rem;
+      border: 1px solid #fecaca;
+      border-radius: 8px;
+      background: #fff;
+      color: #b91c1c;
+      font-size: 1.1rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .need-qty-remove:hover {
+      background: #fef2f2;
+    }
     @media (max-width: 700px) {
       .need-qty-row { grid-template-columns: 1fr; }
     }

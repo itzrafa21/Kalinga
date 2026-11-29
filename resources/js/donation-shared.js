@@ -26,18 +26,10 @@ export const DONATION_MODE = {
 export const IN_KIND_ITEM_OPTIONS = [
     { id: "water", label: "Water", unit: "bottles" },
     { id: "food", label: "Food", unit: "packs" },
-    { id: "shelter", label: "Shelter", unit: "kits" },
     { id: "medical_supplies", label: "Medical Supplies", unit: "kits" },
     { id: "clothing", label: "Clothes", unit: "packs" },
     { id: "hygiene_kits", label: "Hygiene Kits", unit: "kits" },
     { id: "baby_supplies", label: "Baby Supplies", unit: "packs" },
-    { id: "electricity", label: "Electricity", unit: "units" },
-    { id: "communications", label: "Communications", unit: "units" },
-    { id: "transport", label: "Transport", unit: "trips" },
-    { id: "volunteers", label: "Volunteers", unit: "people" },
-    { id: "logistics_support", label: "Logistics Support", unit: "units" },
-    { id: "equipment", label: "Equipment", unit: "pcs" },
-    { id: "other", label: "Other", unit: "pcs" },
 ];
 
 /** Map legacy item ids from earlier drafts onto the current catalog. */

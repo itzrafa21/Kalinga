@@ -305,6 +305,16 @@ html[data-theme="dark"] body.org-app .btn-outline:hover,
 html[data-theme="dark"] body.org-app .btn-secondary:hover,
 html[data-theme="dark"] body.org-app .btn-table:hover,
 html[data-theme="dark"] body.org-app .btn-icon:hover,
+html[data-theme="dark"] body.org-app .need-qty-name {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] body.org-app .need-qty-remove {
+  background: #1e293b !important;
+  border-color: #7f1d1d !important;
+  color: #fca5a5 !important;
+}
 html[data-theme="dark"] body.org-app .need-tag:hover,
 html[data-theme="dark"] body.org-app .org-logout-modal-cancel:hover,
 html[data-theme="dark"] body.org-app .settings-nav-btn:hover {
