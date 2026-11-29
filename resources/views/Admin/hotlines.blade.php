@@ -70,33 +70,59 @@
       flex: 1; min-height: 0; overflow: hidden;
     }
     .section-head {
-      padding: 14px 16px; border-bottom: 1px solid #f3f4f6;
+      padding: 16px 20px; border-bottom: 1px solid #e5efe9;
       display: flex; align-items: center; justify-content: space-between;
-      flex-shrink: 0;
+      gap: 12px; flex-wrap: wrap;
+      flex-shrink: 0; background: #fff;
+    }
+    .section-head-actions {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    .hotline-filter-input {
+      height: 36px; min-width: 220px; padding: 0 12px 0 34px;
+      font-size: 13px; border: 1px solid #cbd5e1; border-radius: 10px;
+      background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='%2394a3b8' viewBox='0 0 16 16'%3E%3Cpath d='M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z'/%3E%3C/svg%3E") no-repeat 12px center;
+      color: #0f172a;
+    }
+    .hotline-filter-input:focus {
+      outline: none; border-color: #386b57;
+      box-shadow: 0 0 0 3px rgba(56, 107, 87, 0.14);
     }
     .section-title {
-      font-size: 13px; font-weight: 600; color: #111;
+      font-size: 15px; font-weight: 700; color: #1e3a2f;
       display: flex; align-items: center; gap: 8px;
     }
-    .section-title i { font-size: 16px; color: var(--color-accent); }
-    .section-desc { font-size: 11px; color: var(--color-muted); margin-top: 2px; font-weight: 400; }
-    .section-body { padding: 12px 14px 14px; overflow-y: auto; flex: 1; }
+    .section-title i { font-size: 18px; color: #386b57; }
+    .section-desc { font-size: 12px; color: var(--color-muted); margin-top: 3px; font-weight: 400; }
+    .section-body { padding: 18px 20px 22px; overflow-y: auto; flex: 1; background: #f8faf9; }
 
     #hotline-categories {
-      display: flex; flex-direction: column; gap: 14px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      #hotline-categories { grid-template-columns: 1fr; }
     }
 
     .hotline-category {
-      border: 1px solid #e5e7eb;
-      border-radius: 10px;
-      background: #fafafa;
+      border: 1px solid #d8e8df;
+      border-radius: 14px;
+      background: #ffffff;
+      box-shadow: 0 2px 12px rgba(56, 107, 87, 0.07);
       overflow: hidden;
+      transition: box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .hotline-category:hover {
+      border-color: #b7d8c6;
+      box-shadow: 0 6px 20px rgba(56, 107, 87, 0.11);
     }
     .category-head {
       display: flex; align-items: flex-start; justify-content: space-between;
       gap: 12px; padding: 14px 16px;
-      background: linear-gradient(180deg, #f0fdf4 0%, #fafafa 100%);
-      border-bottom: 1px solid #e5e7eb;
+      background: linear-gradient(180deg, #eff8f3 0%, #f8fbf9 100%);
+      border-bottom: 1px solid #e2eee7;
       flex-wrap: wrap;
     }
     .category-head-text {
@@ -104,29 +130,29 @@
       min-width: 0;
     }
     .category-name {
-      font-size: 15px; font-weight: 700; color: #14532d;
+      font-size: 15px; font-weight: 700; color: #163d30;
       margin: 0 0 4px;
     }
     .category-location {
-      font-size: 12px; color: var(--color-muted);
-      margin: 0; line-height: 1.4;
+      font-size: 12px; color: #475569;
+      margin: 0; line-height: 1.45;
     }
     .cat-name-in, .cat-location-in {
-      width: 100%; max-width: 420px; height: 30px; padding: 0 10px;
-      font-size: 12px; border: 1px solid var(--color-border); border-radius: 6px;
-      margin-bottom: 6px;
+      width: 100%; max-width: 420px; height: 34px; padding: 0 10px;
+      font-size: 13px; border: 1px solid #cbd5e1; border-radius: 8px;
+      margin-bottom: 6px; background: #fff;
     }
 
-    .numbers-block { padding: 12px 14px 14px; }
+    .numbers-block { padding: 14px 16px 16px; background: #fff; }
     .numbers-head {
       display: flex; align-items: center; justify-content: space-between;
       margin-bottom: 10px; gap: 8px;
     }
     .numbers-title {
-      font-size: 11px; font-weight: 600; color: var(--color-muted);
+      font-size: 11px; font-weight: 700; color: #386b57;
       text-transform: uppercase; letter-spacing: 0.05em;
     }
-    .numbers-list { display: flex; flex-direction: column; gap: 6px; }
+    .numbers-list { display: flex; flex-direction: column; gap: 8px; }
     .numbers-empty {
       font-size: 12px; color: var(--color-muted);
       padding: 8px 0; font-style: italic;
@@ -135,30 +161,32 @@
     .number-row {
       display: flex; align-items: center; justify-content: space-between;
       gap: 10px; padding: 10px 12px;
-      background: #fff; border: 1px solid #f3f4f6; border-radius: 8px;
+      background: #f8fbf9; border: 1px solid #e2eee7; border-radius: 10px;
+      transition: border-color 0.15s ease, background 0.15s ease;
     }
-    .number-row:hover { border-color: #d1fae5; }
+    .number-row:hover { border-color: #9fd0b6; background: #f2f9f5; }
     .number-main { flex: 1; min-width: 0; }
     .number-label {
-      display: block; font-size: 12px; font-weight: 600; color: #374151;
+      display: block; font-size: 12px; font-weight: 600; color: #334155;
       margin-bottom: 2px;
     }
     .number-contacts {
       display: flex; flex-direction: column; gap: 2px;
     }
     a.number-value {
-      font-size: 14px; font-weight: 700; color: #15803d;
+      font-size: 14px; font-weight: 700; color: #166534;
       text-decoration: none;
       display: inline-block;
     }
-    a.number-value:hover { text-decoration: underline; color: #166534; }
+    a.number-value:hover { text-decoration: underline; color: #14532d; }
     a.number-email { font-size: 12px; font-weight: 600; color: #2563eb; }
     a.number-email:hover { color: #1d4ed8; }
     .number-missing { font-size: 12px; font-weight: 500; color: var(--color-muted); }
     .num-label-in, .num-value-in, .num-email-in {
       display: block; width: 100%; max-width: 280px;
-      height: 30px; padding: 0 10px; margin-bottom: 6px;
-      font-size: 12px; border: 1px solid var(--color-border); border-radius: 6px;
+      height: 32px; padding: 0 10px; margin-bottom: 6px;
+      font-size: 12px; border: 1px solid #cbd5e1; border-radius: 8px;
+      background: #fff;
     }
 
     .cfg-right {
@@ -167,86 +195,97 @@
     }
 
     .badge-pill {
-      font-size: 10px; font-weight: 500; padding: 3px 8px; border-radius: 20px;
+      font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
     }
-    .bp-green { background: var(--color-accent-soft); color: #15803d; }
-    .bp-gray { background: #f3f4f6; color: #6b7280; }
+    .bp-green { background: #dcfce7; color: #166534; }
+    .bp-gray { background: #f1f5f9; color: #64748b; }
 
     .toggle {
-      width: 34px; height: 18px; background: #d1d5db; border-radius: 20px;
+      width: 36px; height: 20px; background: #cbd5e1; border-radius: 20px;
       cursor: pointer; position: relative; flex-shrink: 0;
     }
-    .toggle.on { background: var(--color-accent); }
+    .toggle.on { background: #386b57; }
     .toggle::after {
       content: ''; position: absolute; top: 2px; left: 2px;
-      width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: left 0.2s;
+      width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left 0.2s;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
     }
     .toggle.on::after { left: 18px; }
 
     .btn {
-      display: inline-flex; align-items: center; gap: 4px;
-      padding: 5px 10px; border-radius: 6px; font-size: 12px;
-      cursor: pointer; border: 1px solid var(--color-border); background: #fff; color: #444;
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
+      cursor: pointer; border: 1px solid #cbd5e1; background: #fff; color: #334155;
+      transition: background 0.15s ease, border-color 0.15s ease;
     }
-    .btn:hover { background: #f9fafb; }
-    .btn-g { background: var(--color-accent); color: #fff; border-color: var(--color-accent); }
-    .btn-g:hover { background: #15803d; }   
-    .btn-r { color: #ef4444; border-color: #fecaca; }
+    .btn:hover { background: #f8fafc; }
+    .btn-g { background: #275735; color: #fff; border-color: #275735; }
+    .btn-g:hover { background: #1e4529; border-color: #1e4529; }
+    .btn-r { color: #dc2626; border-color: #fecaca; background: #fff; }
     .btn-r:hover { background: #fef2f2; }
-    .btn-sm { padding: 4px 8px; font-size: 11px; }
-    .btn-edit { color: #2563eb; border-color: #bfdbfe; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .btn-edit { color: #2563eb; border-color: #bfdbfe; background: #fff; }
     .btn-edit:hover { background: #eff6ff; }
 
-    .add-category-form-wrap { margin-bottom: 12px; }
+    .add-category-form-wrap { margin-bottom: 18px; }
     .add-category-panel {
-      padding: 14px; background: #fff;
-      border: 1px dashed #d1d5db; border-radius: 10px;
-      display: flex; flex-direction: column; gap: 10px;
+      padding: 18px; background: #ffffff;
+      border: 1px solid #b7d8c6; border-radius: 14px;
+      box-shadow: 0 4px 16px rgba(56, 107, 87, 0.08);
+      display: flex; flex-direction: column; gap: 12px;
     }
     .add-category-panel .add-row {
-      display: flex; gap: 6px; flex-wrap: wrap;
+      display: flex; gap: 10px; flex-wrap: wrap;
       padding: 0; background: transparent; border: none; border-radius: 0;
     }
     .add-row, .add-category-form-wrap .add-row {
-      display: flex; gap: 6px; flex-wrap: wrap;
-      padding: 12px; background: #fff;
-      border: 1px dashed #d1d5db; border-radius: 8px;
+      display: flex; gap: 8px; flex-wrap: wrap;
+      padding: 12px; background: #f8fbf9;
+      border: 1px dashed #b7d8c6; border-radius: 10px;
     }
     .add-row input {
-      flex: 1; min-width: 140px; height: 30px; padding: 0 10px;
-      font-size: 12px; border: 1px solid var(--color-border); border-radius: 6px;
+      flex: 1; min-width: 160px; height: 36px; padding: 0 12px;
+      font-size: 13px; border: 1px solid #cbd5e1; border-radius: 8px;
+      background: #fff;
+    }
+    .add-row input:focus {
+      outline: none; border-color: #386b57;
+      box-shadow: 0 0 0 3px rgba(56, 107, 87, 0.14);
     }
     .add-category-actions {
-      display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end;
+      display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end;
+      padding-top: 6px; border-top: 1px solid #eef2f0;
     }
     .add-category-panel .hotline-map-block {
       padding: 0; border-bottom: none;
     }
     .add-number-form { margin-top: 10px; }
     .hotline-empty {
-      text-align: center; padding: 2rem 1rem; color: var(--color-muted); font-size: 13px;
+      text-align: center; padding: 3rem 1.5rem; color: #64748b; font-size: 14px;
+      background: #fff; border: 1px dashed #cbd5e1; border-radius: 14px;
     }
     .info-hint {
-      font-size: 11px; color: var(--color-muted); line-height: 1.45;
-      margin-top: 14px; padding-top: 10px; border-top: 1px solid #f3f4f6;
+      font-size: 12px; color: #64748b; line-height: 1.5;
+      margin-top: 18px; padding-top: 12px; border-top: 1px solid #e2eee7;
     }
-    .info-hint i { color: var(--color-accent); margin-right: 4px; }
+    .info-hint i { color: #386b57; margin-right: 4px; }
 
     .hotline-map-block {
-      padding: 0 14px 14px;
-      border-bottom: 1px solid #f3f4f6;
+      padding: 0 16px 14px;
+      border-bottom: 1px solid #e2eee7;
+      background: #fff;
     }
     .hotline-map-title {
-      font-size: 11px; font-weight: 600; color: var(--color-muted);
+      font-size: 11px; font-weight: 700; color: #386b57;
       text-transform: uppercase; letter-spacing: 0.05em;
       margin: 12px 0 8px;
       display: flex; align-items: center; gap: 6px;
     }
-    .hotline-map-title i { font-size: 14px; color: var(--color-accent); }
+    .hotline-map-title i { font-size: 14px; color: #386b57; }
     .map-search-wrap { position: relative; margin-bottom: 8px; }
     .hotline-map-search {
-      width: 100%; height: 34px; padding: 0 12px 0 34px;
-      font-size: 12px; border: 1px solid var(--color-border); border-radius: 8px;
+      width: 100%; height: 36px; padding: 0 12px 0 34px;
+      font-size: 13px; border: 1px solid #cbd5e1; border-radius: 8px;
       background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='%2394a3b8' viewBox='0 0 16 16'%3E%3Cpath d='M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z'/%3E%3C/svg%3E") no-repeat 12px center;
     }
     .hotline-map-suggestions {
@@ -264,8 +303,8 @@
     .map-location-suggestion--empty:hover { background: transparent; }
     .map-wrap { position: relative; width: 100%; }
     .hotline-map {
-      height: 220px; width: 100%;
-      border-radius: 10px; border: 1px solid #dde3e8; overflow: hidden;
+      height: 195px; width: 100%;
+      border-radius: 10px; border: 1px solid #d8e8df; overflow: hidden;
     }
     .map-pin-hint {
       position: absolute; top: 10px; left: 10px; z-index: 2;
@@ -319,11 +358,20 @@
             <div class="section-title" id="hotlines-heading">
               <i class="ti ti-phone-call" aria-hidden="true"></i> Hotline directory
             </div>
-            <p class="section-desc">Add an organization with phone, email, and a map pin — each contact needs both a number and an email</p>
+            <p class="section-desc">Add an organization with phone, email, and a map pin ? each contact needs both a number and an email</p>
           </div>
-          <button type="button" class="btn btn-g btn-sm" id="categoryAddBtn">
-            <i class="ti ti-plus" style="font-size:12px"></i> Add Emergency Hotline
-          </button>
+          <div class="section-head-actions">
+            <input
+              type="search"
+              id="hotlineSearchInput"
+              class="hotline-filter-input"
+              placeholder="Search agency, location, number?"
+              aria-label="Search emergency hotlines"
+            />
+            <button type="button" class="btn btn-g" id="categoryAddBtn">
+              <i class="ti ti-plus" style="font-size:14px"></i> Add Emergency Hotline
+            </button>
+          </div>
         </div>
         <div class="section-body">
           <div id="add-category-form" class="add-category-form-wrap" hidden>
@@ -343,7 +391,7 @@
                     type="text"
                     id="nc-search"
                     class="hotline-map-search"
-                    placeholder="Search place, barangay, landmark…"
+                    placeholder="Search place, barangay, landmark?"
                     autocomplete="off"
                     aria-label="Search hotline location"
                   />

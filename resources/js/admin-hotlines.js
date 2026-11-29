@@ -51,6 +51,25 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("categoryAddCancelBtn")?.addEventListener("click", () =>
         hideAddCategoryForm()
     );
+    document.getElementById("hotlineSearchInput")?.addEventListener("input", (e) => {
+        const q = String(e.target.value || "").trim().toLowerCase();
+        document.querySelectorAll("#hotline-categories .hotline-category").forEach((card) => {
+            const cat = getCategoryById(card.dataset.categoryId);
+            if (!q || !cat) {
+                card.hidden = false;
+                return;
+            }
+            const haystack = [
+                cat.name,
+                cat.location,
+                ...(cat.numbers || []).flatMap((n) => [n.label, n.number, n.email]),
+            ]
+                .filter(Boolean)
+                .join(" ")
+                .toLowerCase();
+            card.hidden = !haystack.includes(q);
+        });
+    });
 });
 
 function checkAdminAuth() {
