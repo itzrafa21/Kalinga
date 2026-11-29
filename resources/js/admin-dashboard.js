@@ -1052,6 +1052,44 @@ async function loadOrganizationsData({ force = false } = {}) {
     }
 }
 
+function renderAdminCreatedAtCell(value) {
+    if (!value) return "—";
+    let d = null;
+    if (typeof value?.toDate === "function") {
+        d = value.toDate();
+    } else if (typeof value?.seconds === "number") {
+        d = new Date(value.seconds * 1000);
+    } else if (typeof value?._seconds === "number") {
+        d = new Date(value._seconds * 1000);
+    } else if (typeof value === "number") {
+        d = new Date(value < 1e12 ? value * 1000 : value);
+    } else if (value instanceof Date) {
+        d = value;
+    } else {
+        d = new Date(value);
+    }
+    if (!d || Number.isNaN(d.getTime())) return "—";
+    const datePart = d.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+    });
+    const timePart = d.toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+    });
+    return `<div>${escapeHtml(datePart)}</div><div class="small text-muted">${escapeHtml(timePart)}</div>`;
+}
+
+const adminCreatedAtSortDir = {
+    organizations: "desc",
+    missions: "desc",
+    volunteers: "desc",
+    campaigns: "desc",
+    settlements: "desc",
+    settlementHistory: "desc",
+};
+
 function formatAdminCreatedAt(value) {
     if (!value) return "—";
     let d = null;
@@ -1089,7 +1127,8 @@ function renderOrganizationsTable(list) {
     const sorted = [...list].sort((a, b) =>
         compareCreatedAtDesc(
             a.createdAt || a.registeredAt || a.submittedAt,
-            b.createdAt || b.registeredAt || b.submittedAt
+            b.createdAt || b.registeredAt || b.submittedAt,
+            adminCreatedAtSortDir.organizations
         )
     );
     tbody.innerHTML = sorted
@@ -1123,7 +1162,7 @@ function renderOrganizationsTable(list) {
 
             return `
                 <tr data-org-status="${statusKey}">
-                    <td class="text-nowrap">${escapeHtml(formatAdminCreatedAt(org.createdAt || org.registeredAt || org.submittedAt))}</td>
+                    <td class="text-nowrap">${renderAdminCreatedAtCell(org.createdAt || org.registeredAt || org.submittedAt)}</td>
                     <td><strong>${escapeHtml(name)}</strong></td>
                     <td>${escapeHtml(email)}</td>
                     <td>${escapeHtml(phone)}</td>
@@ -1321,7 +1360,8 @@ function renderAdminMissionsTable(missions) {
     const sortedMissions = [...missions].sort((a, b) =>
         compareCreatedAtDesc(
             a.createdAt || a.submittedAt,
-            b.createdAt || b.submittedAt
+            b.createdAt || b.submittedAt,
+            adminCreatedAtSortDir.missions
         )
     );
     tbody.innerHTML = sortedMissions
@@ -1332,7 +1372,7 @@ function renderAdminMissionsTable(missions) {
             return `
                 <tr class="admin-mission-row ${normalizedStatus === "pending" ? "table-warning" : ""}"
                     data-status="${normalizedStatus}">
-                    <td class="text-nowrap">${escapeHtml(formatAdminCreatedAt(mission.createdAt || mission.submittedAt))}</td>
+                    <td class="text-nowrap">${renderAdminCreatedAtCell(mission.createdAt || mission.submittedAt)}</td>
                     <td>
                         <strong>${mission.missionName || mission.name}</strong>
                         ${normalizedStatus === "pending" ? '<br><small class="text-muted"><i class="bi bi-hourglass-split"></i> Awaiting approval</small>' : ""}
@@ -1659,10 +1699,13 @@ function toTimestampMs(value) {
     return Number.isNaN(ms) ? null : ms;
 }
 
-function compareCreatedAtDesc(aVal, bVal) {
-    const aMs = toTimestampMs(aVal) ?? -Infinity;
-    const bMs = toTimestampMs(bVal) ?? -Infinity;
-    return bMs - aMs;
+function compareCreatedAtDesc(aVal, bVal, dir = "desc") {
+    const aMs = toTimestampMs(aVal);
+    const bMs = toTimestampMs(bVal);
+    if (aMs == null && bMs == null) return 0;
+    if (aMs == null) return 1;
+    if (bMs == null) return -1;
+    return dir === "asc" ? aMs - bMs : bMs - aMs;
 }
 
 function pickEarlierDate(a, b) {
@@ -2011,7 +2054,8 @@ function renderVolunteersTable(volunteers) {
     const sortedVolunteers = [...volunteers].sort((a, b) =>
         compareCreatedAtDesc(
             a.createdAt || a.registeredAt || a.joinedAt,
-            b.createdAt || b.registeredAt || b.joinedAt
+            b.createdAt || b.registeredAt || b.joinedAt,
+            adminCreatedAtSortDir.volunteers
         )
     );
     tbody.innerHTML = sortedVolunteers
@@ -2025,7 +2069,7 @@ function renderVolunteersTable(volunteers) {
 
             return `
         <tr data-volunteer-id="${escapeHtml(volunteer.id)}" data-status="${escapeHtml(statusString(status))}">
-            <td class="text-nowrap">${escapeHtml(formatAdminCreatedAt(volunteer.createdAt || volunteer.registeredAt || volunteer.joinedAt))}</td>
+            <td class="text-nowrap">${renderAdminCreatedAtCell(volunteer.createdAt || volunteer.registeredAt || volunteer.joinedAt)}</td>
             <td>${escapeHtml(volunteer.name)}</td>
             <td>${escapeHtml(volunteer.email)}</td>
             <td>${volunteer.missionsJoined}</td>
@@ -2141,9 +2185,35 @@ async function loadVolunteersData({ force = false } = {}) {
 
 function setupEventListeners() {
     console.log("[INFO] Setting up event listeners...");
-    
-    // Tab navigation - use event delegation for better reliability
-    document.addEventListener('click', (e) => {
+
+    const handleCreatedAtSortToggle = (th) => {
+        const key = th.getAttribute("data-created-sort");
+        if (!key || !(key in adminCreatedAtSortDir)) return;
+        adminCreatedAtSortDir[key] =
+            adminCreatedAtSortDir[key] === "desc" ? "asc" : "desc";
+        const arrow = th.querySelector(".admin-sort-arrow");
+        if (arrow) {
+            arrow.textContent = adminCreatedAtSortDir[key] === "desc" ? "↓" : "↑";
+        }
+        if (key === "organizations") filterOrganizations();
+        else if (key === "missions") filterMissions();
+        else if (key === "volunteers") filterVolunteers();
+        else if (key === "campaigns") filterCampaigns();
+        else if (key === "settlements") filterSettlements();
+        else if (key === "settlementHistory") {
+            const cached = readAdminCache(ADMIN_CACHE_KEYS.SETTLEMENTS)?.payload;
+            if (Array.isArray(cached?.history)) {
+                renderSettlementHistory(cached.history);
+            }
+        }
+    };
+
+    document.addEventListener("click", (e) => {
+        const th = e.target.closest("[data-created-sort]");
+        if (th) {
+            handleCreatedAtSortToggle(th);
+            return;
+        }
         // Check if clicked element is a nav link with data-tab
         if (e.target.closest('[data-tab]')) {
             e.preventDefault();
@@ -2587,7 +2657,8 @@ function renderCampaignsTable(list) {
     const sortedCampaigns = [...list].sort((a, b) =>
         compareCreatedAtDesc(
             a.createdAt || a.submittedAt || a.publishedAt,
-            b.createdAt || b.submittedAt || b.publishedAt
+            b.createdAt || b.submittedAt || b.publishedAt,
+            adminCreatedAtSortDir.campaigns
         )
     );
     tbody.innerHTML = sortedCampaigns
@@ -2603,7 +2674,7 @@ function renderCampaignsTable(list) {
                     ? `<button type="button" class="btn btn-sm btn-outline-danger me-1" onclick="rejectCampaign('${c.id}')"><i class="ti ti-x"></i> Reject</button>`
                     : "";
             return `<tr>
-        <td class="text-nowrap">${escapeHtml(formatAdminCreatedAt(c.createdAt || c.submittedAt || c.publishedAt))}</td>
+        <td class="text-nowrap">${renderAdminCreatedAtCell(c.createdAt || c.submittedAt || c.publishedAt)}</td>
         <td>
           <strong>${escapeHtml(c.title || "Untitled")}</strong>
           <div class="small text-muted">${escapeHtml(c.category || "")} · ${escapeHtml(donationModeLabel(resolveDonationMode(c)))}</div>
@@ -2969,7 +3040,7 @@ function renderSettlementsTable(list) {
                     ? `<button type="button" class="btn btn-sm btn-success" onclick="openSettlementModal('${c.id}')"><i class="ti ti-cash"></i> Record settlement</button>`
                     : `<span class="badge bg-success">Settled</span>`;
             return `<tr>
-        <td class="text-nowrap">${escapeHtml(formatAdminCreatedAt(c.createdAt || c.publishedAt || c.updatedAt))}</td>
+        <td class="text-nowrap">${renderAdminCreatedAtCell(c.createdAt || c.publishedAt || c.updatedAt)}</td>
         <td>
           <strong>${escapeHtml(c.title || "Untitled")}</strong>
           <div class="small text-muted">${escapeHtml(c.status || "")}</div>
@@ -3015,7 +3086,8 @@ function filterSettlements() {
     filtered.sort((a, b) =>
         compareCreatedAtDesc(
             a.createdAt || a.publishedAt || a.updatedAt,
-            b.createdAt || b.publishedAt || b.updatedAt
+            b.createdAt || b.publishedAt || b.updatedAt,
+            adminCreatedAtSortDir.settlements
         )
     );
     renderSettlementsTable(filtered);
@@ -3030,10 +3102,18 @@ function renderSettlementHistory(list) {
         return;
     }
 
-    tbody.innerHTML = list
+    const sortedHistory = [...list].sort((a, b) =>
+        compareCreatedAtDesc(
+            a.settledAt || a.createdAt,
+            b.settledAt || b.createdAt,
+            adminCreatedAtSortDir.settlementHistory
+        )
+    );
+
+    tbody.innerHTML = sortedHistory
         .map((row) => {
             return `<tr>
-        <td>${escapeHtml(settlementWhenLabel(row.settledAt || row.createdAt))}</td>
+        <td class="text-nowrap">${renderAdminCreatedAtCell(row.settledAt || row.createdAt)}</td>
         <td>${escapeHtml(row.campaignTitle || row.campaignId || "—")}</td>
         <td>${escapeHtml(row.orgName || row.orgId || "—")}</td>
         <td>${escapeHtml(formatCentavos(row.amountCentavos))}</td>

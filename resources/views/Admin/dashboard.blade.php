@@ -545,6 +545,20 @@
       opacity: 0.5;
       cursor: not-allowed;
     }
+    .admin-sortable-th {
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+    .admin-sortable-th:hover {
+      opacity: 0.9;
+    }
+    .admin-sort-arrow {
+      display: inline-block;
+      margin-left: 4px;
+      font-size: 0.9em;
+      font-weight: 700;
+    }
     tr.admin-mission-row.admin-row-paged-out {
       display: none;
     }
@@ -745,7 +759,7 @@
             <table class="table table-hover">
               <thead>
                 <tr>
-                  <th>Created At</th>
+                  <th class="admin-sortable-th" data-created-sort="organizations" role="button" tabindex="0" title="Sort by Created At">Created At <span class="admin-sort-arrow" aria-hidden="true">↓</span></th>
                   <th>Organization</th>
                   <th>Contact email</th>
                   <th>Phone</th>
@@ -784,7 +798,7 @@
             <table class="table table-hover">
               <thead>
                 <tr>
-                  <th>Created At</th>
+                  <th class="admin-sortable-th" data-created-sort="missions" role="button" tabindex="0" title="Sort by Created At">Created At <span class="admin-sort-arrow" aria-hidden="true">↓</span></th>
                   <th>Mission Name</th>
                   <th>Organization</th>
                   <th>Type</th>
@@ -839,7 +853,7 @@
             <table class="table table-hover">
               <thead>
                 <tr>
-                  <th>Created At</th>
+                  <th class="admin-sortable-th" data-created-sort="volunteers" role="button" tabindex="0" title="Sort by Created At">Created At <span class="admin-sort-arrow" aria-hidden="true">↓</span></th>
                   <th>Name</th>
                   <th>Email</th>
                   <th>Missions Joined</th>
@@ -879,7 +893,7 @@
             <table class="table table-hover">
               <thead>
                 <tr>
-                  <th>Created At</th>
+                  <th class="admin-sortable-th" data-created-sort="campaigns" role="button" tabindex="0" title="Sort by Created At">Created At <span class="admin-sort-arrow" aria-hidden="true">↓</span></th>
                   <th>Campaign</th>
                   <th>Organization</th>
                   <th>Target</th>
@@ -934,7 +948,7 @@
             <table class="table table-hover">
               <thead>
                 <tr>
-                  <th>Created At</th>
+                  <th class="admin-sortable-th" data-created-sort="settlements" role="button" tabindex="0" title="Sort by Created At">Created At <span class="admin-sort-arrow" aria-hidden="true">↓</span></th>
                   <th>Campaign</th>
                   <th>Organization</th>
                   <th>Raised</th>
@@ -958,7 +972,7 @@
             <table class="table table-hover">
               <thead>
                 <tr>
-                  <th>Created At</th>
+                  <th class="admin-sortable-th" data-created-sort="settlementHistory" role="button" tabindex="0" title="Sort by Created At">Created At <span class="admin-sort-arrow" aria-hidden="true">↓</span></th>
                   <th>Campaign</th>
                   <th>Organization</th>
                   <th>Amount</th>
