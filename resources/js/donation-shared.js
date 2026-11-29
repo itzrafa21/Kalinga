@@ -28,7 +28,7 @@ export const IN_KIND_ITEM_OPTIONS = [
     { id: "food", label: "Food", unit: "packs" },
     { id: "shelter", label: "Shelter", unit: "kits" },
     { id: "medical_supplies", label: "Medical Supplies", unit: "kits" },
-    { id: "clothing", label: "Clothing", unit: "packs" },
+    { id: "clothing", label: "Clothes", unit: "packs" },
     { id: "hygiene_kits", label: "Hygiene Kits", unit: "kits" },
     { id: "baby_supplies", label: "Baby Supplies", unit: "packs" },
     { id: "electricity", label: "Electricity", unit: "units" },
