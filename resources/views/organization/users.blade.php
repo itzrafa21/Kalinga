@@ -30,6 +30,12 @@
       font-size: 0.92rem;
       line-height: 1.45;
     }
+    .users-toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+    }
     .btn-users {
       border: none;
       border-radius: 10px;
@@ -542,9 +548,14 @@
   <main class="org-main-content main-content">
     <div class="users-toolbar">
       <p>Add people who can sign in to this organization account. You can disable access anytime without deleting their login.</p>
-      <button type="button" class="btn-users btn-users-primary" id="openAddUserBtn">
-        <i class="bi bi-person-plus"></i> Add user
-      </button>
+      <div class="users-toolbar-actions">
+        <button type="button" class="btn-users btn-users-primary" id="openAddUserBtn">
+          <i class="bi bi-person-plus"></i> Add user
+        </button>
+        <a class="btn-users btn-users-outline" href="/organization/users/logs" id="openUserLogsBtn" style="text-decoration: none;">
+          <i class="bi bi-clock-history"></i> LOGS
+        </a>
+      </div>
     </div>
 
     <div class="users-stats">

@@ -1,6 +1,12 @@
 import { auth, db } from "./firebase.js";
 import { onAuthStateChanged } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
+import {
+    addDoc,
+    collection,
+    doc,
+    getDoc,
+    serverTimestamp,
+} from "firebase/firestore";
 import { assertOrgVerified } from "./org-verification.js";
 import {
     ACCESS_MODULES,
@@ -76,6 +82,52 @@ function closeAddModal() {
     if (!overlay) return;
     overlay.classList.remove("is-open");
     overlay.setAttribute("hidden", "");
+}
+
+function localLogsKey() {
+    return orgId ? `kalinga-org-user-logs:${orgId}` : "";
+}
+
+function readLocalUserLogs() {
+    const key = localLogsKey();
+    if (!key) return [];
+    try {
+        const parsed = JSON.parse(localStorage.getItem(key) || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
+function appendLocalUserLog(entry) {
+    const key = localLogsKey();
+    if (!key) return;
+    try {
+        const list = readLocalUserLogs();
+        list.unshift(entry);
+        localStorage.setItem(key, JSON.stringify(list.slice(0, 100)));
+    } catch {
+        /* ignore */
+    }
+}
+
+async function recordUserLog(userLabel, actionText) {
+    if (!orgId) return;
+    const nowIso = new Date().toISOString();
+    const user = String(userLabel || "Organization user").trim();
+    const action = String(actionText || "").trim();
+    if (!action) return;
+
+    appendLocalUserLog({ user, action, createdAt: nowIso });
+    try {
+        await addDoc(collection(db, "organizations", orgId, "user_logs"), {
+            user,
+            action,
+            createdAt: serverTimestamp(),
+        });
+    } catch (err) {
+        console.warn("[WARN] Could not save user log to Firestore:", err);
+    }
 }
 
 function renderAccessModules(rights) {
@@ -304,8 +356,13 @@ function wireUi() {
         const btn = document.getElementById("saveAccessRightsBtn");
         if (btn) btn.disabled = true;
         try {
+            const member = members.find((item) => item.id === accessMemberId);
             const rights = readAccessRightsFromForm();
             await updateOrgTeamAccessRights(orgId, accessMemberId, rights);
+            await recordUserLog(
+                member?.name || member?.username || "User",
+                "Updated access rights"
+            );
             // Drop any cached session for that member so their next load uses fresh rights.
             if (accessMemberId) clearOrgSessionCache(accessMemberId);
             closeAccessRightsModal();
@@ -331,15 +388,21 @@ function wireUi() {
         if (submitBtn) submitBtn.disabled = true;
         try {
             const role = document.getElementById("userRole")?.value || "";
+            const name = document.getElementById("userName")?.value || "";
+            const username = document.getElementById("userUsername")?.value || "";
             await createOrgTeamMember(orgId, {
-                name: document.getElementById("userName")?.value,
+                name,
                 emailAddress: document.getElementById("userEmail")?.value,
-                username: document.getElementById("userUsername")?.value,
+                username,
                 password: document.getElementById("userPassword")?.value,
                 role,
                 createdBy: orgId,
                 accessRights: accessRightsForRole(),
             });
+            await recordUserLog(
+                name || username || "User",
+                `Created user account${username ? ` (@${username.trim()})` : ""}`
+            );
             closeAddModal();
             await refreshUsers();
             showToast("User added. Set access rights anytime from their card.");
@@ -382,6 +445,10 @@ function wireUi() {
         button.disabled = true;
         try {
             await setOrgTeamMemberStatus(orgId, memberId, nextStatus);
+            await recordUserLog(
+                member.name || member.username || "User",
+                nextStatus === "disabled" ? "Disabled user access" : "Enabled user access"
+            );
             await refreshUsers();
             showToast(
                 nextStatus === "disabled"

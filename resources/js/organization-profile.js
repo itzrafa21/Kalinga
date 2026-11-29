@@ -983,17 +983,6 @@ function initializeFormHandlers() {
           email: readValue("repEmail"),
           contactNumber: readValue("repContactNumber"),
         },
-        emergency: {
-          name: readValue("emergencyName"),
-          number: readValue("emergencyNumber"),
-          location: readValue("emergencyLocation"),
-          latitude: readValue("emergencyLatitude")
-            ? Number(readValue("emergencyLatitude"))
-            : null,
-          longitude: readValue("emergencyLongitude")
-            ? Number(readValue("emergencyLongitude"))
-            : null,
-        },
         updatedAt: new Date(),
       });
 

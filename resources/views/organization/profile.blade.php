@@ -700,7 +700,6 @@
         <div class="profile-tabs" role="tablist" aria-label="Profile sections">
           <button type="button" class="profile-tab active" role="tab" aria-selected="true" data-profile-section="organization">Organization</button>
           <button type="button" class="profile-tab" role="tab" aria-selected="false" data-profile-section="representative">Representative</button>
-          <button type="button" class="profile-tab" role="tab" aria-selected="false" data-profile-section="emergency">Emergency</button>
           <button type="button" class="profile-tab" role="tab" aria-selected="false" data-profile-section="account">Account</button>
           <button type="button" class="profile-tab" role="tab" aria-selected="false" data-profile-section="password">Password</button>
         </div>
@@ -804,41 +803,6 @@
                 <div class="form-group">
                   <label class="form-label" for="repContactNumber">Contact number</label>
                   <input type="tel" id="repContactNumber" name="repContactNumber" class="form-control" placeholder="Mobile or telephone number">
-                </div>
-              </div>
-            </section>
-
-            <section class="profile-card" id="section-emergency" data-profile-panel="emergency" role="tabpanel" hidden>
-              <h2>Emergency profiling</h2>
-              <p class="field-hint" style="margin: -0.35rem 0 1rem;">Contact details used during mission emergencies.</p>
-              <div class="form-grid">
-                <div class="form-group">
-                  <label class="form-label" for="emergencyName">Name</label>
-                  <input type="text" id="emergencyName" name="emergencyName" class="form-control" placeholder="Emergency contact full name">
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="emergencyNumber">Number</label>
-                  <input type="tel" id="emergencyNumber" name="emergencyNumber" class="form-control" placeholder="Mobile or telephone number">
-                </div>
-                <div class="form-group full">
-                  <label class="form-label" for="emergencyLocationSearch">Location</label>
-                  <div class="map-search-wrap">
-                    <input
-                      type="text"
-                      id="emergencyLocationSearch"
-                      class="form-control"
-                      placeholder="Search place, barangay, landmark…"
-                      autocomplete="off"
-                    >
-                    <ul id="emergencyLocationSuggestions" role="listbox" aria-label="Location suggestions"></ul>
-                  </div>
-                  <input type="hidden" id="emergencyLocation" name="emergencyLocation">
-                  <input type="hidden" id="emergencyLatitude" name="emergencyLatitude">
-                  <input type="hidden" id="emergencyLongitude" name="emergencyLongitude">
-                  <div class="map-wrap">
-                    <div id="emergencyMap" aria-label="Emergency location map"></div>
-                  </div>
-                  <span class="field-hint">Search or pin the emergency rendezvous / HQ location on the map.</span>
                 </div>
               </div>
             </section>

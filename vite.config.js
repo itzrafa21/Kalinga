@@ -19,6 +19,7 @@ export default defineConfig({
                 'resources/js/organization-sidebar.js',
                 'resources/js/organization-profile.js',
                 'resources/js/organization-users.js',
+                'resources/js/organization-user-logs.js',
                 'resources/js/mission-map.js',
                 'resources/css/org-dark-theme.css',
                 'resources/js/admin-dashboard.js',

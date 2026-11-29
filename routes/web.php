@@ -33,6 +33,9 @@ Route::get('/organization/profile', function () {
 Route::get('/organization/users', function () {
     return view('organization.users');
 });
+Route::get('/organization/users/logs', function () {
+    return view('organization.user-logs');
+});
 Route::get('/missions/history', function () {
     return view('missions.history'); // ✅ This loads resources/views/missions/history.blade.php
 });
