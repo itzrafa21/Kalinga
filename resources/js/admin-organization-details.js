@@ -2,11 +2,15 @@ import { auth, db } from "./firebase.js";
 import "./admin-theme.js";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import {
+    collection,
     deleteField,
     doc,
     getDoc,
+    getDocs,
+    query,
     serverTimestamp,
     updateDoc,
+    where,
 } from "firebase/firestore";
 import {
     getOrgVerificationKey,
@@ -24,6 +28,8 @@ import {
 } from "./cloudinary-upload.js";
 
 const orgId = document.body.dataset.orgId || "";
+let orgMissionsLoaded = false;
+let orgMissionsLoading = false;
 
 function escapeHtml(text) {
     return String(text ?? "")
@@ -327,6 +333,109 @@ function wireOrganizationDocumentViews(root) {
     });
 }
 
+function toOrgMissionDateMs(value) {
+    if (!value) return 0;
+    if (typeof value?.toDate === "function") {
+        const ms = value.toDate().getTime();
+        return Number.isNaN(ms) ? 0 : ms;
+    }
+    if (typeof value?.seconds === "number") return value.seconds * 1000;
+    if (typeof value === "number") return value < 1e12 ? value * 1000 : value;
+    const d = value instanceof Date ? value : new Date(value);
+    const ms = d.getTime();
+    return Number.isNaN(ms) ? 0 : ms;
+}
+
+function formatOrgMissionDate(value) {
+    const ms = toOrgMissionDateMs(value);
+    if (!ms) return "—";
+    return new Date(ms).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+    });
+}
+
+function orgMissionStatusBadge(status) {
+    const normalized = String(status || "pending").trim().toLowerCase();
+    let cls = "bg-secondary";
+    if (normalized === "open" || normalized === "approved" || normalized === "published") {
+        cls = "bg-success";
+    } else if (normalized === "pending" || normalized === "submitted") {
+        cls = "bg-warning text-dark";
+    } else if (normalized === "rejected" || normalized === "cancelled" || normalized === "canceled") {
+        cls = "bg-danger";
+    } else if (normalized === "active" || normalized === "ongoing" || normalized === "upcoming") {
+        cls = "bg-primary";
+    } else if (normalized === "completed" || normalized === "done") {
+        cls = "bg-info text-dark";
+    } else if (normalized === "closed" || normalized === "full") {
+        cls = "bg-dark";
+    }
+    return `<span class="badge ${cls}">${escapeHtml(status || "pending")}</span>`;
+}
+
+function renderOrgMissionsTable(missions) {
+    const tbody = document.getElementById("orgMissionsTableBody");
+    if (!tbody) return;
+    if (!missions.length) {
+        tbody.innerHTML =
+            '<tr><td colspan="6" class="org-missions-empty">No missions found for this organization.</td></tr>';
+        return;
+    }
+    tbody.innerHTML = missions
+        .map((mission) => {
+            const name = mission.missionName || mission.name || "Untitled mission";
+            const status = mission.status || "pending";
+            return `
+              <tr>
+                <td class="text-nowrap">${escapeHtml(formatOrgMissionDate(mission.createdAt || mission.submittedAt))}</td>
+                <td><strong>${escapeHtml(name)}</strong></td>
+                <td>${escapeHtml(mission.type || "General")}</td>
+                <td class="text-nowrap">${escapeHtml(mission.date || "—")}</td>
+                <td>${orgMissionStatusBadge(status)}</td>
+                <td>
+                  <a class="btn btn-sm btn-outline-primary" href="/admin/missions/${encodeURIComponent(mission.id)}" title="View mission">
+                    <i class="fas fa-eye"></i> View
+                  </a>
+                </td>
+              </tr>`;
+        })
+        .join("");
+}
+
+async function loadOrganizationMissions({ force = false } = {}) {
+    const tbody = document.getElementById("orgMissionsTableBody");
+    if (!tbody || !orgId) return;
+    if (orgMissionsLoaded && !force) return;
+    if (orgMissionsLoading) return;
+
+    orgMissionsLoading = true;
+    tbody.innerHTML =
+        '<tr><td colspan="6" class="org-missions-empty">Loading missions…</td></tr>';
+
+    try {
+        const snap = await getDocs(
+            query(collection(db, "mission_submissions"), where("orgId", "==", orgId))
+        );
+        const missions = snap.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .sort(
+                (a, b) =>
+                    toOrgMissionDateMs(b.createdAt || b.submittedAt) -
+                    toOrgMissionDateMs(a.createdAt || a.submittedAt)
+            );
+        renderOrgMissionsTable(missions);
+        orgMissionsLoaded = true;
+    } catch (error) {
+        console.error("[ERROR] loadOrganizationMissions:", error);
+        tbody.innerHTML =
+            '<tr><td colspan="6" class="org-missions-empty text-danger">Failed to load missions.</td></tr>';
+    } finally {
+        orgMissionsLoading = false;
+    }
+}
+
 function wireOrganizationTabs(root, initialTab = "organization") {
     const tabs = Array.from(root.querySelectorAll("[data-org-tab]"));
     const panels = Array.from(root.querySelectorAll("[data-org-panel]"));
@@ -342,6 +451,9 @@ function wireOrganizationTabs(root, initialTab = "organization") {
             const active = panel.getAttribute("data-org-panel") === key;
             panel.hidden = !active;
         });
+        if (key === "missions") {
+            void loadOrganizationMissions();
+        }
     };
 
     tabs.forEach((tab) => {
@@ -399,30 +511,6 @@ function renderOrganization(data) {
         detailRow("fa-file-signature", "Proof of Authorization:", documentMetaHtml(docs.authorization)),
     ].join("");
 
-    const emergency = data.emergency || {};
-    const emergencyLat =
-        emergency.latitude != null ? Number(emergency.latitude) : null;
-    const emergencyLng =
-        emergency.longitude != null ? Number(emergency.longitude) : null;
-    const emergencyCoords =
-        Number.isFinite(emergencyLat) && Number.isFinite(emergencyLng)
-            ? `${emergencyLat.toFixed(5)}, ${emergencyLng.toFixed(5)}`
-            : "";
-    const emergencyRows = [
-        detailRow("fa-user-shield", "Name:", showText(emergency.name || data.emergencyName)),
-        detailRow("fa-phone", "Number:", showText(emergency.number || data.emergencyNumber)),
-        detailRow(
-            "fa-map-marker-alt",
-            "Location:",
-            showText(emergency.location || data.emergencyLocation)
-        ),
-        emergencyCoords
-            ? detailRow("fa-globe", "Coordinates:", showText(emergencyCoords))
-            : "",
-    ]
-        .filter(Boolean)
-        .join("");
-
     const documentsRows = [
         detailRow(
             "fa-file-contract",
@@ -457,7 +545,7 @@ function renderOrganization(data) {
         <div class="org-detail-tabs" role="tablist" aria-label="Organization registration sections">
             <button type="button" class="org-detail-tab active" role="tab" aria-selected="true" data-org-tab="organization">A. Organization</button>
             <button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="representative">B. Representative</button>
-            <button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="emergency">Emergency</button>
+            <button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="missions">Missions</button>
             <button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="documents">Documents</button>
             <button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="account">C. Account</button>
             ${
@@ -467,6 +555,31 @@ function renderOrganization(data) {
             }
         </div>`;
 
+    const missionsPanelHtml = `
+        <section class="org-detail-panel" data-org-panel="missions" role="tabpanel" hidden>
+            <div class="org-fields org-fields--missions">
+                <h3 class="org-detail-panel__title">Missions</h3>
+                <p class="org-missions-desc">All missions submitted by this organization.</p>
+                <div class="org-missions-table-wrap">
+                  <table class="org-missions-table">
+                    <thead>
+                      <tr>
+                        <th>Created At</th>
+                        <th>Mission</th>
+                        <th>Type</th>
+                        <th>Date</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody id="orgMissionsTableBody">
+                      <tr><td colspan="6" class="org-missions-empty">Open this tab to load missions…</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+            </div>
+        </section>`;
+
     const panelsHtml = `
         <section class="org-detail-panel" data-org-panel="organization" role="tabpanel">
             ${fieldsPanel("A. Organization Information", organizationRows)}
@@ -474,9 +587,7 @@ function renderOrganization(data) {
         <section class="org-detail-panel" data-org-panel="representative" role="tabpanel" hidden>
             ${fieldsPanel("B. Authorized Representative", representativeRows)}
         </section>
-        <section class="org-detail-panel" data-org-panel="emergency" role="tabpanel" hidden>
-            ${fieldsPanel("Emergency Profiling", emergencyRows)}
-        </section>
+        ${missionsPanelHtml}
         <section class="org-detail-panel" data-org-panel="documents" role="tabpanel" hidden>
             ${fieldsPanel("Supporting Documents", documentsRows)}
         </section>
@@ -495,6 +606,8 @@ function renderOrganization(data) {
     const status = document.getElementById("orgPageStatus");
     const footer = document.getElementById("orgPageFooter");
     const actions = document.getElementById("orgPageActions");
+    orgMissionsLoaded = false;
+    orgMissionsLoading = false;
     if (body) {
         body.hidden = false;
         body.innerHTML = `${tabsHtml}${panelsHtml}`;

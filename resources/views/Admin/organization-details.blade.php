@@ -237,6 +237,70 @@
       font-weight: 700;
       color: #14532d;
     }
+    .org-fields--missions {
+      display: block;
+      padding-bottom: 1.25rem;
+    }
+    .org-missions-desc {
+      margin: 0 1.5rem 0.85rem;
+      color: #64748b;
+      font-size: 0.9rem;
+    }
+    .org-missions-table-wrap {
+      margin: 0 1.5rem;
+      background: #fff;
+      border: 1px solid #d8e8df;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(56, 107, 87, 0.07);
+      overflow-x: auto;
+    }
+    .org-missions-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    .org-missions-table thead th {
+      background: #386b57;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 12px 14px;
+      text-align: left;
+      white-space: nowrap;
+      border-bottom: 2px solid #163d30;
+    }
+    .org-missions-table thead th:first-child {
+      border-radius: 11px 0 0 0;
+    }
+    .org-missions-table thead th:last-child {
+      border-radius: 0 11px 0 0;
+    }
+    .org-missions-table tbody td {
+      padding: 12px 14px;
+      color: #374151;
+      border-bottom: 1px solid #c5d9ce;
+      vertical-align: middle;
+      background: #fff;
+    }
+    .org-missions-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+    .org-missions-table tbody tr:hover td {
+      background: #f8fbf9;
+    }
+    .org-missions-empty {
+      text-align: center;
+      color: #64748b;
+      padding: 1.75rem 1rem !important;
+    }
+    .org-missions-table .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      text-decoration: none;
+    }
     .org-logo-preview,
     .org-doc-image-preview {
       width: 96px;
