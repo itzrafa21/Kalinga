@@ -1390,11 +1390,7 @@ function renderAdminMissionsTable(missions) {
                             <button class="btn btn-sm btn-danger me-1" onclick="rejectMission('${mission.id}')" title="Reject Mission">
                                 <i class="ti ti-x"></i> Reject
                             </button>
-                        ` : `
-                            <button class="btn btn-sm btn-outline-secondary" disabled title="Already ${mission.status}">
-                                <i class="ti ti-circle-check"></i>
-                            </button>
-                        `}
+                        ` : ""}
                         <a class="btn btn-sm btn-outline-info" href="/admin/missions/${encodeURIComponent(mission.id)}" title="View Details">
                             <i class="ti ti-eye"></i> View
                         </a>
