@@ -317,13 +317,13 @@ function orgIdentityCardHtml(data, name, statusKey, statusLabel) {
 
 function documentUploadControlsHtml(docKey, { hasFile = false } = {}) {
     const key = String(docKey || "").trim();
-    if (!key) return "";
-    const label = hasFile ? "Replace file" : "Upload file";
+    // Only offer upload when the file is missing; no replace control.
+    if (!key || hasFile) return "";
     return `
         <div class="org-doc-upload">
           <input type="file" id="orgDocUpload-${escapeHtml(key)}" class="org-doc-upload-input" data-org-doc-key="${escapeHtml(key)}" accept="image/*,.pdf,.doc,.docx">
           <button type="button" class="org-doc-upload-btn" data-org-doc-trigger="${escapeHtml(key)}">
-            <i class="fas fa-upload" aria-hidden="true"></i> ${escapeHtml(label)}
+            <i class="fas fa-upload" aria-hidden="true"></i> Upload file
           </button>
           <span class="org-doc-upload-status" data-org-doc-status="${escapeHtml(key)}" hidden></span>
         </div>`;

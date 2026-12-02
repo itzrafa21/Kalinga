@@ -45,12 +45,23 @@ export function toggleDateSortDir(current) {
 
 export function updateDateSortHeader(th, dir) {
     if (!th) return;
-    th.setAttribute("aria-sort", dir === "asc" ? "ascending" : "descending");
-    th.dataset.sortDir = dir;
+    const sortDir = dir === "desc" ? "desc" : "asc";
+    th.setAttribute(
+        "aria-sort",
+        sortDir === "asc" ? "ascending" : "descending"
+    );
+    th.dataset.sortDir = sortDir;
     const icon = th.querySelector(".th-sort-icon");
     if (icon) {
-        icon.classList.remove("bi-sort-up", "bi-sort-down");
-        icon.classList.add("bi", "bi-arrow-down-up");
+        icon.classList.remove(
+            "bi-arrow-down-up",
+            "bi-sort-up",
+            "bi-sort-down"
+        );
+        icon.classList.add(
+            "bi",
+            sortDir === "asc" ? "bi-sort-up" : "bi-sort-down"
+        );
     }
 }
 

@@ -42,6 +42,7 @@ import {
     ORG_VERIFICATION_STATUS,
     buildOrganizationNameMap,
 } from "./org-verification.js";
+import { updateDateSortHeader } from "./table-date-sort.js";
 import {
     CAMPAIGN_STATUS,
     campaignAcceptsGoods,
@@ -1379,7 +1380,7 @@ function renderAdminMissionsTable(missions) {
                     </td>
                     <td>${escapeHtml(mission.displayOrgName || mission.orgName || "Unknown")}</td>
                     <td><span class="badge" style="${getMissionTypeBadgeStyle(mission.type)}">${escapeHtml(mission.type || "General")}</span></td>
-                    <td>${mission.date || "Not set"}</td>
+                    <td class="text-nowrap">${escapeHtml(mission.date || "Not set")}</td>
                     <td>${mission.location || "Not specified"}</td>
                     <td><span class="badge ${statusBadge}">${mission.status || "pending"}</span></td>
                     <td>
@@ -2187,10 +2188,7 @@ function setupEventListeners() {
         if (!key || !(key in adminCreatedAtSortDir)) return;
         adminCreatedAtSortDir[key] =
             adminCreatedAtSortDir[key] === "desc" ? "asc" : "desc";
-        const arrow = th.querySelector(".admin-sort-arrow");
-        if (arrow) {
-            arrow.textContent = adminCreatedAtSortDir[key] === "desc" ? "↓" : "↑";
-        }
+        updateDateSortHeader(th, adminCreatedAtSortDir[key]);
         if (key === "organizations") filterOrganizations();
         else if (key === "missions") filterMissions();
         else if (key === "volunteers") filterVolunteers();
@@ -2203,6 +2201,13 @@ function setupEventListeners() {
             }
         }
     };
+
+    document.querySelectorAll("[data-created-sort]").forEach((th) => {
+        const key = th.getAttribute("data-created-sort");
+        if (key && key in adminCreatedAtSortDir) {
+            updateDateSortHeader(th, adminCreatedAtSortDir[key]);
+        }
+    });
 
     document.addEventListener("click", (e) => {
         const th = e.target.closest("[data-created-sort]");
@@ -2218,6 +2223,14 @@ function setupEventListeners() {
             console.log('[INFO] Tab clicked:', tabName);
             showTab(tabName);
         }
+    });
+
+    document.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        const th = e.target.closest("[data-created-sort]");
+        if (!th) return;
+        e.preventDefault();
+        handleCreatedAtSortToggle(th);
     });
 
     // Search functionality with null checks
