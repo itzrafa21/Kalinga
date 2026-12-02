@@ -299,7 +299,11 @@
                 Created At <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i>
               </button>
             </th>
-            <th class="col-dates">Dates</th>
+            <th class="col-dates th-sortable" id="campaignHistoryDateSortHeader" aria-sort="descending">
+              <button type="button" class="th-sort-btn">
+                Date <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i>
+              </button>
+            </th>
             <th>Campaign</th>
             <th>Type</th>
             <th class="col-progress">Raised / Target</th>

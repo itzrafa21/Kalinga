@@ -31,7 +31,8 @@ import {
 let orgId = null;
 let historyCampaigns = [];
 let historyCreatedSortDir = "asc";
-let historySortField = "end";
+let historyDateSortDir = "desc";
+let historySortField = "date";
 
 function statusPillInfo(c) {
     const status = String(c.status || "").toLowerCase();
@@ -123,6 +124,10 @@ function campaignCreatedAtMs(c) {
     );
 }
 
+function campaignEndDateMs(c) {
+    return parseSortableDateMs(campaignDateKey(c.endDate) || c.endDate || c.startDate);
+}
+
 function sortHistoryList(list) {
     const sorted = [...list];
     if (historySortField === "created") {
@@ -132,9 +137,7 @@ function sortHistoryList(list) {
         return sorted;
     }
     sorted.sort((a, b) =>
-        String(campaignDateKey(b.endDate) || b.endDate || "").localeCompare(
-            String(campaignDateKey(a.endDate) || a.endDate || "")
-        )
+        compareDateMs(campaignEndDateMs(a), campaignEndDateMs(b), historyDateSortDir)
     );
     return sorted;
 }
@@ -154,12 +157,20 @@ function applySearch() {
     renderHistory(sortHistoryList(list));
 }
 
-function initHistoryCreatedSort() {
+function initHistoryDateSort() {
     wireDateSortHeader(document.getElementById("campaignHistoryCreatedSortHeader"), {
         getDir: () => historyCreatedSortDir,
         setDir: (d) => {
             historyCreatedSortDir = d === "desc" ? "desc" : "asc";
             historySortField = "created";
+        },
+        onSort: () => applySearch(),
+    });
+    wireDateSortHeader(document.getElementById("campaignHistoryDateSortHeader"), {
+        getDir: () => historyDateSortDir,
+        setDir: (d) => {
+            historyDateSortDir = d === "desc" ? "desc" : "asc";
+            historySortField = "date";
         },
         onSort: () => applySearch(),
     });
@@ -220,7 +231,7 @@ document
     .getElementById("campaignHistorySearch")
     ?.addEventListener("input", applySearch);
 
-initHistoryCreatedSort();
+initHistoryDateSort();
 
 onAuthStateChanged(auth, async (user) => {
     if (!user) {
