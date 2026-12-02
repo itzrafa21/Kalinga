@@ -10,7 +10,11 @@ import {
     setDoc,
     updateDoc,
 } from "firebase/firestore";
-import { computeMissionPointsPayload } from "./mission-type-points.js";
+import {
+    computeMissionPointsPayload,
+    computeMissionDurationHours,
+    resolveMissionPoints,
+} from "./mission-type-points.js";
 import { fetchOrganizationDisplayName } from "./org-verification.js";
 import {
     normalizeMissionDocuments,
@@ -61,10 +65,51 @@ function detailRow(iconClass, label, valueHtml, { fullWidth = false } = {}) {
 
 function fieldsPanel(title, rowsHtml) {
     return `
+        <h3 class="org-detail-panel__title">${escapeHtml(title)}</h3>
         <div class="org-fields">
-            <h3 class="org-detail-panel__title">${escapeHtml(title)}</h3>
             ${rowsHtml}
         </div>`;
+}
+
+function formatMissionDateLabel(value) {
+    const raw = String(value || "").trim();
+    if (!raw) return "—";
+    const iso = raw.slice(0, 10);
+    const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T12:00:00` : raw);
+    if (Number.isNaN(d.getTime())) return escapeHtml(raw);
+    return escapeHtml(
+        d.toLocaleDateString(undefined, {
+            month: "long",
+            day: "numeric",
+            year: "numeric",
+        })
+    );
+}
+
+function formatMissionTimeLabel(value) {
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+    if (/am|pm/i.test(raw)) return escapeHtml(raw);
+    const match = raw.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+    if (!match) return escapeHtml(raw);
+    let h = parseInt(match[1], 10);
+    const minutes = match[2];
+    if (Number.isNaN(h) || h < 0 || h > 23) return escapeHtml(raw);
+    const period = h >= 12 ? "PM" : "AM";
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return escapeHtml(`${h12}:${minutes} ${period}`);
+}
+
+function formatDurationLabel(mission) {
+    const hours =
+        Number(mission?.durationHours) || computeMissionDurationHours(mission) || 0;
+    if (!hours || hours <= 0) return "—";
+    const totalMin = Math.round(hours * 60);
+    const h = Math.floor(totalMin / 60);
+    const m = totalMin % 60;
+    if (h && m) return `${h}h ${m}m`;
+    if (h) return `${h} hour${h !== 1 ? "s" : ""}`;
+    return `${m} min`;
 }
 
 function wireDetailTabs(root, initialTab = "mission") {
@@ -98,7 +143,7 @@ function wireMissionDocumentsDownloads(root) {
     root.dataset.docViewWired = "1";
     root.addEventListener("click", (event) => {
         const link = event.target.closest(
-            "a.md-doc-link, a.org-doc-view, a.mission-doc-link, button.md-doc-link, button.org-doc-view"
+            "a.md-doc-link, a.org-doc-view, a.mission-doc-link, button.md-doc-link, button.org-doc-view, button.mission-hero-banner"
         );
         if (!link || !root.contains(link)) return;
         const sourceUrl = String(link.getAttribute("data-doc-url") || "").trim();
@@ -121,17 +166,33 @@ function formatSubmittedAt(mission) {
     return "—";
 }
 
-function missionImageDownloadHtml(src) {
-    const value = String(src || "").trim();
-    const allowed =
-        value.startsWith("data:image/") ||
-        /^https?:\/\//i.test(value) ||
-        value.startsWith("//");
-    if (!allowed) return "";
-    const href = value.startsWith("//") ? `https:${value}` : value;
+function resolveMissionImageSrc(mission) {
+    const candidates = [
+        mission?.missionImage,
+        mission?.imageUrl,
+        mission?.image,
+        mission?.coverImage,
+        mission?.photoURL,
+    ];
+    for (const candidate of candidates) {
+        const value = String(candidate || "").trim();
+        if (
+            value.startsWith("data:image/") ||
+            /^https?:\/\//i.test(value) ||
+            value.startsWith("//")
+        ) {
+            return value.startsWith("//") ? `https:${value}` : value;
+        }
+    }
+    return "";
+}
+
+function missionImageDownloadHtml(mission) {
+    const href = resolveMissionImageSrc(mission);
+    if (!href) return "";
     const fileName = "mission-image.jpg";
     return `
-        <button type="button" class="mission-hero-banner org-doc-view" data-doc-url="${escapeHtml(href)}" data-doc-name="${escapeHtml(fileName)}" title="Click to view full image">
+        <button type="button" class="mission-hero-banner" data-doc-url="${escapeHtml(href)}" data-doc-name="${escapeHtml(fileName)}" title="Click to view full image">
             <img src="${escapeHtml(href)}" alt="Mission image" loading="lazy">
         </button>`;
 }
@@ -171,31 +232,85 @@ function closeOverlay(id) {
 }
 
 async function loadMissionSnap() {
-    let snap = await getDoc(doc(db, "mission_submissions", missionId));
-    if (snap.exists()) return snap;
-
-    const orgId = String(
+    const urlOrgId = String(
         new URLSearchParams(window.location.search).get("orgId") || ""
     ).trim();
+
+    const submissionSnap = await getDoc(doc(db, "mission_submissions", missionId));
+    const submissionData = submissionSnap.exists() ? submissionSnap.data() : null;
+    const orgId = String(
+        urlOrgId ||
+            submissionData?.orgId ||
+            submissionData?.organizationId ||
+            ""
+    ).trim();
+
+    // Prefer the live org mission (canonical after approval).
     if (orgId) {
-        snap = await getDoc(
-            doc(db, "organizations", orgId, "missions", missionId)
-        );
-        if (snap.exists()) return snap;
+        try {
+            const liveSnap = await getDoc(
+                doc(db, "organizations", orgId, "missions", missionId)
+            );
+            if (liveSnap.exists()) {
+                return {
+                    exists: () => true,
+                    id: liveSnap.id,
+                    data: () => ({
+                        ...(submissionData || {}),
+                        ...liveSnap.data(),
+                        orgId,
+                        organizationId: orgId,
+                    }),
+                };
+            }
+        } catch (err) {
+            console.warn("[WARN] live org mission:", err);
+        }
+
+        try {
+            const historySnap = await getDoc(
+                doc(db, "organizations", orgId, "history", missionId)
+            );
+            if (historySnap.exists()) {
+                return {
+                    exists: () => true,
+                    id: historySnap.id,
+                    data: () => ({
+                        ...(submissionData || {}),
+                        ...historySnap.data(),
+                        orgId,
+                        organizationId: orgId,
+                        inHistory: true,
+                    }),
+                };
+            }
+        } catch (err) {
+            console.warn("[WARN] history mission:", err);
+        }
     }
-    return snap;
+
+    return submissionSnap;
 }
 
 function renderMission(mission, orgDisplayName) {
-    const statusKey = String(mission.status || "pending").toLowerCase();
-    const statusLabel = String(mission.status || "Pending").toUpperCase();
+    const statusKey = String(
+        mission.status || mission.workflowStatus || "pending"
+    ).toLowerCase();
+    const statusLabel = String(mission.status || mission.workflowStatus || "Pending")
+        .replace(/_/g, " ")
+        .toUpperCase();
     const orgHtml = mission.orgId
         ? `<a href="/admin/organizations/${encodeURIComponent(mission.orgId)}">${escapeHtml(orgDisplayName)}</a>`
         : escapeHtml(orgDisplayName);
-    const imageHtml = missionImageDownloadHtml(mission.missionImage);
+    const imageHtml = missionImageDownloadHtml(mission);
     const donation = mission.donationDetails || {};
     const hasDonations = Boolean(mission.makeDonations);
     const hasReview = statusKey === "rejected";
+    const points = resolveMissionPoints(mission);
+    const startTime = formatMissionTimeLabel(mission.startTime || mission.start_time);
+    const endTime = formatMissionTimeLabel(mission.endTime || mission.end_time);
+    const timeRange =
+        startTime && endTime ? `${startTime} – ${endTime}` : startTime || endTime || "—";
 
     const docs = normalizeMissionDocuments(mission.documents).filter((d) => {
         const url = String(d?.url || "").trim();
@@ -203,37 +318,55 @@ function renderMission(mission, orgDisplayName) {
     });
 
     const missionRows = [
-        imageHtml || "",
+        imageHtml
+            ? `<div class="org-detail-row--full">${imageHtml}</div>`
+            : "",
         detailRow("fa-flag", "Mission Name", showText(mission.missionName || mission.name)),
         detailRow("fa-building", "Organization", orgHtml),
-        detailRow("fa-tag", "Type", showText(mission.type)),
+        detailRow("fa-tag", "Type", showText(mission.type || "General")),
         detailRow(
             "fa-info-circle",
             "Status",
             `<span class="org-status-badge ${escapeHtml(statusKey)}">${escapeHtml(statusLabel)}</span>`
         ),
-        detailRow("fa-align-left", "Description", showText(mission.description), { fullWidth: true }),
+        detailRow(
+            "fa-star",
+            "Points",
+            points ? escapeHtml(String(points)) : "—"
+        ),
+        detailRow("fa-hourglass-half", "Duration", escapeHtml(formatDurationLabel(mission))),
+        detailRow("fa-align-left", "Description", showText(mission.description), {
+            fullWidth: true,
+        }),
     ]
         .filter(Boolean)
         .join("");
 
     const scheduleRows = [
-        detailRow("fa-calendar", "Date:", showText(mission.date)),
-        detailRow("fa-calendar-check", "End date:", showText(mission.endDate)),
+        detailRow("fa-calendar", "Start date", formatMissionDateLabel(mission.date)),
         detailRow(
-            "fa-clock",
-            "Time:",
-            `${showText(mission.startTime)} – ${showText(mission.endTime)}`
+            "fa-calendar-check",
+            "End date",
+            formatMissionDateLabel(mission.endDate || mission.date)
         ),
-        detailRow("fa-map-marker-alt", "Location:", showText(mission.location)),
+        detailRow("fa-clock", "Time", timeRange),
+        detailRow("fa-hourglass-half", "Duration", escapeHtml(formatDurationLabel(mission))),
+        detailRow("fa-map-marker-alt", "Location", showText(mission.location), {
+            fullWidth: true,
+        }),
     ].join("");
 
     const volunteersRows = [
-        detailRow("fa-users", "Volunteers needed:", showText(mission.volunteers)),
+        detailRow("fa-users", "Volunteers needed", showText(mission.volunteers)),
         detailRow(
             "fa-user-check",
-            "Auto-accept volunteers:",
+            "Auto-accept volunteers",
             mission.autoAcceptVolunteers ? "Yes" : "No"
+        ),
+        detailRow(
+            "fa-star",
+            "Points per volunteer",
+            points ? escapeHtml(String(points)) : "—"
         ),
     ].join("");
 
@@ -293,7 +426,7 @@ function renderMission(mission, orgDisplayName) {
 
     const tabsHtml = `
         <div class="org-detail-tabs" role="tablist" aria-label="Mission detail sections">
-            <button type="button" class="org-detail-tab active" role="tab" aria-selected="true" data-org-tab="mission">A. Mission</button>
+            <button type="button" class="org-detail-tab active" role="tab" aria-selected="true" data-org-tab="mission">Mission</button>
             <button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="schedule">Schedule</button>
             <button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="volunteers">Volunteers</button>
             <button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="documents">Documents</button>
@@ -312,7 +445,7 @@ function renderMission(mission, orgDisplayName) {
 
     const panelsHtml = `
         <section class="org-detail-panel" data-org-panel="mission" role="tabpanel">
-            ${fieldsPanel("A. Mission", missionRows)}
+            ${fieldsPanel("Mission", missionRows)}
         </section>
         <section class="org-detail-panel" data-org-panel="schedule" role="tabpanel" hidden>
             ${fieldsPanel("Schedule", scheduleRows)}

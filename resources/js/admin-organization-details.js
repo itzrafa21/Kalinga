@@ -395,7 +395,7 @@ function renderOrgMissionsTable(missions) {
                 <td class="text-nowrap">${escapeHtml(mission.date || "—")}</td>
                 <td>${orgMissionStatusBadge(status)}</td>
                 <td>
-                  <a class="btn btn-sm btn-outline-primary" href="/admin/missions/${encodeURIComponent(mission.id)}" title="View mission">
+                  <a class="btn btn-sm btn-outline-primary" href="/admin/missions/${encodeURIComponent(mission.id)}${mission.orgId || orgId ? `?orgId=${encodeURIComponent(mission.orgId || orgId)}` : ""}" title="View mission">
                     <i class="fas fa-eye"></i> View
                   </a>
                 </td>

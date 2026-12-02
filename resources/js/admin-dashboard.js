@@ -1391,7 +1391,7 @@ function renderAdminMissionsTable(missions) {
                                 <i class="ti ti-x"></i> Reject
                             </button>
                         ` : ""}
-                        <a class="btn btn-sm btn-outline-info" href="/admin/missions/${encodeURIComponent(mission.id)}" title="View Details">
+                        <a class="btn btn-sm btn-outline-info" href="/admin/missions/${encodeURIComponent(mission.id)}${mission.orgId ? `?orgId=${encodeURIComponent(mission.orgId)}` : ""}" title="View Details">
                             <i class="ti ti-eye"></i> View
                         </a>
                     </td>
