@@ -37,6 +37,7 @@ import {
   resolveMissionPoints,
   loadPlatformConfig,
   computeMissionDurationHours,
+  parseMissionDateTime,
 } from "./mission-type-points.js";
 import {
   loadOrgMissionDocument,
@@ -527,6 +528,68 @@ function formatAttendanceClockTime(ts) {
   });
 }
 
+/** Local midnight (12:00 AM) on the mission start date — when attendance unlocks. */
+function getMissionAttendanceUnlockAt(mission) {
+  const dateKey = String(mission?.date || "").trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return null;
+  const unlock = new Date(`${dateKey}T00:00:00`);
+  return Number.isNaN(unlock.getTime()) ? null : unlock;
+}
+
+/**
+ * Time In unlocks at 12:00 AM on the mission start date and stays available
+ * through the mission end (end date + end time, or end of start date).
+ */
+function getMissionTimeInWindow(mission) {
+  const unlockAt = getMissionAttendanceUnlockAt(mission);
+  if (!unlockAt) return null;
+
+  const dateKey = String(mission?.date || "").trim().slice(0, 10);
+  const endDateKey = String(mission?.endDate || mission?.date || "")
+    .trim()
+    .slice(0, 10);
+  const endTime = mission?.endTime || mission?.end_time || "";
+
+  let windowEnd =
+    parseMissionDateTime(endDateKey || dateKey, endTime) ||
+    new Date(`${endDateKey || dateKey}T23:59:59`);
+
+  if (Number.isNaN(windowEnd.getTime())) {
+    windowEnd = new Date(`${dateKey}T23:59:59`);
+  }
+  if (windowEnd < unlockAt) {
+    windowEnd = new Date(windowEnd.getTime() + 24 * 60 * 60 * 1000);
+  }
+
+  return { unlockAt, windowEnd };
+}
+
+/** @returns {{ canTimeIn: boolean, reason: string }} */
+function getTimeInAvailability(mission, now = new Date()) {
+  const window = getMissionTimeInWindow(mission);
+  if (!window) {
+    return {
+      canTimeIn: false,
+      reason: "Mission date is missing, so time in is unavailable.",
+    };
+  }
+
+  const { unlockAt, windowEnd } = window;
+  if (now < unlockAt) {
+    return {
+      canTimeIn: false,
+      reason: `Time in opens at 12:00 AM on ${formatDisplayDate(mission.date)}.`,
+    };
+  }
+  if (now > windowEnd) {
+    return {
+      canTimeIn: false,
+      reason: `Time in closed after ${formatTimeLabel(mission.endTime || mission.end_time) || "mission end"}.`,
+    };
+  }
+  return { canTimeIn: true, reason: "" };
+}
+
 function formatLastUpdated(mission) {
   const ts =
     mission.updatedAt || mission.approvedAt || mission.createdAt || mission.submittedAt;
@@ -873,6 +936,7 @@ async function loadUserApplicationsForMission(missionId, orgId, upsert, mission 
     }
   };
 
+  let groupLoaded = false;
   try {
     const cgSnap = await getDocs(
       query(
@@ -881,6 +945,7 @@ async function loadUserApplicationsForMission(missionId, orgId, upsert, mission 
       )
     );
     await ingestGroupSnap(cgSnap);
+    groupLoaded = true;
   } catch (err) {
     console.warn("[WARN] collectionGroup applications for mission:", err);
   }
@@ -898,10 +963,15 @@ async function loadUserApplicationsForMission(missionId, orgId, upsert, mission 
         )
       );
       await ingestGroupSnap(nameSnap);
+      groupLoaded = true;
     } catch (err) {
       console.warn("[WARN] collectionGroup applications by missionName:", err);
     }
   }
+
+  // Full users scan is extremely slow and blocks the roster. Only use it when
+  // collectionGroup queries are unavailable (missing index / rules).
+  if (groupLoaded) return;
 
   try {
     const usersSnap = await getDocs(collection(db, "users"));
@@ -1251,6 +1321,7 @@ async function updateApplicationStatus(volunteer, missionId, newStatus, options 
 async function updateVolunteerAttendance(volunteer, missionId, action) {
   const hasTimedIn = Boolean(volunteer.timeInAt);
   const hasTimedOut = Boolean(volunteer.timeOutAt);
+  const mission = currentMissionContext?.mission || null;
 
   if (action === "time-in") {
     if (hasTimedIn) {
@@ -1258,6 +1329,10 @@ async function updateVolunteerAttendance(volunteer, missionId, action) {
     }
     if (hasTimedOut) {
       throw new Error("Cannot time in after time out.");
+    }
+    const availability = getTimeInAvailability(mission);
+    if (!availability.canTimeIn) {
+      throw new Error(availability.reason || "Time in is not available yet.");
     }
   } else if (action === "time-out") {
     if (!hasTimedIn) {
@@ -1553,6 +1628,7 @@ function rosterRowHtml(v, mission, missionPoints, durationHours, isOwner, slotIn
 
   const timeInLabel = formatAttendanceClockTime(v.timeInAt);
   const timeOutLabel = formatAttendanceClockTime(v.timeOutAt);
+  const timeInGate = getTimeInAvailability(mission);
   let attendanceInner = "";
   if (hasTimedIn && hasTimedOut) {
     attendanceInner = `
@@ -1565,8 +1641,12 @@ function rosterRowHtml(v, mission, missionPoints, durationHours, isOwner, slotIn
         Time Out
       </button>`;
   } else {
+    const timeInDisabled = !timeInGate.canTimeIn;
+    const timeInTitle = timeInDisabled
+      ? timeInGate.reason
+      : "Time in available from 12:00 AM on the mission start date";
     attendanceInner = `
-      <button type="button" class="md-btn md-btn-g md-btn-xs md-roster-time-in-btn" data-app-id="${escapeHtml(v.id)}" data-user-id="${escapeHtml(v.userId || "")}">
+      <button type="button" class="md-btn md-btn-g md-btn-xs md-roster-time-in-btn" data-app-id="${escapeHtml(v.id)}" data-user-id="${escapeHtml(v.userId || "")}"${timeInDisabled ? " disabled aria-disabled=\"true\"" : ""} title="${escapeHtml(timeInTitle)}">
         Time In
       </button>
       <button type="button" class="md-btn md-btn-solid-r md-btn-xs md-roster-time-out-btn" data-app-id="${escapeHtml(v.id)}" data-user-id="${escapeHtml(v.userId || "")}" disabled title="Record time in first" aria-disabled="true">
@@ -1919,6 +1999,9 @@ function renderMissionFrame(
   const lastUpdated = formatLastUpdated(mission);
   const backHref = inHistory ? "/missions/history" : "/organization/dashboard";
   const backLabel = inHistory ? "History" : "Mission Management";
+  const autoAcceptNote = missionHasAutoAccept(mission)
+    ? `<span class="md-hero-auto-accept">Auto accepting volunteers</span>`
+    : "";
 
   const topEdit = canVolunteer
     ? `<button type="button" class="md-btn md-btn-g" id="volunteerApplyBtn">Apply as volunteer</button>`
@@ -1943,7 +2026,10 @@ function renderMissionFrame(
   container.innerHTML = `
     <div class="md-page">
       <div class="md-hero">
-        <span class="md-hero-badge md-badge ${badge.cls}">${escapeHtml(badge.label)}</span>
+        <div class="md-hero-status">
+          <span class="md-hero-badge md-badge ${badge.cls}">${escapeHtml(badge.label)}</span>
+          ${autoAcceptNote}
+        </div>
         <div class="md-hero-content">
           <h2 class="md-title">${escapeHtml(mission.missionName || "Untitled mission")}</h2>
           <div class="md-chip-row">
@@ -2290,9 +2376,10 @@ function bindMissionInteractions(container, mission, missionId, user, volunteers
         alert(
           err?.message === "Application record not found"
             ? "Application record not found. Refresh the page and try again."
-            : action === "time-in"
-              ? "Could not record time in."
-              : "Could not record time out."
+            : err?.message ||
+                (action === "time-in"
+                  ? "Could not record time in."
+                  : "Could not record time out.")
         );
         btn.disabled = false;
       }
@@ -2700,14 +2787,12 @@ async function refreshMissionDetails({ refresh = true, background = false } = {}
       ? await loadMissionVolunteers(missionId, orgId, mission)
       : [];
     if (isOwner && !inHistory && missionHasAutoAccept(mission)) {
-      const accepted = await autoAcceptPendingMissionApplications(
+      // Mutates volunteer statuses in place — avoid a second full reload.
+      await autoAcceptPendingMissionApplications(
         missionId,
         mission,
         volunteers
       );
-      if (accepted) {
-        volunteers = await loadMissionVolunteers(missionId, orgId, mission);
-      }
     }
     const signedUp = isOwner
       ? countApprovedVolunteers(volunteers)
@@ -2794,17 +2879,15 @@ function bootMissionDetailsPage() {
 
       // Paint cache immediately; do not wait on platform config.
       void loadPlatformConfig();
+      const orgId = CURRENT_ACTOR?.uid;
+      const hadCache = Boolean(
+        orgId &&
+          readOrgCache(orgId, missionDetailCacheKey(missionId))?.payload?.mission
+      );
       await refreshMissionDetails({ refresh: false });
 
-      const orgId = CURRENT_ACTOR?.uid;
-      const fresh =
-        orgId &&
-        isOrgCacheFresh(
-          orgId,
-          missionDetailCacheKey(missionId),
-          NAV_FRESH_MS
-        );
-      if (!fresh) {
+      // Revalidate after a cache paint — a fresh empty roster hid new applications.
+      if (hadCache) {
         void refreshMissionDetails({ refresh: true, background: true });
       }
     } catch (err) {

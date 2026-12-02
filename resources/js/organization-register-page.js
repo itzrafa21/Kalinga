@@ -352,7 +352,6 @@ function validateStep(step) {
     if (!requireFilled("repEmail", "Enter an email address")) return false;
     if (!requireFilled("repContactNumber", "Enter a contact number")) return false;
     if (!requireFilled("repGovIdType", "Select a government-issued ID type")) return false;
-    if (!requireFilled("repGovIdNumber", "Enter the ID number")) return false;
     if (!requireFile("repGovIdFront", "Upload the front side of the ID")) return false;
     if (!requireFile("repGovIdBack", "Upload the back side of the ID")) return false;
     if (!requireFile("repAuthorization", "Upload proof of authorization")) return false;
@@ -564,7 +563,6 @@ document.addEventListener("DOMContentLoaded", () => {
           email: readValue("repEmail"),
           contactNumber: readValue("repContactNumber"),
           govIdType: readValue("repGovIdType"),
-          govIdNumber: readValue("repGovIdNumber"),
         },
         documents: {
           logo: {

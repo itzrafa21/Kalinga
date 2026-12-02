@@ -22,11 +22,9 @@ import {
 } from "./application-storage.js";
 import {
     ORG_CACHE_KEYS,
-    NAV_FRESH_MS,
     readOrgCache,
     writeOrgCache,
     isOrgCacheStale,
-    isOrgCacheFresh,
     invalidateOrgCache,
     missionDetailCacheKey,
     volunteerDetailCacheKey,
@@ -656,30 +654,17 @@ onAuthStateChanged(auth, async (user) => {
 
     void loadSidebarUser(actor);
 
-    const fresh = isOrgCacheFresh(
-        actor.uid,
-        ORG_CACHE_KEYS.VOLUNTEERS,
-        NAV_FRESH_MS
-    );
-    if (!fresh) {
-        await refreshVolunteersPage({
-            silent: Boolean(cached?.payload),
-            force: true,
-        });
-    }
+    // Always revalidate — a fresh empty cache was hiding new applications.
+    await refreshVolunteersPage({
+        silent: Boolean(cached?.payload),
+        force: true,
+    });
 });
 
 window.addEventListener("pageshow", (event) => {
     if (!currentUser) return;
     if (event.persisted) {
-        const fresh = isOrgCacheFresh(
-            currentUser.uid,
-            ORG_CACHE_KEYS.VOLUNTEERS,
-            NAV_FRESH_MS
-        );
-        if (!fresh) {
-            void refreshVolunteersPage({ silent: false, force: true });
-        }
+        void refreshVolunteersPage({ silent: false, force: true });
     }
 });
 

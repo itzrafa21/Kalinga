@@ -9,6 +9,7 @@ export {
     computeMissionPointsPayload,
     resolveMissionPoints,
     computeMissionDurationHours,
+    parseMissionDateTime,
     getDurationMultiplier,
     getDurationMultipliers,
     getLevelForPoints,

@@ -734,9 +734,6 @@
               <option value="ePhilID">ePhilID</option>
             </select>
 
-            <label class="form-label" for="repGovIdNumber">ID Number</label>
-            <input type="text" id="repGovIdNumber" class="form-control" placeholder="Enter ID number">
-
             <div class="file-box">
               <label class="form-label" for="repGovIdFront">Upload Front Side</label>
               <input type="file" id="repGovIdFront" class="form-control" accept="image/*,.pdf">

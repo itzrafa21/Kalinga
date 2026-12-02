@@ -146,8 +146,8 @@ export function getVerificationBlockMessage(reason) {
     }
 }
 
-export async function fetchOrgVerification(uid) {
-    const data = await getOrgProfileOnce(uid);
+export async function fetchOrgVerification(uid, { force = false } = {}) {
+    const data = await getOrgProfileOnce(uid, { force });
     if (!data) {
         return { ok: false, reason: "no_profile", data: null };
     }
@@ -193,7 +193,13 @@ export async function assertOrgVerified(user) {
     }
 
     try {
-        const check = await fetchOrgVerification(user.uid);
+        // Prefer cache for fast nav; if it would block, recheck live so a recent
+        // admin approval is not hidden behind a stale "pending" org-doc cache.
+        let check = await fetchOrgVerification(user.uid);
+        if (!check.ok) {
+            invalidateOrgProfileCache(user.uid);
+            check = await fetchOrgVerification(user.uid, { force: true });
+        }
         if (check.ok) return true;
 
         // Team users are stored under the owner org, not organizations/{theirUid}.
@@ -216,7 +222,13 @@ export async function assertOrgVerified(user) {
                     return false;
                 }
 
-                const orgCheck = await fetchOrgVerification(membership.orgId);
+                let orgCheck = await fetchOrgVerification(membership.orgId);
+                if (!orgCheck.ok) {
+                    invalidateOrgProfileCache(membership.orgId);
+                    orgCheck = await fetchOrgVerification(membership.orgId, {
+                        force: true,
+                    });
+                }
                 if (orgCheck.ok) return true;
 
                 const auth = getAuth();

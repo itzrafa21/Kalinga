@@ -222,11 +222,18 @@
       color: #fff;
     }
     .md-hero::before { display: none; }
-    .md-hero-badge {
+    .md-hero-status {
       position: absolute;
       top: 1.15rem;
       right: 1.15rem;
       z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.4rem;
+      max-width: min(280px, 70%);
+    }
+    .md-hero-badge {
       display: inline-flex;
       align-items: center;
       gap: 0.4rem;
@@ -242,6 +249,29 @@
       color: #166534 !important;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
     }
+    .md-hero-auto-accept {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.4rem 0.85rem;
+      border-radius: 999px;
+      border: none;
+      line-height: 1.2;
+      white-space: nowrap;
+      background: #fff !important;
+      color: #166534 !important;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+    .md-hero-auto-accept::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #22c55e;
+      flex-shrink: 0;
+    }
     .md-hero-badge::before {
       content: "";
       width: 7px;
@@ -254,9 +284,9 @@
     .md-hero-badge.md-b-blue::before { background: #3b82f6; }
     .md-hero-badge.md-b-gray::before { background: #94a3b8; }
     .md-hero-badge.md-b-red::before { background: #ef4444; }
-    .md-hero-content { position: relative; z-index: 1; min-width: 0; padding-right: 6.5rem; }
+    .md-hero-content { position: relative; z-index: 1; min-width: 0; padding-right: 9rem; }
     @media (max-width: 560px) {
-      .md-hero-content { padding-right: 0; padding-top: 2.5rem; }
+      .md-hero-content { padding-right: 0; padding-top: 3.25rem; }
     }
     .md-title {
       font-size: 1.85rem;

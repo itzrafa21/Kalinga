@@ -505,7 +505,6 @@ function renderOrganization(data) {
         detailRow("fa-envelope", "Email Address:", showText(rep.email)),
         detailRow("fa-phone", "Contact Number:", showText(rep.contactNumber)),
         detailRow("fa-id-card", "Government-issued ID Type:", showText(rep.govIdType)),
-        detailRow("fa-hashtag", "ID Number:", showText(rep.govIdNumber)),
         detailRow("fa-id-card", "ID Front Side:", documentMetaHtml(docs.govIdFront)),
         detailRow("fa-id-card", "ID Back Side:", documentMetaHtml(docs.govIdBack)),
         detailRow("fa-file-signature", "Proof of Authorization:", documentMetaHtml(docs.authorization)),

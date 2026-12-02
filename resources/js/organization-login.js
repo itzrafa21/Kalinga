@@ -10,6 +10,7 @@ import {
 import {
     fetchOrgVerification,
     getVerificationBlockMessageForData,
+    invalidateOrgProfileCache,
 } from "./org-verification.js";
 import {
     accessRightsForRole,
@@ -215,7 +216,11 @@ document.addEventListener("DOMContentLoaded", () => {
                     );
                     return;
                 }
-                const orgCheck = await fetchOrgVerification(teamIndex.orgId);
+                // Always read live status — cached "pending" blocked logins after approval.
+                invalidateOrgProfileCache(teamIndex.orgId);
+                const orgCheck = await fetchOrgVerification(teamIndex.orgId, {
+                    force: true,
+                });
                 if (!orgCheck.ok) {
                     await signOut(auth);
                     openLoginErrorModal(
@@ -228,7 +233,10 @@ document.addEventListener("DOMContentLoaded", () => {
                     return;
                 }
             } else {
-                const check = await fetchOrgVerification(user.uid);
+                invalidateOrgProfileCache(user.uid);
+                const check = await fetchOrgVerification(user.uid, {
+                    force: true,
+                });
                 if (!check.ok) {
                     await signOut(auth);
                     openLoginErrorModal(
