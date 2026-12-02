@@ -426,7 +426,7 @@
     </div>
 
     <div class="auth-art-side">
-      <img src="{{ asset('images/kalinga-logo.png') }}" alt="Kalinga — care that reaches communities">
+      <img src="{{ asset('images/logo-kalinga.svg') }}" alt="Kalinga — care that reaches communities">
       <h2 class="art-title">Care that reaches communities</h2>
       <p class="art-copy">Coordinate volunteers, run medical missions, and raise funds in one place.</p>
     </div>
