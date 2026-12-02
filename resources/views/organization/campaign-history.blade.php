@@ -65,6 +65,7 @@
     .btn-history-back:hover {
       background: #f8fafc;
     }
+
     .table-wrap {
       background: #fff;
       border-radius: 12px;
@@ -72,83 +73,190 @@
       border: 1px solid #d8e8df;
       overflow-x: auto;
     }
-    table.history-table {
+    #campaignHistoryTable {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.9rem;
+      table-layout: fixed;
     }
-    table.history-table thead th {
-      background: #386b57;
-      color: #ffffff;
-      font-size: 13px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
-      padding: 12px 14px;
-      text-align: left;
-      white-space: nowrap;
-      border-bottom: 2px solid #163d30;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
-    }
-    table.history-table thead th:first-child {
-      border-radius: 11px 0 0 0;
-    }
-    table.history-table thead th:last-child {
-      border-radius: 0 11px 0 0;
-    }
-    table.history-table tbody td {
-      padding: 12px 14px;
-      color: #374151;
-      background: #fff;
-      border-bottom: 1px solid #c5d9ce;
+    #campaignHistoryTable th,
+    #campaignHistoryTable td {
+      padding: 8px 10px;
+      font-size: 0.85rem;
       vertical-align: middle;
     }
-    table.history-table tbody tr:last-child td {
-      border-bottom: none;
+    #campaignHistoryTable thead th {
+      padding: 12px 14px;
+      background: #386b57;
+      font-weight: 600;
+      color: #ffffff;
+      text-align: left;
+      white-space: nowrap;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      font-size: 14px;
+      border-bottom: 2px solid #163d30;
+      border-right: none;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
-    table.history-table tbody tr:hover td {
-      background: #f8fbf9;
+    #campaignHistoryTable thead th:first-child {
+      border-radius: 11px 0 0 0;
     }
-    .history-title {
-      font-weight: 700;
-      color: #111827;
-      margin: 0 0 0.2rem;
+    #campaignHistoryTable thead th:last-child {
+      border-radius: 0 11px 0 0;
     }
-    .history-sub {
-      color: #6b7280;
-      font-size: 0.8rem;
+    #campaignHistoryTable tbody td {
+      font-weight: 400;
+      color: #374151;
+      text-align: left;
+      word-break: break-word;
+      background: #fff;
+      border-bottom: 1px solid #c5d9ce;
+      border-right: none;
     }
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.2rem 0.65rem;
+    #campaignHistoryTable th.col-status,
+    #campaignHistoryTable td.col-status,
+    #campaignHistoryTable th.col-actions,
+    #campaignHistoryTable td.col-actions,
+    #campaignHistoryTable th.col-progress,
+    #campaignHistoryTable td.col-progress {
+      text-align: center;
+    }
+    #campaignHistoryTable td.col-actions {
+      white-space: nowrap;
+    }
+    #campaignHistoryTable td.col-campaign {
+      color: #1e3a2f;
+    }
+    .campaign-name-link {
+      color: #166534;
+      font-size: 14px;
+      font-weight: 600;
+      text-transform: uppercase;
+      text-decoration: none;
+      display: block;
+    }
+    .campaign-name-link:hover {
+      color: #15803d;
+      text-decoration: underline;
+    }
+    .campaign-sub {
+      font-size: 12px;
+      font-weight: 400;
+      color: #64748b;
+      margin-top: 0.1rem;
+      text-transform: none;
+    }
+    #campaignHistoryTable td.col-created,
+    #campaignHistoryTable td.col-dates {
+      font-weight: 500;
+      color: #1e3a2f;
+      white-space: normal;
+    }
+    .campaign-date-main {
+      font-size: 12px;
+      font-weight: 500;
+      color: #1e3a2f;
+    }
+    .campaign-date-sub {
+      font-size: 12px;
+      font-weight: 400;
+      color: #64748b;
+      margin-top: 0.1rem;
+    }
+    .campaign-tag {
+      display: inline-block;
+      margin: 0;
+      padding: 0.12rem 0.45rem;
       border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 700;
+      background: #ecfdf5;
+      color: #047857;
+      font-size: 12px;
+      font-weight: 600;
     }
-    .status-pill.closed { background: #e5e7eb; color: #374151; }
-    .status-pill.rejected { background: #fee2e2; color: #b91c1c; }
-    .status-pill.ended { background: #fef3c7; color: #92400e; }
-    .btn-view {
+    .campaign-progress {
+      font-size: 12px;
+      font-weight: 600;
+      color: #1e3a2f;
+    }
+    .mission-action-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      padding: 0.4rem 0.8rem;
-      border-radius: 8px;
-      background: #166534;
+      padding: 6px 12px;
+      border-radius: 6px;
+      background: #275735;
       color: #fff;
-      font-size: 0.82rem;
-      font-weight: 650;
+      font-size: 12px;
+      font-weight: 600;
       text-decoration: none;
+      transition: background 0.2s;
     }
-    .btn-view:hover {
-      background: #14532d;
+    .mission-action-btn:hover {
+      background: #1d923e;
       color: #fff;
     }
-    .empty-state {
-      text-align: center;
-      color: #64748b;
+    .mission-status {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    .mission-status--ended { background: #fef3c7; color: #b45309; }
+    .mission-status--closed { background: #f3f4f6; color: #4b5563; }
+    .mission-status--rejected { background: #fee2e2; color: #b91c1c; }
+    .mission-status--default { background: #f3f4f6; color: #4b5563; }
+
+    #campaignHistoryTable tbody tr:hover td {
+      background: #eef6f1;
+    }
+    #campaignHistoryTable tbody tr:nth-child(even) td {
+      background: #f6faf8;
+    }
+    #campaignHistoryTable tbody tr:nth-child(even):hover td {
+      background: #e8f3ec;
+    }
+    #campaignHistoryTable tbody tr:last-child td:first-child {
+      border-radius: 0 0 0 11px;
+    }
+    #campaignHistoryTable tbody tr:last-child td:last-child {
+      border-radius: 0 0 11px 0;
+    }
+    #campaignHistoryTable tbody tr:has(.missions-empty) td,
+    #campaignHistoryTable tbody tr:has(.missions-loading) td,
+    #campaignHistoryTable tbody tr:has(.missions-error) td {
+      text-align: center !important;
       padding: 2rem 1rem !important;
+    }
+    .missions-empty,
+    .missions-loading,
+    .missions-error {
+      text-align: center;
+      padding: 2rem 1rem;
+      color: #64748b;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .missions-empty i {
+      font-size: 2rem;
+      color: #94a3b8;
+      display: block;
+      margin-bottom: 0.5rem;
+    }
+    .missions-empty h4 {
+      margin: 0 0 0.35rem;
+      color: #334155;
+      font-size: 1rem;
+    }
+    .missions-empty p {
+      margin: 0;
+      font-size: 0.88rem;
     }
   </style>
 </head>
@@ -174,18 +282,40 @@
     </div>
 
     <div class="table-wrap">
-      <table class="history-table">
+      <table id="campaignHistoryTable">
+        <colgroup>
+          <col style="width: 14%">
+          <col style="width: 16%">
+          <col style="width: 24%">
+          <col style="width: 12%">
+          <col style="width: 16%">
+          <col style="width: 10%">
+          <col style="width: 8%">
+        </colgroup>
         <thead>
           <tr>
+            <th class="col-created th-sortable" id="campaignHistoryCreatedSortHeader" aria-sort="ascending">
+              <button type="button" class="th-sort-btn">
+                Created At <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i>
+              </button>
+            </th>
+            <th class="col-dates">Dates</th>
             <th>Campaign</th>
-            <th>Status</th>
-            <th>Raised / Target</th>
-            <th>Dates</th>
-            <th>Actions</th>
+            <th>Type</th>
+            <th class="col-progress">Raised / Target</th>
+            <th class="col-status">Status</th>
+            <th class="col-actions">Actions</th>
           </tr>
         </thead>
         <tbody id="campaignHistoryTableBody">
-          <tr><td colspan="5" class="empty-state">Loading campaign history…</td></tr>
+          <tr>
+            <td colspan="7">
+              <div class="missions-loading">
+                <i class="bi bi-arrow-repeat"></i>
+                <span>Loading campaign history…</span>
+              </div>
+            </td>
+          </tr>
         </tbody>
       </table>
     </div>

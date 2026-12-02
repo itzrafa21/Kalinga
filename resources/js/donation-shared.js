@@ -174,6 +174,21 @@ export function campaignStatusLabel(status) {
     }
 }
 
+/** Display helper for campaign date fields (YYYY-MM-DD or already formatted). */
+export function formatDisplayDate(iso) {
+    const key = campaignDateKey(iso);
+    const raw = key || String(iso || "").trim();
+    if (!raw) return "—";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+    const date = new Date(`${raw}T12:00:00`);
+    if (Number.isNaN(date.getTime())) return raw;
+    return date.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+    });
+}
+
 export function campaignProgressPercent(raisedCentavos, targetCentavos) {
     const target = Number(targetCentavos) || 0;
     if (target <= 0) return 0;
@@ -190,11 +205,71 @@ export function parseDateInput(value) {
     return d.toISOString().slice(0, 10);
 }
 
+/** Normalize campaign date fields (string, Date, or Firestore Timestamp) to YYYY-MM-DD. */
+export function campaignDateKey(value) {
+    if (value == null || value === "") return "";
+    if (typeof value?.toDate === "function") {
+        const d = value.toDate();
+        if (Number.isNaN(d.getTime())) return "";
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${y}-${m}-${day}`;
+    }
+    if (typeof value?.seconds === "number") {
+        const d = new Date(value.seconds * 1000);
+        if (Number.isNaN(d.getTime())) return "";
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${y}-${m}-${day}`;
+    }
+    if (value instanceof Date) {
+        if (Number.isNaN(value.getTime())) return "";
+        const y = value.getFullYear();
+        const m = String(value.getMonth() + 1).padStart(2, "0");
+        const day = String(value.getDate()).padStart(2, "0");
+        return `${y}-${m}-${day}`;
+    }
+    const raw = String(value).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return "";
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+}
+
+/** True when the campaign end date is before today (local calendar day). */
+export function isCampaignEndDatePassed(campaign = {}) {
+    const end = campaignDateKey(campaign.endDate);
+    if (!end) return false;
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    return today > end;
+}
+
+/**
+ * Campaigns that belong on Campaign History:
+ * closed / rejected, or any campaign whose end date has already passed.
+ */
+export function isCampaignHistoryItem(campaign = {}) {
+    const status = String(campaign.status || "").toLowerCase();
+    if (status === CAMPAIGN_STATUS.CLOSED || status === CAMPAIGN_STATUS.REJECTED) {
+        return true;
+    }
+    return isCampaignEndDatePassed(campaign);
+}
+
 export function isCampaignAcceptingDonations(campaign) {
     if (!campaign || campaign.status !== CAMPAIGN_STATUS.PUBLISHED) return false;
-    const today = new Date().toISOString().slice(0, 10);
-    const start = String(campaign.startDate || "");
-    const end = String(campaign.endDate || "");
+    const today = (() => {
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    })();
+    const start = campaignDateKey(campaign.startDate);
+    const end = campaignDateKey(campaign.endDate);
     if (start && today < start) return false;
     if (end && today > end) return false;
     return true;

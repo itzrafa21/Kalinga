@@ -1918,7 +1918,7 @@ function renderMissionFrame(
   const editUrl = `/missions/edit?id=${encodeURIComponent(missionId)}`;
   const lastUpdated = formatLastUpdated(mission);
   const backHref = inHistory ? "/missions/history" : "/organization/dashboard";
-  const backLabel = inHistory ? "History" : "Dashboard";
+  const backLabel = inHistory ? "History" : "Mission Management";
 
   const topEdit = canVolunteer
     ? `<button type="button" class="md-btn md-btn-g" id="volunteerApplyBtn">Apply as volunteer</button>`
@@ -2352,7 +2352,7 @@ function renderRejectedMissionPage(container, mission, missionId, user, inHistor
   const isOwner = Boolean(user && orgId && orgId === user.uid);
   const editUrl = `/missions/edit?id=${encodeURIComponent(missionId)}`;
   const backHref = inHistory ? "/missions/history" : "/organization/dashboard";
-  const backLabel = inHistory ? "History" : "Dashboard";
+  const backLabel = inHistory ? "History" : "Mission Management";
   const footerActions = renderOwnerFooterActions(
     isOwner,
     editUrl,

@@ -2,54 +2,65 @@ import { auth, db } from "./firebase.js";
 import { onAuthStateChanged } from "firebase/auth";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { assertOrgVerified } from "./org-verification.js";
-import { requireOrgPageAccess } from "./org-session.js";
+import {
+    blockPageContent,
+    requireOrgPageAccess,
+    sessionCan,
+} from "./org-session.js";
 import {
     CAMPAIGN_STATUS,
     campaignAcceptsGoods,
     campaignAcceptsMoney,
+    campaignDateKey,
     campaignStatusLabel,
     donationModeLabel,
     escapeHtml,
     formatCentavos,
     formatDisplayDate,
     formatInKindSummary,
+    isCampaignEndDatePassed,
+    isCampaignHistoryItem,
     resolveDonationMode,
 } from "./donation-shared.js";
+import {
+    compareDateMs,
+    parseSortableDateMs,
+    wireDateSortHeader,
+} from "./table-date-sort.js";
 
 let orgId = null;
 let historyCampaigns = [];
-
-function isPastCampaign(c) {
-    const status = String(c.status || "").toLowerCase();
-    if (status === CAMPAIGN_STATUS.CLOSED || status === CAMPAIGN_STATUS.REJECTED) {
-        return true;
-    }
-    if (c.endDate) {
-        const end = new Date(`${c.endDate}T23:59:59`);
-        if (!Number.isNaN(end.getTime()) && end < new Date()) {
-            return true;
-        }
-    }
-    return false;
-}
+let historyCreatedSortDir = "asc";
+let historySortField = "end";
 
 function statusPillInfo(c) {
     const status = String(c.status || "").toLowerCase();
     if (status === CAMPAIGN_STATUS.REJECTED) {
-        return { cls: "rejected", label: campaignStatusLabel(status) };
+        return { cls: "mission-status--rejected", label: campaignStatusLabel(status) };
     }
     if (status === CAMPAIGN_STATUS.CLOSED) {
-        return { cls: "closed", label: campaignStatusLabel(status) };
+        return { cls: "mission-status--closed", label: campaignStatusLabel(status) };
     }
-    return { cls: "ended", label: "Ended" };
+    if (isCampaignEndDatePassed(c)) {
+        return { cls: "mission-status--ended", label: "Ended" };
+    }
+    return { cls: "mission-status--default", label: campaignStatusLabel(status) };
 }
 
 function renderHistory(list) {
     const tbody = document.getElementById("campaignHistoryTableBody");
     if (!tbody) return;
     if (!list.length) {
-        tbody.innerHTML =
-            '<tr><td colspan="5" class="empty-state">No past campaigns found.</td></tr>';
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7">
+              <div class="missions-empty">
+                <i class="bi bi-clock-history"></i>
+                <h4>No past campaigns found</h4>
+                <p>Closed, rejected, and end-dated campaigns will appear here.</p>
+              </div>
+            </td>
+          </tr>`;
         return;
     }
 
@@ -65,18 +76,40 @@ function renderHistory(list) {
                 ? formatInKindSummary(c.inKindItems)
                 : "";
             const summary = [raisedText, goodsText].filter(Boolean).join(" · ") || "—";
+            const startLabel = formatDisplayDate(campaignDateKey(c.startDate) || c.startDate);
+            const endLabel = formatDisplayDate(campaignDateKey(c.endDate) || c.endDate);
+            const createdLabel = formatDisplayDate(
+                campaignDateKey(c.createdAt || c.submittedAt || c.publishedAt) ||
+                    c.createdAt ||
+                    c.submittedAt ||
+                    c.publishedAt
+            );
+            const modeLabel = donationModeLabel(resolveDonationMode(c));
 
             return `
               <tr>
-                <td>
-                  <div class="history-title">${escapeHtml(c.title || "Untitled")}</div>
-                  <div class="history-sub">${escapeHtml(c.category || "General")} · ${escapeHtml(donationModeLabel(resolveDonationMode(c)))}</div>
+                <td class="col-created">
+                  <div class="campaign-date-main">${escapeHtml(createdLabel)}</div>
                 </td>
-                <td><span class="status-pill ${pill.cls}">${escapeHtml(pill.label)}</span></td>
-                <td>${escapeHtml(summary)}</td>
-                <td style="white-space: nowrap;">${escapeHtml(formatDisplayDate(c.startDate))} → ${escapeHtml(formatDisplayDate(c.endDate))}</td>
+                <td class="col-dates">
+                  <div class="campaign-date-main">${escapeHtml(startLabel)}</div>
+                  <div class="campaign-date-sub">to ${escapeHtml(endLabel)}</div>
+                </td>
+                <td class="col-campaign">
+                  <a class="campaign-name-link" href="/donation/campaigns/${encodeURIComponent(c.id)}">${escapeHtml(c.title || "Untitled")}</a>
+                  <div class="campaign-sub">${escapeHtml(c.category || "General")}</div>
+                </td>
                 <td>
-                  <a class="btn-view" href="/donation/campaigns/${encodeURIComponent(c.id)}">View</a>
+                  <span class="campaign-tag">${escapeHtml(modeLabel)}</span>
+                </td>
+                <td class="col-progress">
+                  <div class="campaign-progress">${escapeHtml(summary)}</div>
+                </td>
+                <td class="col-status">
+                  <span class="mission-status ${pill.cls}">${escapeHtml(pill.label)}</span>
+                </td>
+                <td class="col-actions">
+                  <a class="mission-action-btn" href="/donation/campaigns/${encodeURIComponent(c.id)}">View</a>
                 </td>
               </tr>
             `;
@@ -84,42 +117,101 @@ function renderHistory(list) {
         .join("");
 }
 
+function campaignCreatedAtMs(c) {
+    return parseSortableDateMs(
+        c.createdAt || c.submittedAt || c.publishedAt || campaignDateKey(c.createdAt)
+    );
+}
+
+function sortHistoryList(list) {
+    const sorted = [...list];
+    if (historySortField === "created") {
+        sorted.sort((a, b) =>
+            compareDateMs(campaignCreatedAtMs(a), campaignCreatedAtMs(b), historyCreatedSortDir)
+        );
+        return sorted;
+    }
+    sorted.sort((a, b) =>
+        String(campaignDateKey(b.endDate) || b.endDate || "").localeCompare(
+            String(campaignDateKey(a.endDate) || a.endDate || "")
+        )
+    );
+    return sorted;
+}
+
 function applySearch() {
     const q = (document.getElementById("campaignHistorySearch")?.value || "")
         .trim()
         .toLowerCase();
-    if (!q) {
-        renderHistory(historyCampaigns);
-        return;
+    let list = historyCampaigns;
+    if (q) {
+        list = historyCampaigns.filter((c) => {
+            const title = String(c.title || "").toLowerCase();
+            const category = String(c.category || "").toLowerCase();
+            return title.includes(q) || category.includes(q);
+        });
     }
-    const filtered = historyCampaigns.filter((c) => {
-        const title = String(c.title || "").toLowerCase();
-        const category = String(c.category || "").toLowerCase();
-        return title.includes(q) || category.includes(q);
+    renderHistory(sortHistoryList(list));
+}
+
+function initHistoryCreatedSort() {
+    wireDateSortHeader(document.getElementById("campaignHistoryCreatedSortHeader"), {
+        getDir: () => historyCreatedSortDir,
+        setDir: (d) => {
+            historyCreatedSortDir = d === "desc" ? "desc" : "asc";
+            historySortField = "created";
+        },
+        onSort: () => applySearch(),
     });
-    renderHistory(filtered);
 }
 
 async function loadCampaignHistory() {
     const tbody = document.getElementById("campaignHistoryTableBody");
+    if (!orgId) {
+        if (tbody) {
+            tbody.innerHTML = `
+              <tr>
+                <td colspan="7">
+                  <div class="missions-error">Could not resolve organization.</div>
+                </td>
+              </tr>`;
+        }
+        return;
+    }
     if (tbody) {
-        tbody.innerHTML =
-            '<tr><td colspan="5" class="empty-state">Loading campaign history…</td></tr>';
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7">
+              <div class="missions-loading">
+                <i class="bi bi-arrow-repeat"></i>
+                <span>Loading campaign history…</span>
+              </div>
+            </td>
+          </tr>`;
     }
     try {
         const snap = await getDocs(
             query(collection(db, "donation_campaigns"), where("orgId", "==", orgId))
         );
         const all = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        historyCampaigns = all
-            .filter(isPastCampaign)
-            .sort((a, b) => String(b.endDate || "").localeCompare(String(a.endDate || "")));
+        historyCampaigns = all.filter(isCampaignHistoryItem);
+        console.log(
+            "[INFO] Campaign history:",
+            historyCampaigns.length,
+            "of",
+            all.length,
+            "campaigns"
+        );
         applySearch();
     } catch (err) {
         console.error("[ERROR] loadCampaignHistory:", err);
         if (tbody) {
-            tbody.innerHTML =
-                '<tr><td colspan="5" class="empty-state">Failed to load campaign history.</td></tr>';
+            tbody.innerHTML = `
+              <tr>
+                <td colspan="7">
+                  <div class="missions-error">Failed to load campaign history.</div>
+                </td>
+              </tr>`;
         }
     }
 }
@@ -128,14 +220,22 @@ document
     .getElementById("campaignHistorySearch")
     ?.addEventListener("input", applySearch);
 
+initHistoryCreatedSort();
+
 onAuthStateChanged(auth, async (user) => {
     if (!user) {
         window.location.href = "/organization/login";
         return;
     }
     if (!(await assertOrgVerified(user))) return;
-    const actor = await requireOrgPageAccess(user, "donation", "view");
-    if (!actor) return;
-    orgId = actor.orgId;
+    const access = await requireOrgPageAccess(user);
+    if (!access) return;
+    if (!sessionCan(access.session, "donations")) {
+        blockPageContent(
+            "Your account does not include Donation access. Ask the organization owner to update your rights."
+        );
+        return;
+    }
+    orgId = access.actor.uid;
     await loadCampaignHistory();
 });

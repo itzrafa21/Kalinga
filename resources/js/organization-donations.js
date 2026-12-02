@@ -26,6 +26,7 @@ import {
     formatCentavos,
     formatInKindSummary,
     inKindProgressPercent,
+    isCampaignHistoryItem,
     resolveDonationMode,
 } from "./donation-shared.js";
 import {
@@ -90,18 +91,16 @@ async function copyText(text) {
 }
 
 function filteredCampaigns() {
-    let list;
+    // Past / closed / rejected campaigns live on Campaign History instead.
+    let list = allCampaigns.filter((c) => !isCampaignHistoryItem(c));
     if (campaignFilter === "published") {
-        list = allCampaigns.filter((c) => c.status === CAMPAIGN_STATUS.PUBLISHED);
+        list = list.filter((c) => c.status === CAMPAIGN_STATUS.PUBLISHED);
     } else if (campaignFilter === "drafts") {
-        list = allCampaigns.filter(
+        list = list.filter(
             (c) =>
                 c.status === CAMPAIGN_STATUS.DRAFT ||
-                c.status === CAMPAIGN_STATUS.REJECTED ||
                 c.status === CAMPAIGN_STATUS.PENDING
         );
-    } else {
-        list = allCampaigns.slice();
     }
     return list.sort((a, b) =>
         compareDateMs(
@@ -213,7 +212,7 @@ function updateStats(campaigns, monthRaised, donors) {
     let active = 0;
     for (const c of campaigns) {
         raised += Number(c.raisedAmountCentavos) || 0;
-        if (c.status === CAMPAIGN_STATUS.PUBLISHED) {
+        if (c.status === CAMPAIGN_STATUS.PUBLISHED && !isCampaignHistoryItem(c)) {
             published += 1;
             active += 1;
         }
