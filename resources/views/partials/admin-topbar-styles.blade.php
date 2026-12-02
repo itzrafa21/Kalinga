@@ -99,7 +99,7 @@
 
   /* ===== Uniform Admin UI aligned with Organization UI ===== */
   body.admin-app {
-    font-family: 'Poppins', Arial, sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   }
   html:not([data-theme="dark"]) body.admin-app,
   html:not([data-theme="dark"]) body.admin-app .main,

@@ -2,7 +2,7 @@
 <style>
   * { box-sizing: border-box; }
   body.org-app {
-    font-family: 'Poppins', Arial, sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     margin: 0;
     background: #f0f2f5;
     color: #333;
