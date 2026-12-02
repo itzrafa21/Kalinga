@@ -33,6 +33,7 @@ import { initLocationMap } from "./mission-map.js";
 
 const PROFILE_STATS_VERSION = 2;
 let emergencyMapApi = null;
+let accountUsernameBaseline = "";
 
 function readValue(id) {
   return document.getElementById(id)?.value?.trim() || "";
@@ -203,6 +204,7 @@ function fillProfileForm(data, user) {
   setValue("completeAddress", data.completeAddress || data.address || "");
   setSelectValue("orgScope", data.orgScope || "");
   setValue("username", data.username || "");
+  accountUsernameBaseline = readValue("username");
   setValue("email", user.email || data.email || "");
 
   const websites =
@@ -710,6 +712,7 @@ let profileFormBaseline = "";
 
 function markProfileBaseline() {
   profileFormBaseline = snapshotProfileForm();
+  accountUsernameBaseline = readValue("username");
   setProfileDirty(false);
 }
 
@@ -879,44 +882,93 @@ function initializeFormHandlers() {
   }
   bindPasswordToggles();
 
-  const passwordForm = document.getElementById("passwordForm");
-  if (passwordForm) {
-    passwordForm.addEventListener("submit", async (e) => {
+  const usernameInput = document.getElementById("username");
+  if (usernameInput) {
+    // Keep sticky-bar dirty tracking in sync when username changes.
+    usernameInput.addEventListener("input", refreshProfileDirtyState);
+  }
+
+  const accountForm = document.getElementById("accountForm");
+  if (accountForm) {
+    accountForm.addEventListener("submit", async (e) => {
       e.preventDefault();
 
+      const username = readValue("username");
       const currentPassword = document.getElementById("currentPassword")?.value || "";
       const newPassword = document.getElementById("newPassword")?.value || "";
       const confirmPassword = document.getElementById("confirmPassword")?.value || "";
-      const changeBtn = document.getElementById("changePasswordBtn");
-      const r = passwordRulesMet(newPassword);
+      const saveBtn = document.getElementById("accountSaveBtn");
+      const usernameChanged = username !== accountUsernameBaseline;
+      const wantsPasswordChange = Boolean(
+        currentPassword || newPassword || confirmPassword
+      );
 
-      if (!currentPassword || !newPassword) {
-        alert("Please enter your current password and a new password.");
-        return;
-      }
-      if (newPassword !== confirmPassword) {
-        alert("New password and confirmation do not match.");
-        return;
-      }
-      if (!r.len || !r.mix || !r.num || !r.spec) {
-        alert("New password must meet all requirements listed below.");
+      if (!usernameChanged && !wantsPasswordChange) {
+        alert("No account changes to save.");
         return;
       }
 
-      try {
-        if (changeBtn) {
-          changeBtn.disabled = true;
-          changeBtn.textContent = "Updating...";
+      if (wantsPasswordChange) {
+        const r = passwordRulesMet(newPassword);
+        if (!currentPassword || !newPassword) {
+          alert("To change your password, enter your current password and a new password.");
+          return;
         }
-        const cred = EmailAuthProvider.credential(currentUser.email, currentPassword);
-        await reauthenticateWithCredential(currentUser, cred);
-        await updatePassword(currentUser, newPassword);
-        alert("[SUCCESS] Password updated successfully!");
-        passwordForm.reset();
-        updatePasswordRulesUi();
+        if (newPassword !== confirmPassword) {
+          alert("New password and confirmation do not match.");
+          return;
+        }
+        if (!r.len || !r.mix || !r.num || !r.spec) {
+          alert("New password must meet all requirements listed below.");
+          return;
+        }
+      }
+
+      const saved = [];
+      try {
+        if (saveBtn) {
+          saveBtn.disabled = true;
+          saveBtn.textContent = "Saving...";
+        }
+
+        if (usernameChanged) {
+          await updateDoc(orgRef, {
+            username,
+            updatedAt: new Date(),
+          });
+          accountUsernameBaseline = username;
+          markProfileBaseline();
+          saved.push("username");
+        }
+
+        if (wantsPasswordChange) {
+          const cred = EmailAuthProvider.credential(
+            currentUser.email,
+            currentPassword
+          );
+          await reauthenticateWithCredential(currentUser, cred);
+          await updatePassword(currentUser, newPassword);
+          document.getElementById("currentPassword").value = "";
+          document.getElementById("newPassword").value = "";
+          document.getElementById("confirmPassword").value = "";
+          updatePasswordRulesUi();
+          saved.push("password");
+        }
+
+        invalidateOrgCache(currentUser.uid, ORG_CACHE_KEYS.PROFILE);
+        setLastUpdatedFooter({ updatedAt: new Date() });
+
+        const parts = [];
+        if (saved.includes("username")) parts.push("username");
+        if (saved.includes("password")) parts.push("password");
+        openProfileSaveSuccessModal(
+          parts.length
+            ? `Your ${parts.join(" and ")} ${parts.length === 1 ? "was" : "were"} saved successfully.`
+            : "Your account changes were saved successfully."
+        );
       } catch (err) {
-        console.error("[ERROR] Password change failed:", err);
-        let msg = err.message || "Could not update password.";
+        console.error("[ERROR] Account save failed:", err);
+        let msg = err.message || "Could not save account changes.";
         if (err.code === "auth/wrong-password" || err.code === "auth/invalid-credential") {
           msg = "Current password is incorrect.";
         } else if (err.code === "auth/weak-password") {
@@ -924,12 +976,12 @@ function initializeFormHandlers() {
         } else if (err.code === "auth/requires-recent-login") {
           msg = "Please sign out and sign in again, then change your password.";
         }
-        alert("Failed to change password: " + msg);
+        alert("Failed to save account changes: " + msg);
       } finally {
-        if (changeBtn) {
-          changeBtn.disabled = false;
-          changeBtn.innerHTML =
-            '<i class="bi bi-save" aria-hidden="true"></i> Save password';
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.innerHTML =
+            '<i class="bi bi-save" aria-hidden="true"></i> Save Changes';
         }
       }
     });

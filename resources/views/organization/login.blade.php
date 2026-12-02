@@ -368,7 +368,7 @@
 
         <form id="orgLoginForm">
           <div class="form-group">
-            <label for="email">Email or username</label>
+            <label for="email">Email</label>
             <input
               type="text"
               id="email"

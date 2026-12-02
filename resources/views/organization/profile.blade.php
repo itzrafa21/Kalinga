@@ -250,6 +250,17 @@
       font-weight: 700;
       color: #374151;
     }
+    .account-password-block {
+      margin-top: 1.35rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid #e5e7eb;
+    }
+    .account-subheading {
+      margin: 0 0 0.9rem;
+      font-size: 1.05rem;
+      font-weight: 750;
+      color: #166534;
+    }
     .form-control,
     .form-select,
     .password-section .form-group input {
@@ -556,6 +567,12 @@
       box-shadow: none !important;
     }
     html[data-theme="dark"] .profile-avatar { background: #334155 !important; color: #e2e8f0 !important; }
+    html[data-theme="dark"] .account-password-block {
+      border-top-color: #334155;
+    }
+    html[data-theme="dark"] .account-subheading {
+      color: #86efac;
+    }
     html[data-theme="dark"] .form-control,
     html[data-theme="dark"] .form-select,
     html[data-theme="dark"] .password-section .form-group input,
@@ -676,7 +693,6 @@
               <span class="type-chip" id="profileTypeBadge">Org</span>
             </div>
             <p id="profileEmail">organization@email.com</p>
-            <p class="profile-tagline">Together, we can make a bigger impact.</p>
             @include('partials.org-cache-hydrate')
           </div>
         </div>
@@ -701,7 +717,6 @@
           <button type="button" class="profile-tab active" role="tab" aria-selected="true" data-profile-section="organization">Organization</button>
           <button type="button" class="profile-tab" role="tab" aria-selected="false" data-profile-section="representative">Representative</button>
           <button type="button" class="profile-tab" role="tab" aria-selected="false" data-profile-section="account">Account</button>
-          <button type="button" class="profile-tab" role="tab" aria-selected="false" data-profile-section="password">Password</button>
         </div>
 
         <div class="profile-content">
@@ -807,70 +822,72 @@
               </div>
             </section>
 
-            <section class="profile-card" id="section-account" data-profile-panel="account" role="tabpanel" hidden>
-              <h2>Account</h2>
-              <div class="form-grid">
-                <div class="form-group">
-                  <label class="form-label" for="username">Username</label>
-                  <input type="text" id="username" name="username" class="form-control" placeholder="Unique username">
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="email">Sign-in email</label>
-                  <div class="input-lock-wrap">
-                    <input type="email" id="email" name="email" class="form-control locked-input" readonly>
-                    <i class="bi bi-lock-fill" aria-hidden="true"></i>
-                  </div>
-                  <span class="field-hint">Sign-in email cannot be changed here.</span>
-                </div>
-              </div>
-            </section>
           </form>
 
-          <section class="profile-card password-section" id="section-password" data-profile-panel="password" role="tabpanel" hidden>
-            <h2>Change password</h2>
-            <form id="passwordForm">
-              <div class="form-grid">
-                <div class="form-group full">
-                  <label class="form-label" for="currentPassword">Current password</label>
-                  <div class="password-input-wrap">
-                    <input type="password" id="currentPassword" name="currentPassword" placeholder="Enter current password" autocomplete="current-password">
-                    <button type="button" class="toggle-pass" data-toggle-password="currentPassword" aria-label="Show password"><i class="bi bi-eye"></i></button>
+            <section class="profile-card" id="section-account" data-profile-panel="account" role="tabpanel" hidden>
+              <h2>Account</h2>
+              <form id="accountForm">
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="username">Username</label>
+                    <input type="text" id="username" name="username" form="profileForm" class="form-control" placeholder="Unique username">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="email">Sign-in email</label>
+                    <div class="input-lock-wrap">
+                      <input type="email" id="email" name="email" form="profileForm" class="form-control locked-input" readonly>
+                      <i class="bi bi-lock-fill" aria-hidden="true"></i>
+                    </div>
+                    <span class="field-hint">Sign-in email cannot be changed here.</span>
                   </div>
                 </div>
-                <div class="form-group">
-                  <label class="form-label" for="newPassword">New password</label>
-                  <div class="password-input-wrap">
-                    <input type="password" id="newPassword" name="newPassword" placeholder="New password" autocomplete="new-password">
-                    <button type="button" class="toggle-pass" data-toggle-password="newPassword" aria-label="Show password"><i class="bi bi-eye"></i></button>
-                  </div>
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="confirmPassword">Confirm new password</label>
-                  <div class="password-input-wrap">
-                    <input type="password" id="confirmPassword" name="confirmPassword" placeholder="Confirm new password" autocomplete="new-password">
-                    <button type="button" class="toggle-pass" data-toggle-password="confirmPassword" aria-label="Show password"><i class="bi bi-eye"></i></button>
-                  </div>
-                </div>
-              </div>
 
-              <div class="password-requirements">
-                <ul>
-                  <li id="req-len">At least 8 characters</li>
-                  <li id="req-num">At least one number</li>
-                  <li id="req-mix">Upper and lowercase letters</li>
-                  <li id="req-spec">At least one special character</li>
-                </ul>
-              </div>
+                <div class="account-password-block password-section">
+                  <h3 class="account-subheading">Change password</h3>
+                  <p class="field-hint" style="margin: -0.35rem 0 0.85rem;">Optional — fill these only if you want to update your password.</p>
+                  <div class="form-grid">
+                    <div class="form-group full">
+                      <label class="form-label" for="currentPassword">Current password</label>
+                      <div class="password-input-wrap">
+                        <input type="password" id="currentPassword" name="currentPassword" placeholder="Enter current password" autocomplete="current-password">
+                        <button type="button" class="toggle-pass" data-toggle-password="currentPassword" aria-label="Show password"><i class="bi bi-eye"></i></button>
+                      </div>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="newPassword">New password</label>
+                      <div class="password-input-wrap">
+                        <input type="password" id="newPassword" name="newPassword" placeholder="New password" autocomplete="new-password">
+                        <button type="button" class="toggle-pass" data-toggle-password="newPassword" aria-label="Show password"><i class="bi bi-eye"></i></button>
+                      </div>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="confirmPassword">Confirm new password</label>
+                      <div class="password-input-wrap">
+                        <input type="password" id="confirmPassword" name="confirmPassword" placeholder="Confirm new password" autocomplete="new-password">
+                        <button type="button" class="toggle-pass" data-toggle-password="confirmPassword" aria-label="Show password"><i class="bi bi-eye"></i></button>
+                      </div>
+                    </div>
+                  </div>
 
-              <div class="profile-card-actions">
-                <button type="submit" class="save-btn" id="changePasswordBtn">
-                  <i class="bi bi-save" aria-hidden="true"></i> Save password
-                </button>
-              </div>
-            </form>
-            <div class="success-message" id="successMessage"></div>
-            <div class="error-message" id="errorMessage"></div>
-          </section>
+                  <div class="password-requirements">
+                    <ul>
+                      <li id="req-len">At least 8 characters</li>
+                      <li id="req-num">At least one number</li>
+                      <li id="req-mix">Upper and lowercase letters</li>
+                      <li id="req-spec">At least one special character</li>
+                    </ul>
+                  </div>
+                </div>
+
+                <div class="profile-card-actions">
+                  <button type="submit" class="save-btn" id="accountSaveBtn">
+                    <i class="bi bi-save" aria-hidden="true"></i> Save Changes
+                  </button>
+                </div>
+              </form>
+              <div class="success-message" id="successMessage"></div>
+              <div class="error-message" id="errorMessage"></div>
+            </section>
 
           <footer class="profile-page-footer">
             <p>Your account security is important to us.</p>
