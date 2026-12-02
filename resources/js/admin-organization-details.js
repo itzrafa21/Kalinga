@@ -974,13 +974,11 @@ function renderOrganization(data) {
             statusKey !== "verified"
                 ? `<button type="button" class="org-action org-action--verify" id="orgVerifyBtn"><i class="fas fa-check"></i> Verify organization</button>`
                 : "";
-        const rejectOrDeactivateBtn =
+        const rejectBtn =
             statusKey === "pending"
                 ? `<button type="button" class="org-action org-action--reject" id="orgRejectBtn" data-org-action="reject"><i class="fas fa-times"></i> Reject</button>`
-                : statusKey === "verified"
-                  ? `<button type="button" class="org-action org-action--reject" id="orgRejectBtn" data-org-action="deactivate"><i class="fas fa-ban"></i> Deactivate</button>`
-                  : "";
-        actions.innerHTML = `${rejectOrDeactivateBtn}${verifyBtn}`;
+                : "";
+        actions.innerHTML = `${rejectBtn}${verifyBtn}`;
         document.getElementById("orgVerifyBtn")?.addEventListener("click", () => verifyOrganization(name));
         document.getElementById("orgRejectBtn")?.addEventListener("click", openRejectModal);
     }
