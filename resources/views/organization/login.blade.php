@@ -248,18 +248,22 @@
       width: min(320px, 78%);
       height: auto;
       display: block;
-      margin: 0 auto 1.5rem;
+      margin: 0 auto;
+      /* SVG canvas has large empty padding under the artwork */
+      margin-bottom: -4.75rem;
       filter: drop-shadow(0 18px 30px rgba(22, 101, 52, 0.12));
     }
 
     .art-title {
-      margin: 0 0 0.55rem;
+      margin: 0 0 0.45rem;
       font-size: clamp(1.35rem, 2vw, 1.7rem);
       font-weight: 800;
       color: var(--green);
       letter-spacing: -0.02em;
       max-width: 18ch;
       line-height: 1.25;
+      position: relative;
+      z-index: 1;
     }
 
     .art-copy {
