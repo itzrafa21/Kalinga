@@ -1349,9 +1349,7 @@ function displayVolunteers(applicants) {
             <td class="col-email">${escapeHtml(a.email || "N/A")}</td>
             <td class="col-phone">${escapeHtml(a.phone || "N/A")}</td>
             <td class="col-actions">
-                <a href="${viewUrl}" class="mission-action-btn">
-                    <i class="bi bi-eye"></i> View details
-                </a>
+                <a href="${viewUrl}" class="mission-action-btn">View details</a>
             </td>`;
         volunteerTable.appendChild(row);
     });
