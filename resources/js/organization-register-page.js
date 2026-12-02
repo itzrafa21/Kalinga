@@ -9,6 +9,7 @@ import { ORG_VERIFICATION_STATUS } from "./org-verification.js";
 import {
   ORG_CLOUDINARY,
   uploadImageToCloudinary,
+  uploadFileToCloudinary,
 } from "./cloudinary-upload.js";
 
 const STEP_LABELS = [
@@ -59,6 +60,65 @@ function fileMeta(inputId) {
     size: file.size,
     type: file.type || "",
   };
+}
+
+function getFileFromInput(inputId) {
+  return document.getElementById(inputId)?.files?.[0] || null;
+}
+
+/** Upload a registration document and return metadata + viewable url/base64. */
+async function buildDocumentRecord(inputId, { uid, publicId } = {}) {
+  const file = getFileFromInput(inputId);
+  if (!file) return null;
+
+  const record = {
+    name: file.name,
+    size: file.size,
+    type: file.type || "",
+  };
+
+  const isImage = String(file.type || "").startsWith("image/");
+  const folder = ORG_CLOUDINARY.folder;
+  const tags = ["organization", "document", publicId, uid].filter(Boolean);
+
+  try {
+    if (isImage) {
+      const url = await uploadImageToCloudinary(file, {
+        folder,
+        publicId: `${uid}/${publicId}`,
+        tags,
+      });
+      if (url) record.url = url;
+    } else {
+      const uploaded = await uploadFileToCloudinary(file, {
+        folder,
+        publicId: `${uid}/${publicId}`,
+        tags,
+        resourceType: "raw",
+      });
+      if (uploaded?.url) {
+        record.url = uploaded.url;
+        if (uploaded.format) record.format = uploaded.format;
+        if (uploaded.resourceType) record.resourceType = uploaded.resourceType;
+      }
+    }
+  } catch (uploadErr) {
+    console.warn(`[WARN] Cloudinary upload failed for ${inputId}:`, uploadErr);
+  }
+
+  // Keep an embedded preview for images so admin can always open them.
+  if (isImage) {
+    try {
+      record.base64 = await fileToProfileDataUrl(file, {
+        maxSize: 720,
+        quality: 0.82,
+      });
+    } catch (previewErr) {
+      console.warn(`[WARN] Could not embed preview for ${inputId}:`, previewErr);
+    }
+  }
+
+  return record;
 }
 
 /** Resize logo to a small JPEG data URL so the profile can display it without relying only on Cloudinary. */
@@ -524,7 +584,6 @@ document.addEventListener("DOMContentLoaded", () => {
       await updateProfile(user, { displayName: orgName });
 
       if (submitBtn) submitBtn.textContent = "Saving logo…";
-      const logoMeta = fileMeta("orgLogo");
       const profilePictureBase64 = await fileToProfileDataUrl(logoFile);
 
       let logoUrl = "";
@@ -537,6 +596,46 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch (uploadErr) {
         console.warn("[WARN] Cloudinary logo upload failed; using embedded logo:", uploadErr);
       }
+
+      if (submitBtn) submitBtn.textContent = "Uploading documents…";
+      const logoDoc = {
+        ...(fileMeta("orgLogo") || {}),
+        ...(logoUrl ? { url: logoUrl } : {}),
+        ...(profilePictureBase64 ? { base64: profilePictureBase64 } : {}),
+      };
+      const [
+        govIdFront,
+        govIdBack,
+        authorization,
+        registration,
+        addressProof,
+        typeSpecific,
+      ] = await Promise.all([
+        buildDocumentRecord("repGovIdFront", {
+          uid: user.uid,
+          publicId: "gov-id-front",
+        }),
+        buildDocumentRecord("repGovIdBack", {
+          uid: user.uid,
+          publicId: "gov-id-back",
+        }),
+        buildDocumentRecord("repAuthorization", {
+          uid: user.uid,
+          publicId: "authorization",
+        }),
+        buildDocumentRecord("docRegistration", {
+          uid: user.uid,
+          publicId: "registration",
+        }),
+        buildDocumentRecord("docAddress", {
+          uid: user.uid,
+          publicId: "address-proof",
+        }),
+        buildDocumentRecord("docTypeSpecific", {
+          uid: user.uid,
+          publicId: "type-specific",
+        }),
+      ]);
 
       if (submitBtn) submitBtn.textContent = "Saving organization…";
       await setDoc(doc(db, "organizations", user.uid), {
@@ -565,16 +664,13 @@ document.addEventListener("DOMContentLoaded", () => {
           govIdType: readValue("repGovIdType"),
         },
         documents: {
-          logo: {
-            ...(logoMeta || {}),
-            ...(logoUrl ? { url: logoUrl } : {}),
-          },
-          govIdFront: fileMeta("repGovIdFront"),
-          govIdBack: fileMeta("repGovIdBack"),
-          authorization: fileMeta("repAuthorization"),
-          registration: fileMeta("docRegistration"),
-          addressProof: fileMeta("docAddress"),
-          typeSpecific: fileMeta("docTypeSpecific"),
+          logo: logoDoc,
+          govIdFront,
+          govIdBack,
+          authorization,
+          registration,
+          addressProof,
+          typeSpecific,
         },
         acceptedTerms: true,
         verified: false,

@@ -101,45 +101,48 @@
       overflow-y: auto;
       flex: 1;
       min-height: 0;
+      background: #f8faf9;
     }
     .org-fields {
       display: grid;
-      grid-template-columns: 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      padding: 1.25rem 1.5rem 1.5rem;
     }
     .org-section-label {
       grid-column: 1 / -1;
-      padding: 0.85rem 1.5rem 0.35rem;
-      font-size: 0.72rem;
+      padding: 0.25rem 0 0;
+      font-size: 0.78rem;
       font-weight: 700;
       letter-spacing: 0.06em;
       text-transform: uppercase;
-      color: #16a34a;
-      background: #f8faf9;
-      border-top: 1px solid #eee;
-      border-bottom: 1px solid #f3f4f6;
+      color: #386b57;
     }
-    .org-section-label:first-child { border-top: none; }
     .org-detail-row {
       display: flex;
       align-items: flex-start;
       gap: 0.85rem;
-      padding: 1rem 1.5rem;
-      border-bottom: 1px solid #eee;
+      padding: 1rem 1.15rem;
+      background: #ffffff;
+      border: 1px solid #d8e8df;
+      border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(56, 107, 87, 0.05);
       min-width: 0;
     }
+    .org-detail-row--full,
     .org-detail-row--wide { grid-column: 1 / -1; }
     .org-detail-row__icon {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
       background: #e8f5ee;
-      color: #16a34a;
+      color: #386b57;
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      font-size: 0.9rem;
-      margin-top: 0.1rem;
+      font-size: 0.95rem;
+      margin-top: 0.05rem;
     }
     .org-detail-row__content {
       flex: 1;
@@ -147,31 +150,163 @@
       flex-direction: column;
       align-items: stretch;
       justify-content: flex-start;
-      gap: 0.35rem;
+      gap: 0.25rem;
       min-width: 0;
     }
     .org-detail-row__label {
-      font-weight: 600;
-      color: #333;
-      font-size: 0.92rem;
+      font-weight: 700;
+      color: #64748b;
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
     }
     .org-detail-row__value {
-      color: #555;
-      font-size: 0.92rem;
-      text-align: justify;
-      text-justify: inter-word;
+      color: #0f172a;
+      font-size: 0.95rem;
+      font-weight: 500;
+      text-align: left;
       line-height: 1.55;
       word-break: break-word;
       white-space: pre-wrap;
       width: 100%;
+    }
+    @media (max-width: 768px) {
+      .org-fields { grid-template-columns: 1fr; padding: 1rem; }
     }
     .org-detail-row__value a {
       color: #15803d;
       text-decoration: none;
     }
     .org-detail-row__value a:hover { text-decoration: underline; }
-    .org-logo-preview {
-      margin-left: 0;
+    .org-identity-card {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1rem 1.15rem;
+      background: #ffffff;
+      border: 1px solid #d8e8df;
+      border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(56, 107, 87, 0.05);
+      min-width: 0;
+    }
+    .org-identity-logo {
+      flex-shrink: 0;
+      width: 64px;
+      height: 64px;
+      padding: 0.35rem;
+      border-radius: 12px;
+      border: 1px solid #dbe4dc;
+      background: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      line-height: 0;
+      text-decoration: none;
+      color: inherit;
+      font: inherit;
+    }
+    .org-identity-logo:hover {
+      box-shadow: 0 0 0 2px rgba(22, 101, 52, 0.2);
+      color: inherit;
+    }
+    .org-identity-logo .org-logo-preview {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      display: block;
+      margin: 0;
+    }
+    .org-identity-fallback {
+      flex-shrink: 0;
+      width: 64px;
+      height: 64px;
+      border-radius: 12px;
+      border: 1px solid #dbe4dc;
+      background: #e8f5ee;
+      color: #386b57;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+    }
+    .org-identity-fallback--missing {
+      background: #f8fafc;
+      color: #94a3b8;
+      border-style: dashed;
+    }
+    .org-doc-meta {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.35rem;
+    }
+    .org-doc-upload {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem;
+      margin-top: 0.15rem;
+    }
+    .org-doc-upload-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+    .org-doc-upload-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.4rem 0.75rem;
+      border-radius: 999px;
+      border: 1px solid #86efac;
+      background: #ecfdf3;
+      color: #166534;
+      font-size: 0.8rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .org-doc-upload-btn:hover {
+      background: #dcfce7;
+    }
+    .org-doc-upload-btn:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+    .org-doc-upload-status {
+      font-size: 0.78rem;
+      color: #64748b;
+    }
+    .org-doc-upload-status.is-error {
+      color: #b91c1c;
+    }
+    .org-identity-copy {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.35rem;
+    }
+    .org-identity-label {
+      font-weight: 700;
+      color: #64748b;
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .org-identity-name {
+      color: #0f172a;
+      font-size: 1.15rem;
+      font-weight: 700;
+      line-height: 1.3;
+      word-break: break-word;
     }
     .org-doc-meta {
       align-items: flex-start;
@@ -239,10 +374,10 @@
     }
     .org-fields--missions {
       display: block;
-      padding-bottom: 1.25rem;
+      padding: 0 1.5rem 1.25rem;
     }
     .org-missions-desc {
-      margin: 0 1.5rem 0.85rem;
+      margin: 0 0 0.85rem;
       color: #64748b;
       font-size: 0.9rem;
     }
@@ -301,20 +436,15 @@
       gap: 0.35rem;
       text-decoration: none;
     }
-    .org-logo-preview,
     .org-doc-image-preview {
-      width: 96px;
-      height: 96px;
-      border-radius: 12px;
-      object-fit: cover;
+      width: 72px;
+      height: 72px;
+      border-radius: 10px;
+      object-fit: contain;
       border: 1px solid #dbe4dc;
-      background: #f8faf9;
+      background: #fff;
       display: block;
       margin-left: 0;
-    }
-    .org-doc-image-preview {
-      object-fit: contain;
-      background: #fff;
     }
     .org-doc-meta {
       display: inline-flex;
@@ -356,16 +486,8 @@
       display: inline-block;
       line-height: 0;
     }
-    .org-doc-view--image:hover .org-logo-preview,
     .org-doc-view--image:hover .org-doc-image-preview {
       box-shadow: 0 0 0 2px rgba(22, 101, 52, 0.25);
-    }
-    .org-doc-meta--logo {
-      gap: 0.45rem;
-    }
-    .org-doc-meta--logo .org-logo-preview,
-    .org-doc-meta--logo .org-doc-image-preview {
-      margin-bottom: 0.05rem;
     }
     .org-page__footer {
       padding: 1rem 1.5rem;
@@ -505,7 +627,7 @@
           <i class="fas fa-building" aria-hidden="true"></i>
           <h1 id="orgDetailsTitle">ORGANIZATION DETAILS</h1>
         </header>
-        <div class="org-page__status" id="orgPageStatus">Loading organization…</div>
+        <div class="org-page__status" id="orgPageStatus">Loading organization?</div>
         <div class="org-page__body" id="orgPageBody" hidden></div>
         <footer class="org-page__footer" id="orgPageFooter" hidden>
           <div class="org-page__actions" id="orgPageActions"></div>
@@ -530,7 +652,7 @@
     <h2 id="orgRejectModalTitle">Reject organization</h2>
     <p id="orgRejectModalHelp" class="reject-modal-help">Reject this organization registration? They will not be able to sign in until an administrator approves them again.</p>
     <label for="orgRejectReasonInput">Reason (optional)</label>
-    <textarea id="orgRejectReasonInput" rows="4" placeholder="e.g. Incomplete registration details…" autocomplete="off"></textarea>
+    <textarea id="orgRejectReasonInput" rows="4" placeholder="e.g. Incomplete registration details?" autocomplete="off"></textarea>
     <div class="reject-modal-actions">
       <button type="button" class="reject-modal-cancel" id="orgRejectCancel">Cancel</button>
       <button type="button" class="reject-modal-confirm" id="orgRejectConfirm">Reject organization</button>

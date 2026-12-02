@@ -25,11 +25,40 @@ import {
     preferredDocumentViewUrl,
     buildDocumentViewHref,
     openDocumentForView,
+    uploadImageToCloudinary,
+    uploadFileToCloudinary,
 } from "./cloudinary-upload.js";
 
 const orgId = document.body.dataset.orgId || "";
 let orgMissionsLoaded = false;
 let orgMissionsLoading = false;
+/** @type {Record<string, any>|null} */
+let currentOrgData = null;
+
+const ORG_DOC_FIELDS = [
+    { key: "govIdFront", label: "ID Front Side", publicId: "gov-id-front" },
+    { key: "govIdBack", label: "ID Back Side", publicId: "gov-id-back" },
+    {
+        key: "authorization",
+        label: "Proof of Authorization",
+        publicId: "authorization",
+    },
+    {
+        key: "registration",
+        label: "Certificate of Registration",
+        publicId: "registration",
+    },
+    {
+        key: "addressProof",
+        label: "Proof of Official Address",
+        publicId: "address-proof",
+    },
+    {
+        key: "typeSpecific",
+        label: "Type-specific Document",
+        publicId: "type-specific",
+    },
+];
 
 function escapeHtml(text) {
     return String(text ?? "")
@@ -60,9 +89,9 @@ function joinedList(primary, extras) {
     return values.length ? escapeHtml(values.join(", ")) : "—";
 }
 
-function detailRow(iconClass, label, valueHtml) {
+function detailRow(iconClass, label, valueHtml, { fullWidth = false } = {}) {
     return `
-        <div class="org-detail-row org-detail-row--wide">
+        <div class="org-detail-row${fullWidth ? " org-detail-row--full" : ""}">
             <div class="org-detail-row__icon"><i class="fas ${iconClass}"></i></div>
             <div class="org-detail-row__content">
                 <span class="org-detail-row__label">${escapeHtml(label)}</span>
@@ -196,16 +225,51 @@ function viewableDocUrl(rawUrl) {
     );
 }
 
+function resolveDocMediaSrc(docItem) {
+    if (!docItem || typeof docItem !== "object") return "";
+    const candidates = [
+        docItem.base64,
+        docItem.dataUrl,
+        docItem.dataURL,
+        docItem.url,
+        docItem.secure_url,
+        docItem.downloadURL,
+        docItem.href,
+    ];
+    for (const candidate of candidates) {
+        const normalized = normalizeLogoSrc(candidate);
+        if (normalized) return normalized;
+    }
+    return "";
+}
+
 function isImageDoc(docItem, url = "") {
     const type = String(docItem?.type || "").toLowerCase();
     const name = String(docItem?.name || "").toLowerCase();
-    const src = String(url || "").toLowerCase();
+    const src = String(url || resolveDocMediaSrc(docItem) || "").toLowerCase();
     if (type.startsWith("image/")) return true;
     if (/\.(png|jpe?g|gif|webp|bmp|svg)(?:$|\?)/i.test(name)) return true;
     if (src.startsWith("data:image/")) return true;
+    if (/^data:application\/octet-stream;base64,/i.test(src) && type.startsWith("image/")) {
+        return true;
+    }
     if (/\/image\/upload\//i.test(src)) return true;
     if (/\.(png|jpe?g|gif|webp|bmp|svg)(?:$|\?)/i.test(src)) return true;
     return false;
+}
+
+function clickableImageHtml(src, title = "Image", viewUrl = "") {
+    const previewSrc = String(src || "").trim();
+    if (!previewSrc) return "";
+    const openSrc =
+        viewableDocUrl(viewUrl || previewSrc) ||
+        String(viewUrl || "").trim() ||
+        previewSrc;
+    const label = String(title || "Image").trim() || "Image";
+    return `
+        <button type="button" class="org-identity-logo org-doc-view org-doc-view--image" data-doc-url="${escapeHtml(openSrc)}" data-doc-name="${escapeHtml(label)}" data-view-name="${escapeHtml(label)}" title="View image">
+          <img class="org-logo-preview" src="${escapeHtml(previewSrc)}" alt="${escapeHtml(label)}" loading="lazy">
+        </button>`;
 }
 
 function isOfficeDoc(nameOrUrl = "") {
@@ -225,49 +289,101 @@ function logoHtml(data) {
     const fileName =
         String(logoDoc?.name || "").trim() ||
         (previewSrc ? "Organization logo" : "");
-    const sizeLabel = formatBytes(logoDoc?.size);
-    const sub = [logoDoc?.type, sizeLabel].filter(Boolean).join(" · ");
 
-    if (!fileName && !previewSrc) return "—";
-
-    if (previewSrc) {
-        return `
-        <span class="org-doc-meta org-doc-meta--logo">
-            <button type="button" class="org-doc-view org-doc-view--image" data-doc-url="${escapeHtml(viewSrc || previewSrc)}" data-doc-name="${escapeHtml(fileName || "Organization logo")}" data-view-name="${escapeHtml(fileName || "Organization logo")}">
-              <img class="org-logo-preview" src="${escapeHtml(previewSrc)}" alt="${escapeHtml(fileName || "Organization logo")}" loading="lazy">
-            </button>
-            ${sub ? `<span class="org-doc-meta__sub">${escapeHtml(sub)}</span>` : `<span class="org-doc-meta__sub">Tap to view</span>`}
-        </span>`;
-    }
-
-    return `<span class="org-doc-meta__name">${escapeHtml(fileName)}</span>`;
+    if (!previewSrc) return "";
+    return clickableImageHtml(
+        previewSrc,
+        fileName || "Organization logo",
+        viewSrc || previewSrc
+    );
 }
 
-function documentMetaHtml(docItem) {
-    if (!docItem || typeof docItem !== "object") return "—";
+function orgIdentityCardHtml(data, name, statusKey, statusLabel) {
+    const logo = logoHtml(data);
+    const mark =
+        logo ||
+        `<div class="org-identity-fallback" aria-hidden="true"><i class="fas fa-building"></i></div>`;
+
+    return `
+        <div class="org-identity-card org-detail-row--full">
+            ${mark}
+            <div class="org-identity-copy">
+                <span class="org-identity-label">Organization</span>
+                <div class="org-identity-name">${showText(name)}</div>
+                <span class="org-status-badge ${escapeHtml(statusKey)}">${escapeHtml(statusLabel)}</span>
+            </div>
+        </div>`;
+}
+
+function documentUploadControlsHtml(docKey, { hasFile = false } = {}) {
+    const key = String(docKey || "").trim();
+    if (!key) return "";
+    const label = hasFile ? "Replace file" : "Upload file";
+    return `
+        <div class="org-doc-upload">
+          <input type="file" id="orgDocUpload-${escapeHtml(key)}" class="org-doc-upload-input" data-org-doc-key="${escapeHtml(key)}" accept="image/*,.pdf,.doc,.docx">
+          <button type="button" class="org-doc-upload-btn" data-org-doc-trigger="${escapeHtml(key)}">
+            <i class="fas fa-upload" aria-hidden="true"></i> ${escapeHtml(label)}
+          </button>
+          <span class="org-doc-upload-status" data-org-doc-status="${escapeHtml(key)}" hidden></span>
+        </div>`;
+}
+
+function documentMetaHtml(docItem, docKey = "") {
+    const key = String(docKey || "").trim();
+    if (!docItem || typeof docItem !== "object") {
+        return `
+        <span class="org-doc-meta">
+            <span class="org-doc-meta__sub">No file yet</span>
+            ${documentUploadControlsHtml(key, { hasFile: false })}
+        </span>`;
+    }
     const name = String(docItem.name || "").trim();
-    const url = viewableDocUrl(
-        docItem.url || docItem.secure_url || docItem.base64 || docItem.dataUrl || ""
-    );
+    const mediaSrc = resolveDocMediaSrc(docItem);
+    const url = viewableDocUrl(mediaSrc);
     const type = String(docItem.type || "").trim();
     const sizeLabel = formatBytes(docItem.size);
     const subParts = [type, sizeLabel].filter(Boolean);
-    if (!name && !url) return "—";
+    if (!name && !url && !mediaSrc) {
+        return `
+        <span class="org-doc-meta">
+            <span class="org-doc-meta__sub">No file yet</span>
+            ${documentUploadControlsHtml(key, { hasFile: false })}
+        </span>`;
+    }
 
     const title = name || "Document";
+    const looksLikeImage = isImageDoc(docItem, url || mediaSrc || name);
+    const hasFile = Boolean(url || mediaSrc);
 
-    if (url && isImageDoc(docItem, url)) {
-        const previewSrc =
-            /res\.cloudinary\.com/i.test(url) && !url.startsWith("data:")
-                ? cloudinaryUrlWithTransform(url, "w_320,h_320,c_limit,q_auto,f_auto")
-                : url;
+    if (hasFile && looksLikeImage) {
+        let previewSrc = mediaSrc || url;
+        if (
+            /res\.cloudinary\.com/i.test(previewSrc) &&
+            !previewSrc.startsWith("data:")
+        ) {
+            previewSrc = cloudinaryUrlWithTransform(
+                previewSrc,
+                "w_320,h_320,c_limit,q_auto,f_auto"
+            );
+        }
         return `
-        <span class="org-doc-meta org-doc-meta--logo">
-            <button type="button" class="org-doc-view org-doc-view--image" data-doc-url="${escapeHtml(url)}" data-doc-name="${escapeHtml(title)}" data-view-name="${escapeHtml(title)}">
-              <img class="org-logo-preview org-doc-image-preview" src="${escapeHtml(previewSrc)}" alt="${escapeHtml(title)}" loading="lazy">
-            </button>
+        <span class="org-doc-meta">
+            ${clickableImageHtml(previewSrc, title, url || mediaSrc)}
+            ${documentUploadControlsHtml(key, { hasFile: true })}
+        </span>`;
+    }
+
+    // Older registrations stored image metadata only (no file URL).
+    if (looksLikeImage && !hasFile) {
+        return `
+        <span class="org-doc-meta">
+            <span class="org-identity-fallback org-identity-fallback--missing" title="This image was not uploaded during registration">
+              <i class="fas fa-image" aria-hidden="true"></i>
+            </span>
             <span class="org-doc-meta__name">${escapeHtml(title)}</span>
-            <span class="org-doc-meta__sub">${escapeHtml([...(subParts.length ? subParts : []), "Tap to view"].join(" · "))}</span>
+            <span class="org-doc-meta__sub">File unavailable — upload it below</span>
+            ${documentUploadControlsHtml(key, { hasFile: false })}
         </span>`;
     }
 
@@ -278,12 +394,160 @@ function documentMetaHtml(docItem) {
         ? `<button type="button" class="org-doc-view" data-doc-url="${escapeHtml(sourceUrl)}" data-doc-name="${escapeHtml(title)}" data-doc-href="${escapeHtml(href)}" data-view-name="${escapeHtml(title)}">${escapeHtml(title)}</button>`
         : `<span class="org-doc-meta__name">${escapeHtml(title)}</span>`;
     if (href) subParts.push("Tap to view");
+    else if (name) subParts.push("File unavailable — upload it below");
 
     return `
         <span class="org-doc-meta">
             ${titleHtml}
             ${subParts.length ? `<span class="org-doc-meta__sub">${escapeHtml(subParts.join(" · "))}</span>` : ""}
+            ${documentUploadControlsHtml(key, { hasFile })}
         </span>`;
+}
+
+function fileToDataUrl(file, { maxSize = 720, quality = 0.82 } = {}) {
+    return new Promise((resolve, reject) => {
+        if (!file?.type?.startsWith("image/")) {
+            resolve("");
+            return;
+        }
+        const objectUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+            try {
+                const scale = Math.min(
+                    1,
+                    maxSize / Math.max(img.width || 1, img.height || 1)
+                );
+                const width = Math.max(1, Math.round((img.width || 1) * scale));
+                const height = Math.max(1, Math.round((img.height || 1) * scale));
+                const canvas = document.createElement("canvas");
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext("2d");
+                if (!ctx) {
+                    reject(new Error("Could not process image."));
+                    return;
+                }
+                ctx.drawImage(img, 0, 0, width, height);
+                resolve(canvas.toDataURL("image/jpeg", quality));
+            } catch (err) {
+                reject(err);
+            } finally {
+                URL.revokeObjectURL(objectUrl);
+            }
+        };
+        img.onerror = () => {
+            URL.revokeObjectURL(objectUrl);
+            reject(new Error("Could not read image."));
+        };
+        img.src = objectUrl;
+    });
+}
+
+async function uploadOrganizationDocument(docKey, file) {
+    const field = ORG_DOC_FIELDS.find((item) => item.key === docKey);
+    if (!field || !orgId || !file) {
+        throw new Error("Missing document upload details.");
+    }
+
+    const record = {
+        name: file.name,
+        size: file.size,
+        type: file.type || "",
+        uploadedAt: new Date().toISOString(),
+        uploadedBy: auth.currentUser?.email || auth.currentUser?.uid || "",
+    };
+
+    const isImage = String(file.type || "").startsWith("image/");
+    const folder = ORG_CLOUDINARY.folder;
+    const tags = ["organization", "document", field.publicId, orgId];
+
+    if (isImage) {
+        record.url = await uploadImageToCloudinary(file, {
+            folder,
+            publicId: `${orgId}/${field.publicId}`,
+            tags,
+        });
+        try {
+            record.base64 = await fileToDataUrl(file);
+        } catch (err) {
+            console.warn("[WARN] org doc preview embed failed:", err);
+        }
+    } else {
+        const uploaded = await uploadFileToCloudinary(file, {
+            folder,
+            publicId: `${orgId}/${field.publicId}`,
+            tags,
+            resourceType: "raw",
+        });
+        record.url = uploaded?.url || "";
+        if (uploaded?.format) record.format = uploaded.format;
+        if (uploaded?.resourceType) record.resourceType = uploaded.resourceType;
+    }
+
+    if (!record.url && !record.base64) {
+        throw new Error("Upload did not return a viewable file.");
+    }
+
+    await updateDoc(doc(db, "organizations", orgId), {
+        [`documents.${docKey}`]: record,
+        updatedAt: serverTimestamp(),
+    });
+
+    currentOrgData = {
+        ...(currentOrgData || {}),
+        documents: {
+            ...((currentOrgData && currentOrgData.documents) || {}),
+            [docKey]: record,
+        },
+    };
+    return record;
+}
+
+function wireOrganizationDocumentUploads(root) {
+    if (!root || root.dataset.docUploadWired === "1") return;
+    root.dataset.docUploadWired = "1";
+
+    root.addEventListener("click", (event) => {
+        const trigger = event.target.closest("[data-org-doc-trigger]");
+        if (!trigger || !root.contains(trigger)) return;
+        const key = trigger.getAttribute("data-org-doc-trigger") || "";
+        const input = root.querySelector(`#orgDocUpload-${CSS.escape(key)}`);
+        input?.click();
+    });
+
+    root.addEventListener("change", async (event) => {
+        const input = event.target.closest("input[data-org-doc-key]");
+        if (!input || !root.contains(input)) return;
+        const key = input.getAttribute("data-org-doc-key") || "";
+        const file = input.files?.[0];
+        if (!key || !file) return;
+
+        const statusEl = root.querySelector(`[data-org-doc-status="${CSS.escape(key)}"]`);
+        const trigger = root.querySelector(`[data-org-doc-trigger="${CSS.escape(key)}"]`);
+        if (statusEl) {
+            statusEl.hidden = false;
+            statusEl.textContent = "Uploading…";
+            statusEl.classList.remove("is-error");
+        }
+        if (trigger) trigger.disabled = true;
+
+        try {
+            await uploadOrganizationDocument(key, file);
+            if (currentOrgData) renderOrganization(currentOrgData);
+        } catch (err) {
+            console.error("[ERROR] org document upload:", err);
+            if (statusEl) {
+                statusEl.hidden = false;
+                statusEl.textContent =
+                    err?.message || "Upload failed. Try again.";
+                statusEl.classList.add("is-error");
+            }
+            if (trigger) trigger.disabled = false;
+        } finally {
+            input.value = "";
+        }
+    });
 }
 
 function yesNo(value) {
@@ -294,8 +558,8 @@ function yesNo(value) {
 
 function fieldsPanel(title, rowsHtml) {
     return `
+        <h3 class="org-detail-panel__title">${escapeHtml(title)}</h3>
         <div class="org-fields">
-            <h3 class="org-detail-panel__title">${escapeHtml(title)}</h3>
             ${rowsHtml}
         </div>`;
 }
@@ -415,16 +679,60 @@ async function loadOrganizationMissions({ force = false } = {}) {
         '<tr><td colspan="6" class="org-missions-empty">Loading missions…</td></tr>';
 
     try {
-        const snap = await getDocs(
-            query(collection(db, "mission_submissions"), where("orgId", "==", orgId))
-        );
-        const missions = snap.docs
-            .map((d) => ({ id: d.id, ...d.data() }))
-            .sort(
-                (a, b) =>
-                    toOrgMissionDateMs(b.createdAt || b.submittedAt) -
-                    toOrgMissionDateMs(a.createdAt || a.submittedAt)
+        const byId = new Map();
+        const upsert = (id, data) => {
+            if (!id) return;
+            const prev = byId.get(id) || {};
+            byId.set(id, {
+                ...prev,
+                ...data,
+                id,
+                orgId: data.orgId || data.organizationId || prev.orgId || orgId,
+            });
+        };
+
+        const [submissionsResult, liveResult, historyResult] =
+            await Promise.allSettled([
+                getDocs(
+                    query(
+                        collection(db, "mission_submissions"),
+                        where("orgId", "==", orgId)
+                    )
+                ),
+                getDocs(collection(db, "organizations", orgId, "missions")),
+                getDocs(collection(db, "organizations", orgId, "history")),
+            ]);
+
+        if (submissionsResult.status === "fulfilled") {
+            submissionsResult.value.docs.forEach((d) =>
+                upsert(d.id, d.data())
             );
+        } else {
+            console.warn(
+                "[WARN] org mission submissions:",
+                submissionsResult.reason
+            );
+        }
+
+        if (liveResult.status === "fulfilled") {
+            liveResult.value.docs.forEach((d) => upsert(d.id, d.data()));
+        } else {
+            console.warn("[WARN] org live missions:", liveResult.reason);
+        }
+
+        if (historyResult.status === "fulfilled") {
+            historyResult.value.docs.forEach((d) =>
+                upsert(d.id, { ...d.data(), inHistory: true })
+            );
+        } else {
+            console.warn("[WARN] org history missions:", historyResult.reason);
+        }
+
+        const missions = Array.from(byId.values()).sort(
+            (a, b) =>
+                toOrgMissionDateMs(b.createdAt || b.submittedAt || b.approvedAt) -
+                toOrgMissionDateMs(a.createdAt || a.submittedAt || a.approvedAt)
+        );
         renderOrgMissionsTable(missions);
         orgMissionsLoaded = true;
     } catch (error) {
@@ -467,6 +775,7 @@ function wireOrganizationTabs(root, initialTab = "organization") {
 }
 
 function renderOrganization(data) {
+    currentOrgData = data || null;
     const statusKey = getOrgVerificationKey(data);
     const statusLabel = getOrgVerificationLabel(data).toUpperCase();
     const rep = data.representative || {};
@@ -476,77 +785,120 @@ function renderOrganization(data) {
     const hasReview = Boolean(String(data.rejectionReason || "").trim());
 
     const organizationRows = [
-        detailRow("fa-image", "Organization Logo:", logoHtml(data)),
-        detailRow("fa-building", "Organization Name:", showText(name)),
-        detailRow("fa-tag", "Organization Type:", showText(data.orgType)),
-        detailRow("fa-align-left", "Organization Description:", showText(data.orgDescription)),
-        detailRow("fa-calendar", "Year Established:", showText(data.yearEstablished)),
-        detailRow("fa-link", "Official Website / Social Media:", websiteHtml(data.orgWebsite, data.orgWebsites)),
-        detailRow("fa-envelope", "Organization Email:", joinedList(data.orgEmail, data.orgEmails)),
+        orgIdentityCardHtml(data, name, statusKey, statusLabel),
+        detailRow("fa-tag", "Organization Type", showText(data.orgType)),
+        detailRow("fa-earth-asia", "Organization Scope", showText(data.orgScope)),
+        detailRow("fa-calendar", "Year Established", showText(data.yearEstablished)),
+        detailRow(
+            "fa-link",
+            "Website / Social Media",
+            websiteHtml(data.orgWebsite, data.orgWebsites)
+        ),
+        detailRow(
+            "fa-envelope",
+            "Organization Email",
+            joinedList(data.orgEmail, data.orgEmails)
+        ),
         detailRow(
             "fa-phone",
-            "Contact Number:",
+            "Contact Number",
             joinedList(data.orgContactNumber || data.phone, data.orgContactNumbers)
         ),
-        detailRow("fa-map-marker-alt", "Complete Address:", showText(address)),
-        detailRow("fa-earth-asia", "Organization Scope:", showText(data.orgScope)),
+        detailRow("fa-fingerprint", "Org ID", showText(orgId)),
+        detailRow("fa-clock", "Registered At", formatRegisteredAt(data.createdAt)),
         detailRow(
-            "fa-check-circle",
-            "Status:",
-            `<span class="org-status-badge ${escapeHtml(statusKey)}">${escapeHtml(statusLabel)}</span>`
+            "fa-map-marker-alt",
+            "Complete Address",
+            showText(address),
+            { fullWidth: true }
         ),
-        detailRow("fa-fingerprint", "Org ID:", showText(orgId)),
-        detailRow("fa-clock", "Registered At:", formatRegisteredAt(data.createdAt)),
+        detailRow(
+            "fa-align-left",
+            "Description",
+            showText(data.orgDescription),
+            { fullWidth: true }
+        ),
     ].join("");
 
     const representativeRows = [
-        detailRow("fa-user", "Full Name:", showText(rep.fullName)),
-        detailRow("fa-id-badge", "Position / Designation:", showText(rep.position)),
-        detailRow("fa-envelope", "Email Address:", showText(rep.email)),
-        detailRow("fa-phone", "Contact Number:", showText(rep.contactNumber)),
-        detailRow("fa-id-card", "Government-issued ID Type:", showText(rep.govIdType)),
-        detailRow("fa-id-card", "ID Front Side:", documentMetaHtml(docs.govIdFront)),
-        detailRow("fa-id-card", "ID Back Side:", documentMetaHtml(docs.govIdBack)),
-        detailRow("fa-file-signature", "Proof of Authorization:", documentMetaHtml(docs.authorization)),
+        detailRow("fa-user", "Full Name", showText(rep.fullName)),
+        detailRow("fa-id-badge", "Position / Designation", showText(rep.position)),
+        detailRow("fa-envelope", "Email Address", showText(rep.email)),
+        detailRow("fa-phone", "Contact Number", showText(rep.contactNumber)),
+        detailRow(
+            "fa-id-card",
+            "Government-issued ID Type",
+            showText(rep.govIdType),
+            { fullWidth: true }
+        ),
+        detailRow(
+            "fa-id-card",
+            "ID Front Side",
+            documentMetaHtml(docs.govIdFront, "govIdFront")
+        ),
+        detailRow(
+            "fa-id-card",
+            "ID Back Side",
+            documentMetaHtml(docs.govIdBack, "govIdBack")
+        ),
+        detailRow(
+            "fa-file-signature",
+            "Proof of Authorization",
+            documentMetaHtml(docs.authorization, "authorization"),
+            { fullWidth: true }
+        ),
     ].join("");
 
     const documentsRows = [
         detailRow(
             "fa-file-contract",
-            "Certificate of Registration / Legal Recognition:",
-            documentMetaHtml(docs.registration)
+            "Certificate of Registration",
+            documentMetaHtml(docs.registration, "registration"),
+            { fullWidth: true }
         ),
         detailRow(
             "fa-file-alt",
-            "Proof of Official Address:",
-            documentMetaHtml(docs.addressProof)
+            "Proof of Official Address",
+            documentMetaHtml(docs.addressProof, "addressProof"),
+            { fullWidth: true }
         ),
         detailRow(
             "fa-folder-open",
-            "Additional document for organization type:",
-            documentMetaHtml(docs.typeSpecific)
+            "Type-specific Document",
+            documentMetaHtml(docs.typeSpecific, "typeSpecific"),
+            { fullWidth: true }
         ),
     ].join("");
 
     const accountRows = [
-        detailRow("fa-user-tag", "Username:", showText(data.username)),
-        detailRow("fa-envelope", "Sign-in Email:", showText(data.email)),
-        detailRow("fa-check-double", "Terms Accepted:", showText(yesNo(data.acceptedTerms))),
+        detailRow("fa-user-tag", "Username", showText(data.username)),
+        detailRow("fa-envelope", "Sign-in Email", showText(data.email)),
+        detailRow(
+            "fa-check-double",
+            "Terms Accepted",
+            showText(yesNo(data.acceptedTerms)),
+            { fullWidth: true }
+        ),
     ].join("");
 
     const reviewReasonLabel =
-        statusKey === "deactivated" ? "Deactivation reason:" : "Rejection reason:";
+        statusKey === "deactivated" ? "Deactivation reason" : "Rejection reason";
     const reviewRows = hasReview
-        ? detailRow("fa-comment-alt", reviewReasonLabel, showText(data.rejectionReason))
+        ? detailRow(
+              "fa-comment-alt",
+              reviewReasonLabel,
+              showText(data.rejectionReason),
+              { fullWidth: true }
+          )
         : "";
 
     const tabsHtml = `
         <div class="org-detail-tabs" role="tablist" aria-label="Organization registration sections">
-            <button type="button" class="org-detail-tab active" role="tab" aria-selected="true" data-org-tab="organization">A. Organization</button>
-            <button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="representative">B. Representative</button>
+            <button type="button" class="org-detail-tab active" role="tab" aria-selected="true" data-org-tab="organization">Organization</button>
+            <button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="representative">Representative</button>
             <button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="missions">Missions</button>
             <button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="documents">Documents</button>
-            <button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="account">C. Account</button>
+            <button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="account">Account</button>
             ${
                 hasReview
                     ? `<button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="review">Review</button>`
@@ -556,9 +908,9 @@ function renderOrganization(data) {
 
     const missionsPanelHtml = `
         <section class="org-detail-panel" data-org-panel="missions" role="tabpanel" hidden>
+            <h3 class="org-detail-panel__title">Missions</h3>
             <div class="org-fields org-fields--missions">
-                <h3 class="org-detail-panel__title">Missions</h3>
-                <p class="org-missions-desc">All missions submitted by this organization.</p>
+                <p class="org-missions-desc">Live, history, and submitted missions for this organization.</p>
                 <div class="org-missions-table-wrap">
                   <table class="org-missions-table">
                     <thead>
@@ -581,17 +933,17 @@ function renderOrganization(data) {
 
     const panelsHtml = `
         <section class="org-detail-panel" data-org-panel="organization" role="tabpanel">
-            ${fieldsPanel("A. Organization Information", organizationRows)}
+            ${fieldsPanel("Organization", organizationRows)}
         </section>
         <section class="org-detail-panel" data-org-panel="representative" role="tabpanel" hidden>
-            ${fieldsPanel("B. Authorized Representative", representativeRows)}
+            ${fieldsPanel("Representative", representativeRows)}
         </section>
         ${missionsPanelHtml}
         <section class="org-detail-panel" data-org-panel="documents" role="tabpanel" hidden>
-            ${fieldsPanel("Supporting Documents", documentsRows)}
+            ${fieldsPanel("Documents", documentsRows)}
         </section>
         <section class="org-detail-panel" data-org-panel="account" role="tabpanel" hidden>
-            ${fieldsPanel("C. Account Credentials", accountRows)}
+            ${fieldsPanel("Account", accountRows)}
         </section>
         ${
             hasReview
@@ -612,6 +964,7 @@ function renderOrganization(data) {
         body.innerHTML = `${tabsHtml}${panelsHtml}`;
         wireOrganizationTabs(body, "organization");
         wireOrganizationDocumentViews(body);
+        wireOrganizationDocumentUploads(body);
     }
     if (status) status.hidden = true;
     if (footer) footer.hidden = false;
