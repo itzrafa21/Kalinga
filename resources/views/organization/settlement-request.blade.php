@@ -65,7 +65,7 @@
             </select>
           </div>
           <div class="stl-field">
-            <label class="stl-label" for="reqMaya">Maya / payout number</label>
+            <label class="stl-label" for="reqMaya">Account Number</label>
             <input id="reqMaya" class="stl-input" required maxlength="40" placeholder="09XXXXXXXXX" autocomplete="tel">
             <div class="stl-field-error" id="errMaya"></div>
           </div>

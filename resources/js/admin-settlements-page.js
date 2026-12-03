@@ -18,7 +18,7 @@ import {
     statCard,
 } from "./settlement-ui.js";
 
-let statusFilter = "pending";
+let statusFilter = "all";
 let search = "";
 let allForCounts = [];
 let boardMode = false;
@@ -225,7 +225,7 @@ function exportCsv() {
 }
 
 document.getElementById("adminStatusFilter")?.addEventListener("change", (e) => {
-    statusFilter = e.target.value || "pending";
+    statusFilter = e.target.value || "all";
     void loadQueue();
 });
 

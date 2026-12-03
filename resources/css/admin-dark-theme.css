@@ -152,7 +152,6 @@ html[data-theme="dark"] body.admin-app .content {
 
 /* Cards / panels */
 html[data-theme="dark"] body.admin-app .stat-card,
-html[data-theme="dark"] body.admin-app .admin-card,
 html[data-theme="dark"] body.admin-app .card,
 html[data-theme="dark"] body.admin-app .section-panel,
 html[data-theme="dark"] body.admin-app .hotline-category,
@@ -168,7 +167,29 @@ html[data-theme="dark"] body.admin-app .org-details-modal {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28) !important;
 }
 
-html[data-theme="dark"] body.admin-app .admin-card .card-header,
+html[data-theme="dark"] body.admin-app .admin-card {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #e2e8f0 !important;
+}
+
+html[data-theme="dark"] body.admin-app .admin-card.dashboard-chart-card {
+  background: #1e293b !important;
+  border: 1px solid #334155 !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28) !important;
+}
+
+html[data-theme="dark"] body.admin-app .admin-card .card-header {
+  background: transparent !important;
+  border-bottom: none !important;
+  color: #e2e8f0 !important;
+}
+
+html[data-theme="dark"] body.admin-app .admin-card.dashboard-chart-card > .card-header {
+  background: #1e293b !important;
+  border-bottom: 1px solid #334155 !important;
+}
 html[data-theme="dark"] body.admin-app .card-header,
 html[data-theme="dark"] body.admin-app .section-head,
 html[data-theme="dark"] body.admin-app .category-head,

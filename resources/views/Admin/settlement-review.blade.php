@@ -38,6 +38,6 @@
       </div>
     </div>
   </div>
-@include('partials.admin-logout-modal')
+  @include('partials.admin-logout-modal')
 </body>
 </html>

@@ -16,48 +16,45 @@
   <style>
     /* Match Mission Management card / table chrome */
     .admin-settlements-app .admin-card {
-      border: 1px solid #eaecef;
-      border-radius: 10px;
+      border: none;
+      border-radius: 0;
       box-shadow: none;
       margin-bottom: 14px;
-      background: #fff;
+      background: transparent;
     }
     .admin-settlements-app .admin-card:hover { transform: none; }
     .admin-settlements-app .admin-card .card-header {
-      background: #fff;
-      border-bottom: 1px solid #f0f2f5;
+      background: transparent;
+      border-bottom: none;
       font-size: 14px;
       font-weight: 600;
-      padding: 0.85rem 1rem;
-    }
-    .admin-settlements-app .admin-card .card-header h5 {
-      margin: 0;
-      font-size: 14px;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
+      padding: 0 0 1rem;
     }
     .admin-settlements-app .admin-card .card-body {
-      padding: 1rem;
+      padding: 0;
+      background: transparent;
     }
     .admin-settlements-app .table-responsive {
-      border-radius: 10px;
+      border-radius: 12px;
       overflow: hidden;
+      background: #fff;
+      border: 1px solid #d8e8df;
+      box-shadow: 0 2px 12px rgba(56, 107, 87, 0.08);
     }
     .admin-settlements-app .admin-card .table {
       margin-bottom: 0;
-      font-size: 0.88rem;
+      font-size: 0.85rem;
     }
     .admin-settlements-app .admin-card .table thead th {
-      background: #fff;
-      color: #64748b;
-      font-size: 0.75rem;
+      background: #386b57;
+      color: #fff;
+      font-size: 14px;
       font-weight: 600;
-      text-transform: none;
-      letter-spacing: 0;
-      border-bottom: 1px solid #eaecef;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      border-bottom: 2px solid #163d30;
       white-space: nowrap;
+      padding: 12px 14px;
     }
     .admin-settlements-app .search-box,
     .admin-settlements-app .filter-dropdown {
@@ -96,13 +93,12 @@
   <div id="adminStats" class="stl-stats"></div>
 
   <div class="card admin-card" id="queueView">
-    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-      <h5 class="mb-0"><i class="ti ti-cash"></i> Settlement Management</h5>
+    <div class="card-header d-flex justify-content-end align-items-center flex-wrap gap-2">
       <div class="settlement-header-actions">
         <input type="search" class="form-control search-box" id="adminSearch" placeholder="Search settlements..." aria-label="Search settlements">
         <select class="form-select filter-dropdown" id="adminStatusFilter" aria-label="Filter by status">
-          <option value="all">All Settlements</option>
-          <option value="pending" selected>Pending</option>
+          <option value="all" selected>All Settlements</option>
+          <option value="pending">Pending</option>
           <option value="approved">Approved</option>
           <option value="sent">Sent</option>
           <option value="rejected">Rejected</option>
@@ -136,8 +132,7 @@
   </div>
 
   <div class="card admin-card" id="boardView" hidden>
-    <div class="card-header d-flex justify-content-between align-items-center">
-      <h5 class="mb-0"><i class="ti ti-layout-kanban"></i> Status board</h5>
+    <div class="card-header d-flex justify-content-end align-items-center">
       <button type="button" class="btn btn-sm btn-outline-secondary" id="toggleBoardBtnAlt">Queue view</button>
     </div>
     <div class="card-body">

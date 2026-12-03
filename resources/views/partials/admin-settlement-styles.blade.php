@@ -112,9 +112,12 @@
   .admin-settlements-app .main {
     flex: 1;
     overflow-y: auto;
-    background: #f5f6f8;
+    background: #effff4;
   }
-  .admin-settlements-app .content { padding: 24px; }
+  .admin-settlements-app .content {
+    padding: 24px;
+    background: #effff4;
+  }
 
   .admin-settlements-app .stl-card {
     background: #fff;
@@ -467,18 +470,6 @@
     font-weight: 400;
     margin-top: 0.25rem;
   }
-
-  .admin-settlements-app .stl-checks { list-style: none; margin: 0; padding: 0; }
-  .admin-settlements-app .stl-checks li {
-    display: flex;
-    gap: 0.5rem;
-    align-items: flex-start;
-    padding: 0.4rem 0;
-    font-size: var(--stl-fs-body);
-    font-weight: 400;
-  }
-  .admin-settlements-app .stl-checks .ok { color: #166534; }
-  .admin-settlements-app .stl-checks .bad { color: #b91c1c; }
 
   .admin-settlements-app .stl-modal-overlay {
     position: fixed;

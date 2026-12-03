@@ -3,13 +3,10 @@ import { auth } from "./firebase.js";
 import { onAuthStateChanged } from "firebase/auth";
 import {
     approveSettlement,
-    computeCampaignBalance,
     formatPeso,
     generateSettlementRef,
     getSettlement,
     listCampaigns,
-    listOrganizations,
-    listSettlements,
     markSent,
     rejectSettlement,
 } from "./services/settlementService.js";
@@ -24,45 +21,16 @@ import {
 const settlementId = document.body.dataset.settlementId || "";
 let current = null;
 let campaign = null;
-let organization = null;
-let allSettlements = [];
 
 function isAdminEmail(email) {
     const value = String(email || "");
     return value.includes("@admin.kalinga.com") || value.includes("admin@");
 }
 
-function checksHtml() {
-    const published = campaign?.status === "published";
-    const availableExcludingThis = campaign
-        ? computeCampaignBalance(
-              campaign,
-              allSettlements.filter((s) => s.id !== current.id)
-          ).available
-        : 0;
-    const raised = Math.max(0, Math.floor(Number(campaign?.raisedCentavos) || 0));
-    const amountWithinAvailable =
-        current.amountCentavos <=
-        availableExcludingThis +
-            (["pending", "approved"].includes(current.status)
-                ? current.amountCentavos
-                : 0);
-    const orgVerified = Boolean(organization?.verified);
-    const item = (ok, label) =>
-        `<li class="${ok ? "ok" : "bad"}"><i class="bi ${ok ? "bi-check-circle-fill" : "bi-x-circle-fill"}" aria-hidden="true"></i> <span>${escapeHtml(label)}</span></li>`;
-
-    return `<ul class="stl-checks">
-      ${item(published, "Campaign is published")}
-      ${item(amountWithinAvailable, `Amount is within available funds (${formatPeso(availableExcludingThis)} free besides this request)`)}
-      ${item(orgVerified, "Organization is verified")}
-    </ul>
-    <p class="sub" style="margin-top:0.75rem;">Campaign raised ${escapeHtml(formatPeso(raised))} · still available if this request is released: ${escapeHtml(formatPeso(availableExcludingThis))}</p>`;
-}
-
 function paint() {
     const root = document.getElementById("reviewRoot");
     if (!root || !current) return;
-    const final = ["sent", "rejected", "cancelled"].includes(current.status);
+    const done = ["sent", "rejected", "cancelled"].includes(current.status);
     const canApprove = current.status === "pending";
     const canMarkSent = current.status === "pending" || current.status === "approved";
     const canReject = current.status === "pending" || current.status === "approved";
@@ -86,36 +54,26 @@ function paint() {
             <dt>Account name</dt><dd>${escapeHtml(current.accountName || "—")}</dd>
             <dt>Org note</dt><dd>${escapeHtml(current.noteToAdmin || "—")}</dd>
             <dt>Maya reference</dt><dd>${escapeHtml(current.mayaReference || "—")}</dd>
+            ${current.adminNote ? `<dt>Admin note</dt><dd>${escapeHtml(current.adminNote)}</dd>` : ""}
           </dl>
-          <div style="margin-top:1rem;">
-            <h3 style="font-size:0.95rem;margin:0 0 0.5rem;">Checks</h3>
-            ${checksHtml()}
-          </div>
         </section>
-        <section class="stl-card">
+        ${
+            done
+                ? ""
+                : `<section class="stl-card">
           <h2>Admin action</h2>
-          ${
-              final
-                  ? `<p class="sub">This request is final (${escapeHtml(current.status)}). No further actions.</p>
-                     ${current.adminNote ? `<div class="stl-banner">${escapeHtml(current.adminNote)}</div>` : ""}`
-                  : `<div class="stl-field">
-                       <label class="stl-label" for="adminNote">Note (optional)</label>
-                       <textarea id="adminNote" class="stl-textarea" placeholder="Internal note for the organization or audit trail">${escapeHtml(current.adminNote || "")}</textarea>
-                     </div>
-                     <div class="stl-field">
-                       <label class="stl-label" for="mayaRef">Maya reference number</label>
-                       <input id="mayaRef" class="stl-input" maxlength="80" placeholder="Auto-generated on approve / sent if blank" value="${escapeHtml(current.mayaReference || generateSettlementRef())}">
-                       <p class="sub" style="margin:0.35rem 0 0;">Auto-fills with STL + date + 3 digits. Edit if you have the real Maya transfer ID.</p>
-                       <div class="stl-field-error" id="mayaRefError"></div>
-                     </div>
-                     <div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.75rem;">
-                       ${canApprove ? `<button type="button" class="stl-btn stl-btn--secondary" id="btnApprove">Approve</button>` : ""}
-                       ${canMarkSent ? `<button type="button" class="stl-btn stl-btn--primary" id="btnApproveSend">Approve &amp; mark as sent</button>` : ""}
-                       ${canMarkSent && current.status === "approved" ? `<button type="button" class="stl-btn stl-btn--primary" id="btnMarkSent">Mark as sent</button>` : ""}
-                       ${canReject ? `<button type="button" class="stl-btn stl-btn--danger" id="btnReject">Reject request</button>` : ""}
-                     </div>`
-          }
-        </section>
+          <div class="stl-field">
+            <label class="stl-label" for="adminNote">Note (optional)</label>
+            <textarea id="adminNote" class="stl-textarea" placeholder="Internal note for the organization or audit trail">${escapeHtml(current.adminNote || "")}</textarea>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.75rem;">
+            ${canApprove ? `<button type="button" class="stl-btn stl-btn--secondary" id="btnApprove">Approve</button>` : ""}
+            ${canMarkSent ? `<button type="button" class="stl-btn stl-btn--primary" id="btnApproveSend">Approve &amp; mark as sent</button>` : ""}
+            ${canMarkSent && current.status === "approved" ? `<button type="button" class="stl-btn stl-btn--primary" id="btnMarkSent">Mark as sent</button>` : ""}
+            ${canReject ? `<button type="button" class="stl-btn stl-btn--danger" id="btnReject">Reject request</button>` : ""}
+          </div>
+        </section>`
+        }
       </div>`;
 
     document.getElementById("btnApprove")?.addEventListener("click", onApprove);
@@ -127,33 +85,24 @@ function paint() {
 }
 
 async function reload() {
-    const [row, campaigns, orgs, settlements] = await Promise.all([
+    const [row, campaigns] = await Promise.all([
         getSettlement(settlementId),
         listCampaigns(),
-        listOrganizations(),
-        listSettlements(),
     ]);
     current = row;
     campaign = campaigns.find((c) => c.id === row.campaignId) || null;
-    organization = orgs.find((o) => o.id === row.orgId) || null;
-    allSettlements = settlements;
     paint();
 }
 
-function readMayaRef() {
-    const errEl = document.getElementById("mayaRefError");
-    if (errEl) errEl.textContent = "";
-    return (
-        String(document.getElementById("mayaRef")?.value || "").trim() ||
-        generateSettlementRef()
-    );
+function resolveMayaRef() {
+    return String(current?.mayaReference || "").trim() || generateSettlementRef();
 }
 
 async function onApprove() {
     try {
         await approveSettlement(settlementId, {
             adminNote: document.getElementById("adminNote")?.value || "",
-            mayaReference: readMayaRef(),
+            mayaReference: resolveMayaRef(),
         });
         showToast("Request approved.");
         await reload();
@@ -165,7 +114,7 @@ async function onApprove() {
 async function onMarkSent() {
     try {
         await markSent(settlementId, {
-            mayaReference: readMayaRef(),
+            mayaReference: resolveMayaRef(),
             adminNote: document.getElementById("adminNote")?.value || "",
         });
         showToast("Marked as sent.");
@@ -176,7 +125,7 @@ async function onMarkSent() {
 }
 
 async function onApproveAndSend() {
-    const ref = readMayaRef();
+    const ref = resolveMayaRef();
     try {
         if (current.status === "pending") {
             await approveSettlement(settlementId, {

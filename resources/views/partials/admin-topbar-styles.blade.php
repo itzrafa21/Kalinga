@@ -102,10 +102,13 @@
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   }
   html:not([data-theme="dark"]) body.admin-app,
-  html:not([data-theme="dark"]) body.admin-app .main,
-  html:not([data-theme="dark"]) body.admin-app .content {
-    background: #f0f2f5;
+  html:not([data-theme="dark"]) body.admin-app .main {
+    background: #effff4;
     color: #333;
+  }
+  html:not([data-theme="dark"]) body.admin-app .content {
+    background: #effff4;
+    color: #1f2937;
   }
   body.admin-app .sidebar {
     width: 210px;
@@ -197,25 +200,55 @@
     color: #374151;
   }
 
-  /* Cards, panels, and charts matching Organization UI */
-  body.admin-app .admin-card,
+  /* Outer admin-card is transparent like org list pages; table-wrap holds the white panel */
+  body.admin-app .admin-card {
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    border: none;
+  }
+  body.admin-app .admin-card > .card-body {
+    padding: 0;
+    background: transparent;
+  }
+  body.admin-app .admin-card > .card-header {
+    font-weight: 600;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0 0 1rem;
+    margin: 0;
+  }
+  html:not([data-theme="dark"]) body.admin-app .admin-card > .card-header {
+    color: #1e3a2f;
+  }
+
+  /* Chart / panel cards keep a solid org-style surface */
+  body.admin-app .admin-card.dashboard-chart-card,
   body.admin-app .chart-card,
   body.admin-app .section-panel {
     border-radius: 12px;
     box-shadow: 0 2px 12px rgba(56, 107, 87, 0.08);
   }
-  html:not([data-theme="dark"]) body.admin-app .admin-card,
+  html:not([data-theme="dark"]) body.admin-app .admin-card.dashboard-chart-card,
   html:not([data-theme="dark"]) body.admin-app .chart-card,
   html:not([data-theme="dark"]) body.admin-app .section-panel {
     background: #ffffff;
     border: 1px solid #d8e8df;
   }
-  body.admin-app .admin-card .card-header,
-  body.admin-app .section-head {
-    font-weight: 600;
+  body.admin-app .admin-card.dashboard-chart-card > .card-body,
+  body.admin-app .chart-card .card-body,
+  body.admin-app .section-panel .card-body {
+    padding: 1rem;
+  }
+  body.admin-app .admin-card.dashboard-chart-card > .card-header {
+    padding: 0.85rem 1rem;
     border-radius: 12px 12px 0 0;
   }
-  html:not([data-theme="dark"]) body.admin-app .admin-card .card-header,
+  html:not([data-theme="dark"]) body.admin-app .admin-card.dashboard-chart-card > .card-header {
+    background: #ffffff;
+    border-bottom: 1px solid #e8f0ec;
+  }
   html:not([data-theme="dark"]) body.admin-app .section-head {
     background: #ffffff;
     border-bottom: 1px solid #e8f0ec;
@@ -227,22 +260,25 @@
     font-weight: 600;
   }
 
-  /* Tables matching Organization table header & dividers */
+  /* Tables matching Organization .table-wrap */
   body.admin-app .admin-card .table-responsive {
     border-radius: 12px;
     overflow-x: auto;
+    box-shadow: 0 2px 12px rgba(56, 107, 87, 0.08);
   }
   html:not([data-theme="dark"]) body.admin-app .admin-card .table-responsive {
+    background: #ffffff;
     border: 1px solid #d8e8df;
   }
   body.admin-app .admin-card .table {
     margin-bottom: 0;
     border-collapse: collapse;
+    width: 100%;
   }
   body.admin-app .admin-card .table thead th {
     font-weight: 600;
     text-transform: uppercase;
-    font-size: 12px;
+    font-size: 14px;
     letter-spacing: 0.03em;
     padding: 12px 14px;
     white-space: nowrap;
@@ -255,7 +291,7 @@
   body.admin-app .admin-card .table tbody td {
     font-size: 0.85rem;
     vertical-align: middle;
-    padding: 10px 12px;
+    padding: 8px 10px;
   }
   html:not([data-theme="dark"]) body.admin-app .admin-card .table tbody td {
     color: #374151;

@@ -403,7 +403,7 @@
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      background: #f5f6f8;
+      background: #effff4;
       height: 100vh;
     }
     .shell { display: flex; height: 100vh; overflow: hidden; }
@@ -450,10 +450,10 @@
     .logout-btn:hover { color: #dc2626; }
 
     .main {
-      flex: 1; overflow-y: auto; background: #f5f6f8;
+      flex: 1; overflow-y: auto; background: #effff4;
       display: flex; flex-direction: column;
     }
-    .content { padding: 24px; flex: 1; }
+    .content { padding: 24px; flex: 1; background: #effff4; }
 
     .stat-grid {
       display: grid; grid-template-columns: repeat(5, 1fr);
@@ -506,13 +506,38 @@
     }
 
     .admin-card {
-      border: 1px solid #eaecef; border-radius: 10px;
-      box-shadow: none; margin-bottom: 14px; background: #fff;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      margin-bottom: 14px;
+      background: transparent;
     }
     .admin-card:hover { transform: none; }
     .admin-card .card-header {
-      background: #fff; border-bottom: 1px solid #f0f2f5;
-      font-size: 14px; font-weight: 600;
+      background: transparent;
+      border-bottom: none;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 0 0 1rem;
+    }
+    .admin-card > .card-body {
+      padding: 0;
+      background: transparent;
+    }
+    .admin-card.dashboard-chart-card {
+      background: #fff;
+      border: 1px solid #d8e8df;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(56, 107, 87, 0.08);
+    }
+    .admin-card.dashboard-chart-card > .card-header {
+      padding: 0.85rem 1rem;
+      background: #fff;
+      border-bottom: 1px solid #e8f0ec;
+      border-radius: 12px 12px 0 0;
+    }
+    .admin-card.dashboard-chart-card > .card-body {
+      padding: 1rem;
     }
     .table-responsive { border-radius: 10px; overflow: hidden; }
     .search-box, .filter-dropdown {
@@ -530,9 +555,12 @@
       align-items: center;
       justify-content: space-between;
       gap: 0.75rem;
-      margin-top: 1rem;
+      margin-top: 0;
+      padding: 0.85rem 1rem;
+      border-top: 1px solid #c5d9ce;
       font-size: 0.9rem;
       color: #666;
+      background: #fff;
     }
     .admin-missions-pagination {
       display: flex;
@@ -727,7 +755,7 @@
 
       <div class="row">
         <div class="col-12">
-          <div class="card admin-card">
+          <div class="card admin-card dashboard-chart-card">
             <div class="card-header d-flex justify-content-between align-items-center">
               <h5 class="mb-0"><i class="ti ti-download"></i> Export Reports</h5>
               <div class="d-flex gap-2">
@@ -775,8 +803,7 @@
     <!-- Organizations Tab -->
     <div id="organizations-tab" class="tab-content" style="display: none;">
       <div class="card admin-card">
-        <div class="card-header d-flex justify-content-between align-items-center">
-          <h5 class="mb-0"><i class="ti ti-building"></i> Organization Management</h5>
+        <div class="card-header d-flex justify-content-end align-items-center">
           <div class="d-flex gap-2">
             <input type="text" class="form-control search-box" id="orgSearch" placeholder="Search organizations...">
             <select class="form-select filter-dropdown" id="orgFilter">
@@ -813,8 +840,7 @@
     <!-- Missions Tab -->
     <div id="missions-tab" class="tab-content" style="display: none;">
       <div class="card admin-card">
-        <div class="card-header d-flex justify-content-between align-items-center">
-          <h5 class="mb-0"><i class="ti ti-target"></i> Mission Management</h5>
+        <div class="card-header d-flex justify-content-end align-items-center">
           <div class="d-flex gap-2">
             <input type="text" class="form-control search-box" id="missionSearch" placeholder="Search missions...">
             <select class="form-select filter-dropdown" id="missionFilter">
@@ -870,8 +896,7 @@
     <!-- Volunteers Tab -->
     <div id="volunteers-tab" class="tab-content" style="display: none;">
       <div class="card admin-card">
-        <div class="card-header d-flex justify-content-between align-items-center">
-          <h5 class="mb-0"><i class="ti ti-users"></i> Volunteer Management</h5>
+        <div class="card-header d-flex justify-content-end align-items-center">
           <div class="d-flex gap-2">
             <input type="text" class="form-control search-box" id="volunteerSearch" placeholder="Search volunteers...">
             <select class="form-select filter-dropdown" id="volunteerFilter">
@@ -908,8 +933,7 @@
     <!-- Donation Campaigns Tab -->
     <div id="campaigns-tab" class="tab-content" style="display: none;">
       <div class="card admin-card">
-        <div class="card-header d-flex justify-content-between align-items-center">
-          <h5 class="mb-0"><i class="ti ti-gift"></i> Donation Campaigns</h5>
+        <div class="card-header d-flex justify-content-end align-items-center">
           <div class="d-flex gap-2">
             <input type="text" class="form-control search-box" id="campaignSearch" placeholder="Search campaigns...">
             <select class="form-select filter-dropdown" id="campaignFilter">
@@ -978,8 +1002,7 @@
       </div>
 
       <div class="card admin-card mb-3">
-        <div class="card-header d-flex justify-content-between align-items-center">
-          <h5 class="mb-0"><i class="ti ti-cash"></i> Settlement Management</h5>
+        <div class="card-header d-flex justify-content-end align-items-center">
           <div class="d-flex gap-2">
             <input type="text" class="form-control search-box" id="settlementRequestSearch" placeholder="Search settlements...">
             <select class="form-select filter-dropdown" id="settlementRequestFilter">
@@ -1017,9 +1040,6 @@
       </div>
 
       <div class="card admin-card mb-3">
-        <div class="card-header">
-          <h5 class="mb-0"><i class="ti ti-building-bank"></i> Receiving accounts pending verification</h5>
-        </div>
         <div class="card-body">
           <div class="table-responsive">
             <table class="table table-hover">
@@ -1039,8 +1059,7 @@
       </div>
 
       <div class="card admin-card mb-3">
-        <div class="card-header d-flex justify-content-between align-items-center">
-          <h5 class="mb-0"><i class="ti ti-wallet"></i> Campaign balances</h5>
+        <div class="card-header d-flex justify-content-end align-items-center">
           <div class="d-flex gap-2">
             <input type="text" class="form-control search-box" id="settlementSearch" placeholder="Search org or campaign...">
             <select class="form-select filter-dropdown" id="settlementFilter">
@@ -1071,9 +1090,6 @@
       </div>
 
       <div class="card admin-card">
-        <div class="card-header">
-          <h5 class="mb-0"><i class="ti ti-history"></i> Recent completed settlements</h5>
-        </div>
         <div class="card-body">
           <div class="table-responsive">
             <table class="table table-hover">
