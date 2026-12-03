@@ -16,6 +16,7 @@ import {
     fetchOrganizationDisplayName,
 } from "./org-verification.js";
 import { requireOrgPageAccess } from "./org-session.js";
+import { orgAlert } from "./org-dialog.js";
 import {
     loadPlatformConfig,
     populateMissionTypeSelect,
@@ -476,7 +477,9 @@ function initializeFormSubmission() {
             const lngVal = parseFloat(document.getElementById("longitude")?.value);
 
             if (!Number.isFinite(latVal) || !Number.isFinite(lngVal)) {
-                alert("Please pin a location on the map before submitting.");
+                await orgAlert("Please pin a location on the map before submitting.", {
+                    title: "Location required",
+                });
                 return;
             }
 
@@ -493,12 +496,15 @@ function initializeFormSubmission() {
 
             const missionType = document.getElementById("type")?.value?.trim() || "";
             if (!missionType) {
-                alert("Please select a mission type.");
+                await orgAlert("Please select a mission type.", {
+                    title: "Mission type required",
+                });
                 return;
             }
             if (!isPlatformConfigReady()) {
-                alert(
-                    "Mission types and duration multipliers are not configured yet. Please contact an administrator."
+                await orgAlert(
+                    "Mission types and duration multipliers are not configured yet. Please contact an administrator.",
+                    { title: "Configuration missing" }
                 );
                 return;
             }
@@ -506,13 +512,13 @@ function initializeFormSubmission() {
             const endDateEl = document.getElementById("end_date");
             const startDateCheck = validateUsDateInput(startDateEl, "Start date");
             if (!startDateCheck.ok) {
-                alert(startDateCheck.message);
+                await orgAlert(startDateCheck.message, { title: "Invalid start date" });
                 startDateEl?.focus();
                 return;
             }
             const endDateCheck = validateUsDateInput(endDateEl, "End date");
             if (!endDateCheck.ok) {
-                alert(endDateCheck.message);
+                await orgAlert(endDateCheck.message, { title: "Invalid end date" });
                 endDateEl?.focus();
                 return;
             }
@@ -522,7 +528,7 @@ schedule.type = missionType;
 
 const scheduleCheck = validateMissionScheduleNotPast(schedule);
 if (!scheduleCheck.ok) {
-    alert(scheduleCheck.message);
+    await orgAlert(scheduleCheck.message, { title: "Invalid schedule" });
     document.getElementById("start_time")?.focus();
     return;
 }
@@ -595,7 +601,9 @@ const pointsFields = await computeMissionPointsPayload(schedule);
                     console.log("[SUCCESS] Mission image converted to Base64");
                 } catch (conversionError) {
                     console.error("[ERROR] Error converting mission image:", conversionError);
-                    alert(`Failed to process mission image: ${conversionError.message}`);
+                    await orgAlert(`Failed to process mission image: ${conversionError.message}`, {
+                        title: "Image error",
+                    });
                     return;
                 }
             } else if (restoredMissionImageDataUrl) {
@@ -617,7 +625,9 @@ const pointsFields = await computeMissionPointsPayload(schedule);
                     );
                 } catch (docErr) {
                     console.error("[ERROR] Mission document upload:", docErr);
-                    alert(docErr?.message || "Failed to upload documents.");
+                    await orgAlert(docErr?.message || "Failed to upload documents.", {
+                        title: "Upload failed",
+                    });
                     return;
                 } finally {
                     if (submitBtn) {
@@ -683,9 +693,11 @@ const pointsFields = await computeMissionPointsPayload(schedule);
                 const msg =
                     "Poster image is too large to save. Please upload a smaller image (10MB or less).";
                 showMissionImageError(msg);
-                alert(msg);
+                await orgAlert(msg, { title: "Image too large" });
             } else {
-                alert(rawMsg || "Failed to create mission. Please try again.");
+                await orgAlert(rawMsg || "Failed to create mission. Please try again.", {
+                    title: "Create failed",
+                });
             }
         }
     });

@@ -10,6 +10,8 @@
  *   VITE_CLOUDINARY_UPLOAD_PRESET=kalinga_unsigned
  */
 
+import { orgAlert } from "./org-dialog.js";
+
 const CLOUD_NAME =
     import.meta.env.VITE_CLOUDINARY_CLOUD_NAME?.trim() || "deglw0wzw";
 const UPLOAD_PRESET =
@@ -534,16 +536,20 @@ export async function downloadCloudinaryDocument(url, filename = "document") {
     }
 
     if (sawUnauthorized) {
-        alert(
+        await orgAlert(
             `“${name}” could not be downloaded (Cloudinary blocked this file type).\n\n` +
                 "Fix options:\n" +
                 "1) Edit this mission, remove the PDF, and upload it again; or\n" +
-                "2) In Cloudinary Console → Settings → Security, enable “Allow delivery of PDF and ZIP files”."
+                "2) In Cloudinary Console → Settings → Security, enable “Allow delivery of PDF and ZIP files”.",
+            { title: "Download blocked" }
         );
         return false;
     }
 
-    alert(`“${name}” could not be downloaded. Please try again or re-upload the file.`);
+    await orgAlert(
+        `“${name}” could not be downloaded. Please try again or re-upload the file.`,
+        { title: "Download failed" }
+    );
     return false;
 }
 

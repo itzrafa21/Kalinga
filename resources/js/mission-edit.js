@@ -3,6 +3,7 @@ import { doc, getDoc, updateDoc, deleteField } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import { assertOrgVerified } from "./org-verification.js";
 import { requireOrgPageAccess } from "./org-session.js";
+import { orgAlert } from "./org-dialog.js";
 import {
     loadPlatformConfig,
     populateMissionTypeSelect,
@@ -426,7 +427,7 @@ onAuthStateChanged(auth, async (user) => {
   console.log("[INFO] Mission ID from URL:", missionId); // Debug logging
   
   if (!missionId) {
-    alert("No mission ID found!");
+    await orgAlert("No mission ID found!", { title: "Missing mission" });
     window.location.href = "/organization/dashboard";
     return;
   }
@@ -506,7 +507,7 @@ onAuthStateChanged(auth, async (user) => {
     console.log("[SUCCESS] Mission form populated successfully");
   } else {
     console.error("[ERROR] Mission not found in database");
-    alert("Mission not found!");
+    await orgAlert("Mission not found!", { title: "Not found" });
     window.location.href = "/organization/dashboard";
   }
 
@@ -518,7 +519,9 @@ onAuthStateChanged(auth, async (user) => {
     const lngVal = parseFloat(document.getElementById("longitude").value);
 
     if (!Number.isFinite(latVal) || !Number.isFinite(lngVal)) {
-      alert("Please pin a location on the map before saving.");
+      await orgAlert("Please pin a location on the map before saving.", {
+        title: "Location required",
+      });
       return;
     }
 
@@ -530,13 +533,13 @@ onAuthStateChanged(auth, async (user) => {
     const endDateEl = document.getElementById("endDate");
     const startDateCheck = validateUsDateInput(startDateEl, "Start date");
     if (!startDateCheck.ok) {
-      alert(startDateCheck.message);
+      await orgAlert(startDateCheck.message, { title: "Invalid start date" });
       startDateEl?.focus();
       return;
     }
     const endDateCheck = validateUsDateInput(endDateEl, "End date");
     if (!endDateCheck.ok) {
-      alert(endDateCheck.message);
+      await orgAlert(endDateCheck.message, { title: "Invalid end date" });
       endDateEl?.focus();
       return;
     }
@@ -549,12 +552,15 @@ onAuthStateChanged(auth, async (user) => {
       endTime: document.getElementById("endTime").value,
     };
     if (!schedule.type) {
-      alert("Please select a mission type.");
+      await orgAlert("Please select a mission type.", {
+        title: "Mission type required",
+      });
       return;
     }
     if (!isPlatformConfigReady()) {
-      alert(
-        "Mission types and duration multipliers are not configured yet. Please contact an administrator."
+      await orgAlert(
+        "Mission types and duration multipliers are not configured yet. Please contact an administrator.",
+        { title: "Configuration missing" }
       );
       return;
     }
@@ -590,7 +596,9 @@ onAuthStateChanged(auth, async (user) => {
         updatedData.missionImage = await convertToBase64(selectedMissionImageFile);
       } catch (conversionError) {
         console.error("[ERROR] Error converting mission image:", conversionError);
-        alert(`Failed to process mission image: ${conversionError.message}`);
+        await orgAlert(`Failed to process mission image: ${conversionError.message}`, {
+          title: "Image error",
+        });
         return;
       }
     } else if (removeMissionImage) {
@@ -608,7 +616,9 @@ onAuthStateChanged(auth, async (user) => {
       updatedData.documents = await resolveMissionDocumentsForSave(user.uid);
     } catch (docErr) {
       console.error("[ERROR] Mission document upload:", docErr);
-      alert(docErr?.message || "Failed to upload documents.");
+      await orgAlert(docErr?.message || "Failed to upload documents.", {
+        title: "Upload failed",
+      });
       if (submitBtn) {
         submitBtn.disabled = false;
         if (prevSubmitHtml != null) submitBtn.innerHTML = prevSubmitHtml;
@@ -636,10 +646,11 @@ onAuthStateChanged(auth, async (user) => {
       openMissionEditSuccessModal(updatedData.missionName);
     } catch (error) {
       console.error("[ERROR] Error updating mission:", error?.code, error?.message, error);
-      alert(
+      await orgAlert(
         error?.code === "permission-denied"
           ? "You do not have permission to update this mission."
-          : "[ERROR] Failed to update mission. Please try again."
+          : "[ERROR] Failed to update mission. Please try again.",
+        { title: "Update failed" }
       );
     } finally {
       if (submitBtn) {
@@ -781,7 +792,9 @@ async function initEditDonation(mission, missionId, userId) {
         await persistEditDonation(userId, missionId, draft);
       } catch (error) {
         console.error("[ERROR] Error saving mission donation:", error);
-        alert("Donation details could not be saved. Please try again.");
+        await orgAlert("Donation details could not be saved. Please try again.", {
+          title: "Save failed",
+        });
       }
     }
   }

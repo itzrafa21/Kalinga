@@ -11,6 +11,7 @@ import {
   uploadImageToCloudinary,
   uploadFileToCloudinary,
 } from "./cloudinary-upload.js";
+import { orgAlert } from "./org-dialog.js";
 
 const STEP_LABELS = [
   "Step 1 of 4 — Organization Information",
@@ -683,7 +684,7 @@ document.addEventListener("DOMContentLoaded", () => {
       openRegisterSuccessModal(orgName);
     } catch (error) {
       console.error("[ERROR] Registration failed:", error);
-      alert("Error: " + error.message);
+      await orgAlert("Error: " + error.message, { title: "Registration failed" });
       if (submitBtn) {
         submitBtn.disabled = false;
         submitBtn.textContent = "Create account";

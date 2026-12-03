@@ -16,6 +16,7 @@ import {
   requireOrgPageAccess,
   sessionCan,
 } from "./org-session.js";
+import { orgAlert, orgConfirm } from "./org-dialog.js";
 import {
   ORG_CLOUDINARY,
   uploadImageToCloudinary,
@@ -785,9 +786,14 @@ function initializeFormHandlers() {
     refreshProfileDirtyState();
   });
 
-  document.getElementById("discardBtn")?.addEventListener("click", () => {
+  document.getElementById("discardBtn")?.addEventListener("click", async () => {
     if (!profileFormBaseline) return;
-    if (!confirm("Discard unsaved changes?")) return;
+    const ok = await orgConfirm("Discard unsaved changes?", {
+      title: "Discard changes",
+      confirmLabel: "Discard",
+      danger: true,
+    });
+    if (!ok) return;
     window.location.reload();
   });
 
@@ -808,12 +814,12 @@ function initializeFormHandlers() {
       const file = e.target.files[0];
       if (!file) return;
       if (!file.type.startsWith("image/")) {
-        alert("Please select a valid image file.");
+        await orgAlert("Please select a valid image file.", { title: "Invalid file" });
         this.value = "";
         return;
       }
       if (file.size > 5 * 1024 * 1024) {
-        alert("File size must be less than 5MB.");
+        await orgAlert("File size must be less than 5MB.", { title: "File too large" });
         this.value = "";
         return;
       }
@@ -843,10 +849,13 @@ function initializeFormHandlers() {
           { profilePictureURL: displayUrl, name: document.getElementById("orgName")?.value },
           currentUser
         );
-        alert("[SUCCESS] Profile picture updated successfully!");
+        await orgAlert("Profile picture updated successfully!", { title: "Success" });
       } catch (error) {
         console.error("[ERROR] Error storing profile picture:", error);
-        alert(error.message || "Failed to store profile picture. Please try again.");
+        await orgAlert(
+          error.message || "Failed to store profile picture. Please try again.",
+          { title: "Upload failed" }
+        );
         resetProfilePicture();
       } finally {
         if (uploadBtnEl) {
@@ -861,17 +870,24 @@ function initializeFormHandlers() {
   if (removeBtn) {
     removeBtn.addEventListener("click", async function (e) {
       e.stopPropagation();
-      if (!confirm("Are you sure you want to remove your profile picture?")) return;
+      const ok = await orgConfirm("Are you sure you want to remove your profile picture?", {
+        title: "Remove picture",
+        confirmLabel: "Remove",
+        danger: true,
+      });
+      if (!ok) return;
       try {
         await updateDoc(orgRef, {
           profilePictureURL: deleteField(),
           profilePictureBase64: deleteField(),
         });
         resetProfilePicture();
-        alert("[SUCCESS] Profile picture removed successfully!");
+        await orgAlert("Profile picture removed successfully!", { title: "Success" });
       } catch (error) {
         console.error("[ERROR] Error removing profile picture:", error);
-        alert("Failed to remove profile picture. Please try again.");
+        await orgAlert("Failed to remove profile picture. Please try again.", {
+          title: "Remove failed",
+        });
       }
     });
   }
@@ -904,22 +920,29 @@ function initializeFormHandlers() {
       );
 
       if (!usernameChanged && !wantsPasswordChange) {
-        alert("No account changes to save.");
+        await orgAlert("No account changes to save.", { title: "Nothing to save" });
         return;
       }
 
       if (wantsPasswordChange) {
         const r = passwordRulesMet(newPassword);
         if (!currentPassword || !newPassword) {
-          alert("To change your password, enter your current password and a new password.");
+          await orgAlert(
+            "To change your password, enter your current password and a new password.",
+            { title: "Password required" }
+          );
           return;
         }
         if (newPassword !== confirmPassword) {
-          alert("New password and confirmation do not match.");
+          await orgAlert("New password and confirmation do not match.", {
+            title: "Password mismatch",
+          });
           return;
         }
         if (!r.len || !r.mix || !r.num || !r.spec) {
-          alert("New password must meet all requirements listed below.");
+          await orgAlert("New password must meet all requirements listed below.", {
+            title: "Weak password",
+          });
           return;
         }
       }
@@ -976,7 +999,9 @@ function initializeFormHandlers() {
         } else if (err.code === "auth/requires-recent-login") {
           msg = "Please sign out and sign in again, then change your password.";
         }
-        alert("Failed to save account changes: " + msg);
+        await orgAlert("Failed to save account changes: " + msg, {
+          title: "Save failed",
+        });
       } finally {
         if (saveBtn) {
           saveBtn.disabled = false;
@@ -1060,7 +1085,9 @@ function initializeFormHandlers() {
       );
     } catch (err) {
       console.error("[ERROR] Error updating profile:", err);
-      alert(`Failed to update profile: ${err.message}`);
+      await orgAlert(`Failed to update profile: ${err.message}`, {
+        title: "Update failed",
+      });
     } finally {
       if (saveBtn) {
         saveBtn.disabled = false;

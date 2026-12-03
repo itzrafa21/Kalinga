@@ -21,6 +21,7 @@ import {
     updateOrgTeamAccessRights,
 } from "./org-team.js";
 import { clearOrgSessionCache } from "./org-session.js";
+import { orgConfirm } from "./org-dialog.js";
 
 let orgId = null;
 let members = [];
@@ -434,13 +435,15 @@ function wireUi() {
         if (!member) return;
 
         const action = nextStatus === "disabled" ? "disable" : "enable";
-        if (
-            !window.confirm(
-                `${action === "disable" ? "Disable" : "Enable"} access for ${member.name || member.username}?`
-            )
-        ) {
-            return;
-        }
+        const ok = await orgConfirm(
+            `${action === "disable" ? "Disable" : "Enable"} access for ${member.name || member.username}?`,
+            {
+                title: action === "disable" ? "Disable access" : "Enable access",
+                confirmLabel: action === "disable" ? "Disable" : "Enable",
+                danger: action === "disable",
+            }
+        );
+        if (!ok) return;
 
         button.disabled = true;
         try {

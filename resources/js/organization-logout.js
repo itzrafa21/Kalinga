@@ -2,6 +2,7 @@ import { signOut } from "firebase/auth";
 import { auth } from "./firebase";
 import { clearAllOrgCaches } from "./org-data-cache.js";
 import { clearOrgSessionCache } from "./org-session.js";
+import { orgAlert } from "./org-dialog.js";
 
 function openLogoutModal() {
     const overlay = document.getElementById("orgLogoutModal");
@@ -28,7 +29,9 @@ async function performLogout() {
         window.location.href = "/organization/login";
     } catch (error) {
         console.error("[ERROR] logout:", error);
-        alert("Error logging out: " + error.message);
+        await orgAlert("Error logging out: " + error.message, {
+            title: "Logout failed",
+        });
         if (confirmBtn) confirmBtn.disabled = false;
     }
 }

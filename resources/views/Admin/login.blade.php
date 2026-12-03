@@ -230,13 +230,9 @@
 </head>
 <body>
   <a class="brand" href="/admin/login">
-    Kalinga
   </a>
 
   <div class="admin-card">
-    <div class="admin-badge" aria-hidden="true">
-      <i class="bi bi-shield-check"></i>
-    </div>
     <h1>Admin Portal</h1>
     <p class="admin-sub">Kalinga Management System</p>
 
@@ -290,7 +286,7 @@
 
       <button type="submit" class="btn-admin-login">
         <span class="loading" id="loadingSpinner"><i class="bi bi-hourglass-split"></i></span>
-        <span id="loginText">Log in to Admin Panel</span>
+        <span id="loginText">Login</span>
       </button>
     </form>
 

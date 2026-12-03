@@ -81,6 +81,34 @@
     padding: 14px;
     border-top: 1px solid #f0f2f5;
   }
+  .admin-settlements-app .sb-user {
+    font-size: 11px;
+    color: #b0b0b0;
+    margin-bottom: 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .admin-settlements-app .logout-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 9px 11px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #666;
+    cursor: pointer;
+    background: none;
+    border: none;
+    font-family: inherit;
+    transition: background 0.12s, color 0.12s;
+  }
+  .admin-settlements-app .logout-btn:hover {
+    background: #f4f5f7;
+    color: #222;
+  }
   .admin-settlements-app .main {
     flex: 1;
     overflow-y: auto;

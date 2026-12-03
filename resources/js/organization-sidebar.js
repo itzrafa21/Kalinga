@@ -13,6 +13,7 @@ import {
     readOrgCache,
 } from "./org-data-cache.js";
 import "../css/org-dark-theme.css";
+import "./org-dialog.js";
 
 const THEME_KEY = "kalinga-org-theme";
 const SKIP_SURFACE =

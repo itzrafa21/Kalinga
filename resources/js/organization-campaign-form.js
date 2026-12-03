@@ -12,6 +12,7 @@ import {
 } from "firebase/firestore";
 import { assertOrgVerified } from "./org-verification.js";
 import { requireOrgPageAccess } from "./org-session.js";
+import { orgAlert } from "./org-dialog.js";
 import { uploadFileToCloudinary, isCloudinaryConfigured } from "./cloudinary-upload.js";
 import { initLocationMap } from "./mission-map.js";
 import {
@@ -728,7 +729,9 @@ function wireUi() {
             await handleCoverUpload(file);
         } catch (error) {
             console.error(error);
-            alert(error.message || "Could not upload cover image.");
+            await orgAlert(error.message || "Could not upload cover image.", {
+                title: "Upload failed",
+            });
         }
     });
     fileInput?.addEventListener("change", async (e) => {
@@ -738,7 +741,9 @@ function wireUi() {
             await handleCoverUpload(file);
         } catch (error) {
             console.error(error);
-            alert(error.message || "Could not upload cover image.");
+            await orgAlert(error.message || "Could not upload cover image.", {
+                title: "Upload failed",
+            });
         }
     });
 

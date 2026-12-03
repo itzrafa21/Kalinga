@@ -1,6 +1,7 @@
 import { auth, db } from "./firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import { collection, addDoc, getDocs } from "firebase/firestore";
+import { orgAlert } from "./org-dialog.js";
 
 // Mission form elements
 const createMissionBtn = document.getElementById("createMissionBtn");
@@ -27,7 +28,9 @@ onAuthStateChanged(auth, async (user) => {
       const missionVolunteers = document.getElementById("missionVolunteers").value.trim();
 
       if (!missionName || !missionDate || !missionLocation || !missionVolunteers) {
-        alert("[WARNING] Please fill out all mission fields.");
+        await orgAlert("[WARNING] Please fill out all mission fields.", {
+          title: "Missing fields",
+        });
         return;
       }
 
@@ -43,11 +46,13 @@ onAuthStateChanged(auth, async (user) => {
           createdAt: new Date()
         });
 
-        alert("[SUCCESS] Mission created successfully!");
+        await orgAlert("[SUCCESS] Mission created successfully!", {
+          title: "Success",
+        });
         await loadMissions(user.uid); // refresh table
       } catch (err) {
         console.error("[ERROR] Error creating mission:", err);
-        alert("Error: " + err.message);
+        await orgAlert("Error: " + err.message, { title: "Error" });
       }
     });
   }

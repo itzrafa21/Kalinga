@@ -359,7 +359,6 @@
   <div class="auth-shell">
     <div class="auth-form-side">
       <a class="brand" href="/organization/login">
-        Kalinga
       </a>
 
       <div class="auth-box">
@@ -368,7 +367,7 @@
 
         <form id="orgLoginForm">
           <div class="form-group">
-            <label for="email">Email</label>
+            <label for="email">Email or username</label>
             <input
               type="text"
               id="email"
