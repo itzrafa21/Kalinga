@@ -16,7 +16,6 @@ import {
     showToast,
     skeletonRows,
     statCard,
-    statusPill,
 } from "./settlement-ui.js";
 
 let statusFilter = "pending";
@@ -54,12 +53,33 @@ function paintStats(stats) {
     }
 }
 
+function statusBadge(status) {
+    const key = String(status || "").toLowerCase();
+    const classMap = {
+        pending: "bg-warning text-dark",
+        approved: "bg-success",
+        sent: "bg-info text-dark",
+        rejected: "bg-danger",
+        cancelled: "bg-secondary",
+    };
+    const labelMap = {
+        pending: "Pending",
+        approved: "Approved",
+        sent: "Sent",
+        rejected: "Rejected",
+        cancelled: "Cancelled",
+    };
+    const cls = classMap[key] || "bg-secondary";
+    const label = labelMap[key] || String(status || "Unknown");
+    return `<span class="badge ${cls}">${escapeHtml(label)}</span>`;
+}
+
 function paintCounts(rows) {
     const filterEl = document.getElementById("adminStatusFilter");
     if (!filterEl) return;
     const count = (status) => rows.filter((r) => r.status === status).length;
     const labels = {
-        all: `All (${rows.length})`,
+        all: `All Settlements (${rows.length})`,
         pending: `Pending (${count("pending")})`,
         approved: `Approved (${count("approved")})`,
         sent: `Sent (${count("sent")})`,
@@ -73,24 +93,29 @@ function paintCounts(rows) {
 function paintBoard(rows) {
     const root = document.getElementById("adminBoard");
     if (!root) return;
-    const cols = ["pending", "approved", "sent", "rejected"];
+    const cols = [
+        { status: "pending", label: "Pending" },
+        { status: "approved", label: "Approved" },
+        { status: "sent", label: "Sent" },
+        { status: "rejected", label: "Rejected" },
+    ];
     root.innerHTML = cols
-        .map((status) => {
+        .map(({ status, label }) => {
             const items = rows.filter((r) => r.status === status);
-            return `<div class="stl-board-col">
-          <h3>${escapeHtml(status)} (${items.length})</h3>
+            return `<div class="stl-board-col stl-board-col--${status}">
+          <h3><span class="stl-board-dot" aria-hidden="true"></span>${escapeHtml(label)} (${items.length})</h3>
           ${
               items.length
                   ? items
                         .map(
-                            (r) => `<a class="stl-board-card" href="/admin/settlements/${encodeURIComponent(r.id)}" style="display:block;text-decoration:none;color:inherit;">
+                            (r) => `<a class="stl-board-card" href="/admin/settlements/${encodeURIComponent(r.id)}">
                   <strong>${escapeHtml(r.orgName)}</strong>
                   <div class="meta">${escapeHtml(r.campaignTitle)}</div>
                   <div class="meta">${escapeHtml(formatPeso(r.amountCentavos))} · ${escapeHtml(formatDate(r.requestedAt))}</div>
                 </a>`
                         )
                         .join("")
-                  : `<div class="meta">No items</div>`
+                  : `<div class="meta stl-board-empty">No items</div>`
           }
         </div>`;
         })
@@ -136,14 +161,16 @@ async function loadQueue() {
         tbody.innerHTML = rows
             .map(
                 (row) => `<tr>
-          <td><strong>${escapeHtml(row.ref)}</strong></td>
+          <td class="text-nowrap"><strong>${escapeHtml(row.ref)}</strong></td>
           <td>${escapeHtml(row.orgName)}</td>
           <td>${escapeHtml(row.campaignTitle)}</td>
-          <td>${escapeHtml(formatPeso(row.amountCentavos))}</td>
-          <td>${formatDateStacked(row.requestedAt)}</td>
+          <td class="text-nowrap">${escapeHtml(formatPeso(row.amountCentavos))}</td>
+          <td class="text-nowrap">${formatDateStacked(row.requestedAt)}</td>
           <td>${escapeHtml(payoutMethodLabel(row.payoutMethod))}<div class="small text-muted">${escapeHtml(row.mayaNumber || "")}</div></td>
-          <td>${statusPill(row.status)}</td>
-          <td><a class="stl-btn stl-btn--ghost" href="/admin/settlements/${encodeURIComponent(row.id)}">View</a></td>
+          <td>${statusBadge(row.status)}</td>
+          <td class="text-nowrap">
+            <a class="btn btn-sm btn-outline-info" href="/admin/settlements/${encodeURIComponent(row.id)}">View</a>
+          </td>
         </tr>`
             )
             .join("");
@@ -211,14 +238,22 @@ document.getElementById("adminSearch")?.addEventListener("input", (e) => {
     }, 250);
 });
 
+function setBoardMode(next) {
+    boardMode = Boolean(next);
+    const queue = document.getElementById("queueView");
+    const board = document.getElementById("boardView");
+    if (queue) queue.hidden = boardMode;
+    if (board) board.hidden = !boardMode;
+    const toggle = document.getElementById("toggleBoardBtn");
+    if (toggle) toggle.textContent = boardMode ? "Queue view" : "Status board";
+}
+
 document.getElementById("exportCsvBtn")?.addEventListener("click", exportCsv);
 document.getElementById("toggleBoardBtn")?.addEventListener("click", () => {
-    boardMode = !boardMode;
-    document.getElementById("queueView").hidden = boardMode;
-    document.getElementById("boardView").hidden = !boardMode;
-    document.getElementById("toggleBoardBtn").textContent = boardMode
-        ? "Queue view"
-        : "Status board";
+    setBoardMode(!boardMode);
+});
+document.getElementById("toggleBoardBtnAlt")?.addEventListener("click", () => {
+    setBoardMode(false);
 });
 
 onAuthStateChanged(auth, async (user) => {

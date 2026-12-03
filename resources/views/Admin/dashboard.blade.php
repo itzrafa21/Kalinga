@@ -978,13 +978,10 @@
       </div>
 
       <div class="card admin-card mb-3">
-        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <div>
-            <h5 class="mb-0"><i class="ti ti-file-check"></i> Settlement requests</h5>
-            <div class="small text-muted">Review organization payout requests before confirming transfers.</div>
-          </div>
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <h5 class="mb-0"><i class="ti ti-cash"></i> Settlement Management</h5>
           <div class="d-flex gap-2">
-            <input type="text" class="form-control search-box" id="settlementRequestSearch" placeholder="Search org, campaign, purpose...">
+            <input type="text" class="form-control search-box" id="settlementRequestSearch" placeholder="Search settlements...">
             <select class="form-select filter-dropdown" id="settlementRequestFilter">
               <option value="open">Open</option>
               <option value="pending">Pending</option>
@@ -1042,11 +1039,8 @@
       </div>
 
       <div class="card admin-card mb-3">
-        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <div>
-            <h5 class="mb-0"><i class="ti ti-cash"></i> Campaign balances</h5>
-            <div class="small text-muted">Available excludes completed settlements and open request reservations. Direct record remains available for exceptions.</div>
-          </div>
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <h5 class="mb-0"><i class="ti ti-wallet"></i> Campaign balances</h5>
           <div class="d-flex gap-2">
             <input type="text" class="form-control search-box" id="settlementSearch" placeholder="Search org or campaign...">
             <select class="form-select filter-dropdown" id="settlementFilter">
