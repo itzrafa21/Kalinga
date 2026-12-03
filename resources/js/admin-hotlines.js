@@ -24,11 +24,14 @@ const HOTLINES_DOC = ["platform_config", "hotlines"];
 /** @type {import('./hotlines-data.js').HotlineEntry[]} */
 let hotlineCategories = [];
 
-/** @type {Map<string, { map: import("mapbox-gl").Map, resize: () => void, restorePin: () => Promise<void> }>} */
+/** @type {Map<string, { map: import("mapbox-gl").Map, resize: () => void, restorePin: () => Promise<void>, destroy?: () => void }>} */
 const hotlineMapApis = new Map();
 
-/** @type {{ map: import("mapbox-gl").Map, resize: () => void, restorePin: () => Promise<void> } | null} */
+/** @type {{ map: import("mapbox-gl").Map, resize: () => void, restorePin: () => Promise<void>, destroy?: () => void } | null} */
 let createHotlineMapApi = null;
+
+/** Guards overlapping async map inits when opening the add form repeatedly. */
+let createHotlineMapToken = 0;
 
 document.addEventListener("DOMContentLoaded", () => {
     checkAdminAuth();
@@ -176,7 +179,8 @@ function destroyHotlineMap(categoryId) {
     const api = hotlineMapApis.get(categoryId);
     if (!api) return;
     try {
-        api.map?.remove();
+        if (typeof api.destroy === "function") api.destroy();
+        else api.map?.remove();
     } catch {
         /* ignore */
     }
@@ -266,6 +270,12 @@ async function initSingleHotlineMap(categoryId) {
     if (hotlineMapApis.has(categoryId)) return;
     const ids = mapFieldIds(categoryId);
     if (!document.getElementById(ids.map)) return;
+
+    destroyCreateHotlineMap();
+    // Keep only this edit map alive so WebGL contexts do not pile up.
+    Array.from(hotlineMapApis.keys())
+        .filter((id) => id !== categoryId)
+        .forEach((id) => destroyHotlineMap(id));
 
     const ready = await ensureMapbox();
     if (!ready) {
@@ -437,9 +447,14 @@ function bindAllCategoryCards() {
 }
 
 function destroyCreateHotlineMap() {
+    createHotlineMapToken += 1;
     if (!createHotlineMapApi) return;
     try {
-        createHotlineMapApi.map?.remove();
+        if (typeof createHotlineMapApi.destroy === "function") {
+            createHotlineMapApi.destroy();
+        } else {
+            createHotlineMapApi.map?.remove();
+        }
     } catch {
         /* ignore */
     }
@@ -449,14 +464,20 @@ function destroyCreateHotlineMap() {
 async function initCreateHotlineMap() {
     if (!document.getElementById("nc-map")) return;
 
+    const token = ++createHotlineMapToken;
+    // Only one live Mapbox instance at a time — frees WebGL before creating another.
+    destroyHotlineMaps();
+    destroyCreateHotlineMap();
+    // destroyCreateHotlineMap bumped the token; keep this init as the current one.
+    createHotlineMapToken = token;
+
     const ready = await ensureMapbox();
     if (!ready) {
         console.error("[ERROR] mapboxgl is not loaded for new hotline form");
         return;
     }
-    if (!document.getElementById("nc-map")) return;
+    if (token !== createHotlineMapToken || !document.getElementById("nc-map")) return;
 
-    destroyCreateHotlineMap();
     createHotlineMapApi = initLocationMap({
         map: "nc-map",
         search: "nc-search",
@@ -468,12 +489,22 @@ async function initCreateHotlineMap() {
         autoInit: false,
     });
     requestAnimationFrame(() => {
+        if (token !== createHotlineMapToken) return;
         createHotlineMapApi?.resize();
         void createHotlineMapApi?.restorePin?.();
     });
 }
 
 function showAddCategoryForm() {
+    // Close any open edit maps first so WebGL contexts stay free.
+    destroyHotlineMaps();
+    document
+        .querySelectorAll("#hotline-categories .hotline-category.is-editing-cat")
+        .forEach((card) => {
+            const id = card.dataset.categoryId;
+            if (id) cancelCategoryEdit(id);
+        });
+
     const form = document.getElementById("add-category-form");
     if (form) {
         form.hidden = false;

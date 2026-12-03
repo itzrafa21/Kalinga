@@ -191,9 +191,11 @@ async function retrieveSuggestion(mapboxId) {
 function initLocationSearch(map, applyMapPoint, ids = {}) {
     const input = document.getElementById(ids.search || "locationSearch");
     const list = document.getElementById(ids.suggestions || "locationSuggestions");
-    if (!input || !list) return;
+    if (!input || !list) return () => {};
 
     let debounceTimer = null;
+    const ac = new AbortController();
+    const { signal } = ac;
 
     function hideSuggestions() {
         list.style.display = "none";
@@ -225,68 +227,94 @@ function initLocationSearch(map, applyMapPoint, ids = {}) {
         list.style.display = "block";
 
         list.querySelectorAll(".map-location-suggestion[data-mapbox-id]").forEach((li) => {
-            li.addEventListener("click", async () => {
-                const mapboxId = li.dataset.mapboxId;
-                const idx = parseInt(li.dataset.index, 10);
-                const suggestion = suggestions[idx];
-                if (!mapboxId) return;
+            li.addEventListener(
+                "click",
+                async () => {
+                    const mapboxId = li.dataset.mapboxId;
+                    const idx = parseInt(li.dataset.index, 10);
+                    const suggestion = suggestions[idx];
+                    if (!mapboxId) return;
 
-                input.value = formatSuggestionTitle(suggestion);
-                hideSuggestions();
+                    input.value = formatSuggestionTitle(suggestion);
+                    hideSuggestions();
 
-                try {
-                    const feature = await retrieveSuggestion(mapboxId);
-                    if (!feature) return;
+                    try {
+                        const feature = await retrieveSuggestion(mapboxId);
+                        if (!feature) return;
 
-                    const coords = extractCoordinates(feature);
-                    if (!coords) return;
+                        const coords = extractCoordinates(feature);
+                        if (!coords) return;
 
-                    const label =
-                        formatLocationLabel(feature) ||
-                        formatLocationLabel(suggestion);
-                    map.flyTo({ center: [coords.lng, coords.lat], zoom: 16 });
-                    await applyMapPoint(coords.lng, coords.lat, label);
-                } catch (err) {
-                    console.error("[ERROR] retrieving location:", err);
-                }
-            });
+                        const label =
+                            formatLocationLabel(feature) ||
+                            formatLocationLabel(suggestion);
+                        map.flyTo({ center: [coords.lng, coords.lat], zoom: 16 });
+                        await applyMapPoint(coords.lng, coords.lat, label);
+                    } catch (err) {
+                        console.error("[ERROR] retrieving location:", err);
+                    }
+                },
+                { signal }
+            );
         });
     }
 
-    input.addEventListener("focus", () => {
-        if (!searchSessionToken) {
-            getSearchSessionToken();
-        }
-    });
+    input.addEventListener(
+        "focus",
+        () => {
+            if (!searchSessionToken) {
+                getSearchSessionToken();
+            }
+        },
+        { signal }
+    );
 
-    input.addEventListener("input", () => {
-        clearTimeout(debounceTimer);
-        const q = input.value.trim();
-        if (q.length < 2) {
-            hideSuggestions();
-            return;
-        }
+    input.addEventListener(
+        "input",
+        () => {
+            clearTimeout(debounceTimer);
+            const q = input.value.trim();
+            if (q.length < 2) {
+                hideSuggestions();
+                return;
+            }
 
-        debounceTimer = setTimeout(async () => {
-            try {
-                const suggestions = await searchSuggestions(q, map);
-                renderSuggestions(suggestions);
-            } catch (err) {
-                console.error("[ERROR] location search:", err);
+            debounceTimer = setTimeout(async () => {
+                try {
+                    const suggestions = await searchSuggestions(q, map);
+                    renderSuggestions(suggestions);
+                } catch (err) {
+                    console.error("[ERROR] location search:", err);
+                    hideSuggestions();
+                }
+            }, 300);
+        },
+        { signal }
+    );
+
+    input.addEventListener(
+        "keydown",
+        (e) => {
+            if (e.key === "Escape") hideSuggestions();
+        },
+        { signal }
+    );
+
+    document.addEventListener(
+        "click",
+        (e) => {
+            if (!input.contains(e.target) && !list.contains(e.target)) {
                 hideSuggestions();
             }
-        }, 300);
-    });
+        },
+        { signal }
+    );
 
-    input.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") hideSuggestions();
-    });
-
-    document.addEventListener("click", (e) => {
-        if (!input.contains(e.target) && !list.contains(e.target)) {
-            hideSuggestions();
-        }
-    });
+    return () => {
+        clearTimeout(debounceTimer);
+        hideSuggestions();
+        ac.abort();
+    };
 }
 
 function escapeHtml(text) {
@@ -347,7 +375,7 @@ function ensureMapWrapWithHint(mapContainer) {
  *   restoreGlobalName?: string,
  *   autoInit?: boolean,
  * }} [options]
- * @returns {{ map: import("mapbox-gl").Map, resize: () => void, restorePin: () => Promise<void> } | null}
+ * @returns {{ map: import("mapbox-gl").Map, resize: () => void, restorePin: () => Promise<void>, destroy: () => void } | null}
  */
 export function initLocationMap(options = {}) {
     if (typeof mapboxgl === "undefined") {
@@ -367,6 +395,10 @@ export function initLocationMap(options = {}) {
     const mapContainer = document.getElementById(ids.map);
     if (!mapContainer) return null;
 
+    // Fresh container so re-opening add/edit forms does not reuse a dead Mapbox DOM.
+    mapContainer.innerHTML = "";
+    mapContainer.classList.remove("mapboxgl-map");
+
     ensureMapWrapWithHint(mapContainer);
 
     mapboxgl.accessToken = MAPBOX_TOKEN;
@@ -378,14 +410,16 @@ export function initLocationMap(options = {}) {
         center: DEFAULT_CENTER,
         zoom: DEFAULT_ZOOM,
         pixelRatio: window.devicePixelRatio || 1,
-        antialias: true,
+        antialias: false,
     });
 
     attachMapNavigationControls(map);
 
     let marker = null;
+    let destroyed = false;
 
     function setLocationUI(label, lat, lng) {
+        if (destroyed) return;
         const locationEl = document.getElementById(ids.location);
         const latEl = document.getElementById(ids.latitude);
         const lngEl = document.getElementById(ids.longitude);
@@ -405,6 +439,7 @@ export function initLocationMap(options = {}) {
 
     function bindMarkerDrag(m) {
         m.on("dragend", async () => {
+            if (destroyed) return;
             const { lng, lat } = m.getLngLat();
             try {
                 const picked = await reverseLookup(lng, lat);
@@ -417,6 +452,7 @@ export function initLocationMap(options = {}) {
     }
 
     async function applyMapPoint(lng, lat, displayLabel) {
+        if (destroyed) return;
         if (marker) marker.remove();
         marker = new mapboxgl.Marker({ draggable: true })
             .setLngLat([lng, lat])
@@ -436,6 +472,7 @@ export function initLocationMap(options = {}) {
     }
 
     async function restorePin() {
+        if (destroyed) return;
         const existingLocation = document.getElementById(ids.location)?.value?.trim();
         const latRaw = document.getElementById(ids.latitude)?.value;
         const lngRaw = document.getElementById(ids.longitude)?.value;
@@ -450,10 +487,11 @@ export function initLocationMap(options = {}) {
 
         const label = existingLocation || null;
         await applyMapPoint(existingLng, existingLat, label);
-        map.flyTo({ center: [existingLng, existingLat], zoom: 14 });
+        if (!destroyed) map.flyTo({ center: [existingLng, existingLat], zoom: 14 });
     }
 
     const resize = () => {
+        if (destroyed) return;
         try {
             map.resize();
         } catch {
@@ -462,6 +500,7 @@ export function initLocationMap(options = {}) {
     };
 
     map.on("load", () => {
+        if (destroyed) return;
         resize();
         window.addEventListener("resize", resize);
         restorePin();
@@ -470,15 +509,46 @@ export function initLocationMap(options = {}) {
     map.on("error", (e) => console.error("[ERROR] Map error:", e));
 
     map.on("click", (e) => {
+        if (destroyed) return;
         applyMapPoint(e.lngLat.lng, e.lngLat.lat, null);
     });
 
-    initLocationSearch(map, applyMapPoint, ids);
+    const cleanupSearch = initLocationSearch(map, applyMapPoint, ids);
 
     const restoreGlobalName = options.restoreGlobalName || "restoreMissionMapPin";
     window[restoreGlobalName] = restorePin;
 
-    return { map, resize, restorePin };
+    function destroy() {
+        if (destroyed) return;
+        destroyed = true;
+        window.removeEventListener("resize", resize);
+        try {
+            cleanupSearch?.();
+        } catch {
+            /* ignore */
+        }
+        try {
+            marker?.remove();
+        } catch {
+            /* ignore */
+        }
+        marker = null;
+        if (window[restoreGlobalName] === restorePin) {
+            delete window[restoreGlobalName];
+        }
+        try {
+            map.remove();
+        } catch {
+            /* ignore */
+        }
+        const el = document.getElementById(ids.map);
+        if (el) {
+            el.innerHTML = "";
+            el.classList.remove("mapboxgl-map");
+        }
+    }
+
+    return { map, resize, restorePin, destroy };
 }
 
 export function initMissionLocationMap() {
