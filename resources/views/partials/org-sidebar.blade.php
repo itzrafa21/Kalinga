@@ -7,6 +7,8 @@
             $activeNav = 'history';
         } elseif (request()->is('organization/volunteers')) {
             $activeNav = 'volunteers';
+        } elseif (request()->is('donation/settlements')) {
+            $activeNav = 'settlements';
         } elseif (request()->is('donation') || request()->is('donation/*')) {
             $activeNav = 'donation';
         } elseif (request()->is('organization/profile')) {
@@ -32,6 +34,7 @@
     <a href="/missions/history" class="{{ $isActive('history') }}" data-access-module="history"><i class="bi bi-journal-text"></i> History of Missions</a>
     <a href="/organization/volunteers" class="{{ $isActive('volunteers') }}" data-access-module="volunteers"><i class="bi bi-people"></i> Volunteers</a>
     <a href="/donation" class="{{ $isActive('donation') }}" data-access-module="donations"><i class="bi bi-gift"></i> Donation</a>
+    <a href="/donation/settlements" class="{{ $isActive('settlements') }}" data-access-module="donations"><i class="bi bi-cash-coin"></i> Settlements</a>
 
     <div class="org-sidebar-section sidebar-section">Account</div>
     <a href="/organization/profile" class="{{ $isActive('profile') }}" data-access-module="account"><i class="bi bi-person"></i> Account Profile</a>

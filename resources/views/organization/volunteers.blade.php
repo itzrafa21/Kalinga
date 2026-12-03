@@ -554,7 +554,7 @@
           <option value="this_month">This month</option>
           <option value="last_month">Last month</option>
           <option value="older">Older</option>
-          <option value="all" selected>All time</option>
+          <option value="all" selected>All</option>
         </select>
       </div>
 

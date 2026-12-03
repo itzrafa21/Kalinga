@@ -466,7 +466,7 @@
           aria-label="Search history missions"
         >
         <select id="historyPeriodFilter" class="toolbar-filter" aria-label="Filter by period">
-          <option value="all" selected>All time</option>
+          <option value="all" selected>All</option>
           <option value="this_month">This month</option>
           <option value="last_month">Last month</option>
           <option value="older">Older</option>

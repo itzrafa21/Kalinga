@@ -462,7 +462,7 @@
       <div class="toolbar">
         <input type="text" class="toolbar-search" id="missionSearch" placeholder="Search missions..." aria-label="Search missions">
         <select class="toolbar-filter" id="missionStatusFilter" aria-label="Filter by status">
-          <option value="all">All statuses</option>
+          <option value="all">All</option>
           <option value="open">Open</option>
           <option value="ongoing">Ongoing</option>
           <option value="pending">Pending</option>

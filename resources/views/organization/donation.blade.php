@@ -140,8 +140,8 @@
     }
     .stat-card .value {
       margin: 0.45rem 0 0.2rem;
-      font-size: 1.55rem;
-      font-weight: 800;
+      font-size: 20px;
+      font-weight: 500;
       color: #111827;
       letter-spacing: -0.02em;
     }

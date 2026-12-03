@@ -162,18 +162,78 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
-    // Admin manual payouts from platform Maya merchant → organizations.
+    // Settlement requests + completed payouts (central Maya → org receiving account).
     match /donation_settlements/{settlementId} {
       allow read: if isAdmin() ||
         (signedIn() && (
           resource.data.orgId == request.auth.uid ||
           isOrgTeamOf(resource.data.orgId)
         ));
-      allow create: if isAdmin() &&
+
+      allow create: if
         request.resource.data.amountCentavos is int &&
         request.resource.data.amountCentavos > 0 &&
-        request.resource.data.status == 'completed';
-      allow update, delete: if isAdmin();
+        (
+          // Admin direct completed/sent payout (legacy / exception path).
+          (isAdmin() && request.resource.data.status in ['completed', 'sent']) ||
+          // Organization settlement request.
+          (
+            signedIn() &&
+            (
+              request.resource.data.orgId == request.auth.uid ||
+              isOrgTeamOf(request.resource.data.orgId)
+            ) &&
+            request.resource.data.status == 'pending'
+          )
+        );
+
+      allow update: if isAdmin() ||
+        (
+          signedIn() &&
+          (
+            resource.data.orgId == request.auth.uid ||
+            isOrgTeamOf(resource.data.orgId)
+          ) &&
+          (
+            // Resubmit after revision.
+            (
+              resource.data.status == 'requires_revision' &&
+              request.resource.data.status == 'pending'
+            ) ||
+            // Cancel while still pending.
+            (
+              resource.data.status == 'pending' &&
+              request.resource.data.status == 'cancelled'
+            )
+          ) &&
+          request.resource.data.amountCentavos == resource.data.amountCentavos &&
+          request.resource.data.campaignId == resource.data.campaignId &&
+          request.resource.data.orgId == resource.data.orgId
+        );
+
+      allow delete: if isAdmin();
+    }
+
+    // Organization payout destinations (bank / e-wallet).
+    match /organizations/{orgId}/receiving_accounts/{accountId} {
+      allow read: if isAdmin() ||
+        (signedIn() && (request.auth.uid == orgId || isOrgTeamOf(orgId)));
+
+      allow create: if signedIn() &&
+        (request.auth.uid == orgId || isOrgTeamOf(orgId)) &&
+        request.resource.data.orgId == orgId &&
+        request.resource.data.verificationStatus == 'pending';
+
+      allow update: if isAdmin() ||
+        (
+          signedIn() &&
+          (request.auth.uid == orgId || isOrgTeamOf(orgId)) &&
+          // Orgs may edit details but cannot self-verify.
+          request.resource.data.verificationStatus == 'pending'
+        );
+
+      allow delete: if isAdmin() ||
+        (signedIn() && (request.auth.uid == orgId || isOrgTeamOf(orgId)));
     }
 
     // Admin-managed platform settings (hotlines, rewards config, etc.)

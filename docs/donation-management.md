@@ -46,16 +46,16 @@ Money campaigns still use `targetAmountCentavos` / `raisedAmountCentavos`. No pe
 2. Create campaign → Save draft or Submit for approval.
 3. View progress + transactions on campaign details.
 
-## Admin
+## Settlements UI (Firestore)
 
-1. Dashboard → **Campaigns** tab.
-2. Approve (publishes) or Reject pending campaigns.
-3. Dashboard → **Settlements** tab — record manual payouts to organizations after transferring funds outside the app.
+Service: `resources/js/services/settlementService.js`  
+Statuses: `pending` → `approved` → `sent` (or `rejected` / `cancelled`). Legacy `completed` reads as `sent`.  
+Available = campaign `raisedAmountCentavos` − `settledAmountCentavos` − open (`pending`+`approved`) requests.
 
-### Settlements ledger
-- Collection `donation_settlements`: amount, method, reference, notes, org/campaign ids, settledBy.
-- Campaign fields: `settledAmountCentavos`, `lastSettledAt`.
-- Outstanding = `raisedAmountCentavos - settledAmountCentavos`.
+Org: `/donation/settlements`, `/request`, `/{id}`  
+Admin: `/admin/settlements`, `/{id}`
+
+Merge updated `firestore.rules` for `donation_settlements` (pending create, cancel, admin review). Create composite indexes if Firebase prompts (`orgId` + `createdAt`).
 
 ## Backend payment endpoints
 

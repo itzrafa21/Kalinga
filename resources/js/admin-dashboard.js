@@ -44,6 +44,14 @@ import {
 } from "./org-verification.js";
 import { updateDateSortHeader } from "./table-date-sort.js";
 import {
+    availableCentavosForCampaign,
+} from "./settlement-workflow.js";
+import {
+    refreshAdminSettlementWorkflow,
+    wireAdminSettlementWorkflow,
+} from "./admin-settlements.js";
+import { getAdminSettlementStats } from "./services/settlementService.js";
+import {
     CAMPAIGN_STATUS,
     campaignAcceptsGoods,
     campaignAcceptsMoney,
@@ -2279,6 +2287,24 @@ function setupEventListeners() {
     document.getElementById("settlementModal")?.addEventListener("click", (event) => {
         if (event.target?.id === "settlementModal") closeSettlementModal();
     });
+    wireAdminSettlementWorkflow({
+        onNeedsCampaignReload: () => {
+            clearAdminTabLoaded("settlements");
+            clearAdminTabLoaded("campaigns");
+            void loadSettlementsData({ force: true });
+        },
+    });
+
+    // Frontend-only Settlements mock pending badge on sidebar link.
+    getAdminSettlementStats()
+        .then((stats) => {
+            const badge = document.getElementById("dashboardSettlementBadge");
+            if (!badge) return;
+            const n = Number(stats.pendingCount || 0);
+            badge.hidden = n <= 0;
+            badge.textContent = String(n);
+        })
+        .catch(() => {});
 
     if (volunteerSearch) {
         volunteerSearch.addEventListener('input', filterVolunteers);
@@ -2884,8 +2910,8 @@ function campaignSettledCentavos(campaign) {
     return Math.max(0, Math.floor(Number(campaign?.settledAmountCentavos) || 0));
 }
 
-function campaignOutstandingCentavos(campaign) {
-    return Math.max(0, campaignRaisedCentavos(campaign) - campaignSettledCentavos(campaign));
+function campaignOutstandingCentavos(campaign, settlements = allSettlementHistory) {
+    return availableCentavosForCampaign(campaign, settlements);
 }
 
 function settlementWhenLabel(value) {
@@ -2928,18 +2954,19 @@ function settlementMethodLabel(method) {
 function paintSettlementTotals(list) {
     let raised = 0;
     let settled = 0;
+    let available = 0;
     list.forEach((c) => {
         raised += campaignRaisedCentavos(c);
         settled += Math.min(campaignSettledCentavos(c), campaignRaisedCentavos(c));
+        available += availableCentavosForCampaign(c, allSettlementHistory);
     });
-    const outstanding = Math.max(0, raised - settled);
     const set = (id, cents) => {
         const el = document.getElementById(id);
         if (el) el.textContent = formatCentavos(cents);
     };
     set("settlementRaisedTotal", raised);
     set("settlementSettledTotal", settled);
-    set("settlementOutstandingTotal", outstanding);
+    set("settlementOutstandingTotal", available);
 }
 
 async function loadSettlementsData({ force = false } = {}) {
@@ -2954,7 +2981,14 @@ async function loadSettlementsData({ force = false } = {}) {
             allSettlementHistory = cached.history || [];
             paintSettlementTotals(allSettlementCampaigns);
             filterSettlements();
-            renderSettlementHistory(allSettlementHistory);
+            renderSettlementHistory(
+                allSettlementHistory.filter(
+                    (row) => String(row.status || "completed") === "completed"
+                )
+            );
+            await refreshAdminSettlementWorkflow({
+                campaigns: allSettlementCampaigns,
+            });
             return;
         }
 
@@ -3036,7 +3070,14 @@ async function loadSettlementsData({ force = false } = {}) {
             : [];
         paintSettlementTotals(allSettlementCampaigns);
         filterSettlements();
-        renderSettlementHistory(allSettlementHistory);
+        renderSettlementHistory(
+            allSettlementHistory.filter(
+                (row) => String(row.status || "completed") === "completed"
+            )
+        );
+        await refreshAdminSettlementWorkflow({
+            campaigns: allSettlementCampaigns,
+        });
     } catch (error) {
         console.error("Error loading settlements:", error);
         const tbody = document.getElementById("settlementsTableBody");
@@ -3060,11 +3101,11 @@ function renderSettlementsTable(list) {
         .map((c) => {
             const raised = campaignRaisedCentavos(c);
             const settled = Math.min(campaignSettledCentavos(c), raised);
-            const outstanding = Math.max(0, raised - settled);
+            const available = availableCentavosForCampaign(c, allSettlementHistory);
             const settleBtn =
-                outstanding > 0
-                    ? `<button type="button" class="btn btn-sm btn-success" onclick="openSettlementModal('${c.id}')"><i class="ti ti-cash"></i> Record settlement</button>`
-                    : `<span class="badge bg-success">Settled</span>`;
+                available > 0
+                    ? `<button type="button" class="btn btn-sm btn-outline-success" onclick="openSettlementModal('${c.id}')"><i class="ti ti-cash"></i> Record direct</button>`
+                    : `<span class="badge bg-success">No available balance</span>`;
             return `<tr>
         <td class="text-nowrap">${renderAdminCreatedAtCell(c.createdAt || c.publishedAt || c.updatedAt)}</td>
         <td>
@@ -3074,7 +3115,7 @@ function renderSettlementsTable(list) {
         <td>${escapeHtml(c.orgName || c.orgId || "—")}</td>
         <td>${escapeHtml(formatCentavos(raised))}</td>
         <td>${escapeHtml(formatCentavos(settled))}</td>
-        <td><strong>${escapeHtml(formatCentavos(outstanding))}</strong></td>
+        <td><strong>${escapeHtml(formatCentavos(available))}</strong></td>
         <td class="text-nowrap">${settleBtn}</td>
       </tr>`;
         })

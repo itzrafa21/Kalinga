@@ -64,9 +64,23 @@
     html[data-admin-tab="campaigns"] .nav-item[data-tab="campaigns"],
     html[data-admin-tab="campaigns"] .nav-item[data-tab="campaigns"]:hover,
     html[data-admin-tab="campaigns"] .nav-item[data-tab="campaigns"]:focus,
-    html[data-admin-tab="settlements"] .nav-item[data-tab="settlements"],
-    html[data-admin-tab="settlements"] .nav-item[data-tab="settlements"]:hover,
-    html[data-admin-tab="settlements"] .nav-item[data-tab="settlements"]:focus {
+  .stl-badge-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding: 0 0.35rem;
+    margin-left: 0.35rem;
+    border-radius: 999px;
+    background: #dc2626;
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 800;
+  }
+  html[data-admin-tab="settlements"] .nav-item[data-tab="settlements"],
+  html[data-admin-tab="settlements"] .nav-item[data-tab="settlements"]:hover,
+  html[data-admin-tab="settlements"] .nav-item[data-tab="settlements"]:focus {
       background: #aaf0ba;
       color: #000;
       font-weight: 500;
@@ -616,8 +630,9 @@
       <a class="nav-item" href="#campaigns" data-tab="campaigns">
         <i class="ti ti-gift"></i> Campaigns
       </a>
-      <a class="nav-item" href="#settlements" data-tab="settlements">
+      <a class="nav-item" href="/admin/settlements">
         <i class="ti ti-cash"></i> Settlements
+        <span class="stl-badge-count" id="dashboardSettlementBadge" hidden>0</span>
       </a>
       <div class="sb-section">Admin</div>
       <a class="nav-item" href="/admin/config">
@@ -942,21 +957,100 @@
           <p class="value" id="settlementSettledTotal">₱0.00</p>
         </article>
         <article class="settlement-stat">
-          <p class="label">Outstanding</p>
+          <p class="label">Available (after reservations)</p>
           <p class="value" id="settlementOutstandingTotal">₱0.00</p>
+        </article>
+      </div>
+
+      <div class="settlement-stats mb-3">
+        <article class="settlement-stat">
+          <p class="label">Open requests</p>
+          <p class="value" id="settlementRequestOpenCount">0</p>
+        </article>
+        <article class="settlement-stat">
+          <p class="label">Completed requests</p>
+          <p class="value" id="settlementRequestCompletedCount">0</p>
+        </article>
+        <article class="settlement-stat">
+          <p class="label">Accounts awaiting verification</p>
+          <p class="value" id="settlementAccountPendingCount">0</p>
         </article>
       </div>
 
       <div class="card admin-card mb-3">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
           <div>
-            <h5 class="mb-0"><i class="ti ti-cash"></i> Campaign payouts</h5>
-            <div class="small text-muted">Record manual transfers from the platform Maya merchant to organizations.</div>
+            <h5 class="mb-0"><i class="ti ti-file-check"></i> Settlement requests</h5>
+            <div class="small text-muted">Review organization payout requests before confirming transfers.</div>
+          </div>
+          <div class="d-flex gap-2">
+            <input type="text" class="form-control search-box" id="settlementRequestSearch" placeholder="Search org, campaign, purpose...">
+            <select class="form-select filter-dropdown" id="settlementRequestFilter">
+              <option value="open">Open</option>
+              <option value="pending">Pending</option>
+              <option value="under_review">Under review</option>
+              <option value="requires_revision">Requires revision</option>
+              <option value="approved">Approved</option>
+              <option value="processing">Processing</option>
+              <option value="on_hold">On hold</option>
+              <option value="completed">Completed</option>
+              <option value="rejected">Rejected</option>
+              <option value="all">All</option>
+            </select>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="table-responsive">
+            <table class="table table-hover">
+              <thead>
+                <tr>
+                  <th>Requested</th>
+                  <th>Organization / Campaign</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                  <th>Purpose</th>
+                  <th>Campaign available</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="settlementRequestsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card admin-card mb-3">
+        <div class="card-header">
+          <h5 class="mb-0"><i class="ti ti-building-bank"></i> Receiving accounts pending verification</h5>
+        </div>
+        <div class="card-body">
+          <div class="table-responsive">
+            <table class="table table-hover">
+              <thead>
+                <tr>
+                  <th>Org ID</th>
+                  <th>Account</th>
+                  <th>Type</th>
+                  <th>Proof</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="receivingAccountsPendingBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card admin-card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div>
+            <h5 class="mb-0"><i class="ti ti-cash"></i> Campaign balances</h5>
+            <div class="small text-muted">Available excludes completed settlements and open request reservations. Direct record remains available for exceptions.</div>
           </div>
           <div class="d-flex gap-2">
             <input type="text" class="form-control search-box" id="settlementSearch" placeholder="Search org or campaign...">
             <select class="form-select filter-dropdown" id="settlementFilter">
-              <option value="outstanding">Outstanding</option>
+              <option value="outstanding">Has available balance</option>
               <option value="settled">Fully settled</option>
               <option value="all">All money campaigns</option>
             </select>
@@ -972,7 +1066,7 @@
                   <th>Organization</th>
                   <th>Raised</th>
                   <th>Settled</th>
-                  <th>Outstanding</th>
+                  <th>Available</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -984,7 +1078,7 @@
 
       <div class="card admin-card">
         <div class="card-header">
-          <h5 class="mb-0"><i class="ti ti-history"></i> Recent settlements</h5>
+          <h5 class="mb-0"><i class="ti ti-history"></i> Recent completed settlements</h5>
         </div>
         <div class="card-body">
           <div class="table-responsive">
@@ -1165,6 +1259,54 @@
     <div class="reject-modal-actions">
       <button type="button" class="reject-modal-cancel" id="settlementModalCancel">Cancel</button>
       <button type="button" class="reject-modal-confirm" id="settlementModalConfirm">Save settlement</button>
+    </div>
+  </div>
+</div>
+
+<!-- Settlement request review modal -->
+<div id="settlementReviewModal" class="reject-modal-overlay" hidden>
+  <div class="reject-modal" style="max-width:720px;" role="dialog" aria-modal="true" aria-labelledby="settlementReviewTitle">
+    <h2 id="settlementReviewTitle">Review settlement request</h2>
+    <p class="small text-muted mb-2">Approve only after checking balance, receiving account, and supporting documents. Mark completed only with transfer proof.</p>
+    <div class="mb-2"><strong>Organization:</strong> <span id="reviewReqOrg">—</span></div>
+    <div class="mb-2"><strong>Campaign:</strong> <span id="reviewReqCampaign">—</span></div>
+    <div class="mb-2"><strong>Requested:</strong> <span id="reviewReqAmount">—</span> · <span id="reviewReqStatus">—</span></div>
+    <div class="mb-2"><strong>Campaign available (excl. this request):</strong> <span id="reviewReqAvailable">—</span></div>
+    <div class="mb-2"><strong>Purpose:</strong> <span id="reviewReqPurpose">—</span></div>
+    <div class="mb-2"><strong>Utilization plan:</strong> <div id="reviewReqPlan">—</div></div>
+    <div class="mb-2"><strong>Receiving account:</strong> <span id="reviewReqAccount">—</span></div>
+    <div class="mb-3">
+      <strong>Supporting documents</strong>
+      <ul id="reviewReqDocs" class="mb-0"></ul>
+    </div>
+    <label for="reviewAdminNote">Admin note / reason</label>
+    <textarea id="reviewAdminNote" rows="2" placeholder="Required for rejection or revision…"></textarea>
+    <hr>
+    <h3 style="font-size:1rem;margin:0.75rem 0 0.5rem;">Confirm transfer</h3>
+    <label for="reviewTransferAmount">Amount transferred (₱)</label>
+    <input type="number" id="reviewTransferAmount" class="form-control mb-2" min="1" step="0.01">
+    <label for="reviewTransferMethod">Method</label>
+    <select id="reviewTransferMethod" class="form-select mb-2">
+      <option value="bank">Bank transfer</option>
+      <option value="gcash">GCash</option>
+      <option value="maya">Maya</option>
+      <option value="cash">Cash</option>
+      <option value="other">Other</option>
+    </select>
+    <label for="reviewTransferReference">Transaction reference</label>
+    <input type="text" id="reviewTransferReference" class="form-control mb-2" maxlength="120">
+    <label for="reviewTransferProof">Proof of transfer</label>
+    <input type="file" id="reviewTransferProof" class="form-control mb-2" accept="image/*,.pdf">
+    <p id="settlementReviewError" class="reject-modal-error" role="alert"></p>
+    <div class="reject-modal-actions" style="flex-wrap:wrap;">
+      <button type="button" class="reject-modal-cancel" id="settlementReviewCancel">Close</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="reviewMarkUnderReview">Under review</button>
+      <button type="button" class="btn btn-sm btn-outline-warning" id="reviewNeedsRevision">Needs revision</button>
+      <button type="button" class="btn btn-sm btn-outline-dark" id="reviewOnHold">On hold</button>
+      <button type="button" class="btn btn-sm btn-outline-danger" id="reviewReject">Reject</button>
+      <button type="button" class="btn btn-sm btn-outline-primary" id="reviewApprove">Approve</button>
+      <button type="button" class="btn btn-sm btn-outline-info" id="reviewProcessing">Processing</button>
+      <button type="button" class="btn btn-sm btn-success" id="reviewConfirmTransfer">Confirm transfer</button>
     </div>
   </div>
 </div>

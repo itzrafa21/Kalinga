@@ -316,4 +316,5 @@
   html[data-theme="dark"] .th-sort-btn:hover {
     color: #86efac;
   }
+
 </style>
