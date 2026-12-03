@@ -1,6 +1,7 @@
 import { auth, db } from "./firebase.js";
 import "./admin-theme.js";
-import { onAuthStateChanged, signOut } from "firebase/auth";
+import { adminAlert, adminConfirm } from "./admin-dialog.js";
+import { onAuthStateChanged } from "firebase/auth";
 import { doc, getDoc, setDoc, serverTimestamp, deleteField } from "firebase/firestore";
 import { SEED_HOTLINE_CATEGORIES } from "./hotlines-seed.js";
 import {
@@ -31,13 +32,6 @@ let createHotlineMapApi = null;
 
 document.addEventListener("DOMContentLoaded", () => {
     checkAdminAuth();
-
-    document.getElementById("adminLogoutBtn")?.addEventListener("click", (e) => {
-        e.preventDefault();
-        signOut(auth).then(() => {
-            window.location.href = "/admin/login";
-        });
-    });
 
     document.getElementById("categoryAddBtn")?.addEventListener("click", () =>
         showAddCategoryForm()
@@ -70,7 +64,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 function checkAdminAuth() {
-    onAuthStateChanged(auth, (user) => {
+    onAuthStateChanged(auth, async (user) => {
         if (!user) {
             window.location.href = "/admin/login";
             return;
@@ -79,7 +73,9 @@ function checkAdminAuth() {
             !user.email.includes("@admin.kalinga.com") &&
             !user.email.includes("admin@")
         ) {
-            alert("Access denied. Admin credentials required.");
+            await adminAlert("Access denied. Admin credentials required.", {
+                title: "Access denied",
+            });
             window.location.href = "/admin/login";
             return;
         }
@@ -501,7 +497,7 @@ function hideAddCategoryForm() {
     );
 }
 
-function addCategoryFromForm() {
+async function addCategoryFromForm() {
     const name = document.getElementById("nc-name")?.value.trim();
     const label =
         document.getElementById("nc-label")?.value.trim() || "Main line";
@@ -513,15 +509,20 @@ function addCategoryFromForm() {
     );
 
     if (!name) {
-        alert("Organization name is required (e.g. NDRRMC, Philippine Red Cross).");
+        await adminAlert(
+            "Organization name is required (e.g. NDRRMC, Philippine Red Cross).",
+            { title: "Missing name" }
+        );
         return;
     }
     if (!phone) {
-        alert("Phone number is required.");
+        await adminAlert("Phone number is required.", { title: "Missing phone" });
         return;
     }
     if (coords.latitude == null || coords.longitude == null) {
-        alert("Pin the hotline location on the map.");
+        await adminAlert("Pin the hotline location on the map.", {
+            title: "Location required",
+        });
         return;
     }
 
@@ -550,15 +551,17 @@ function addCategoryFromForm() {
     void saveHotlinesToFirestore({ silent: false });
 }
 
-function removeCategory(categoryId) {
+async function removeCategory(categoryId) {
     const cat = getCategoryById(categoryId);
-    if (
-        !confirm(
-            `Remove "${cat?.name || "this organization"}" and all of its contacts?`
-        )
-    ) {
-        return;
-    }
+    const ok = await adminConfirm(
+        `Remove "${cat?.name || "this organization"}" and all of its contacts?`,
+        {
+            title: "Remove organization",
+            confirmLabel: "Remove",
+            danger: true,
+        }
+    );
+    if (!ok) return;
     hotlineCategories = hotlineCategories.filter((c) => c.id !== categoryId);
     renderHotlineCategories(hotlineCategories);
     persistHotlines();
@@ -606,14 +609,14 @@ function cancelCategoryEdit(categoryId) {
     renderHotlineCategories(hotlineCategories);
 }
 
-function saveCategoryEdit(categoryId) {
+async function saveCategoryEdit(categoryId) {
     const card = document.getElementById("cat-" + categoryId);
     const cat = getCategoryById(categoryId);
     if (!card || !cat) return;
 
     const name = card.querySelector(".cat-name-in")?.value.trim();
     if (!name) {
-        alert("Organization name is required.");
+        await adminAlert("Organization name is required.", { title: "Missing name" });
         return;
     }
 
@@ -624,7 +627,9 @@ function saveCategoryEdit(categoryId) {
         document.getElementById(ids.longitude)?.value
     );
     if (coords.latitude == null || coords.longitude == null) {
-        alert("Pin the hotline location on the map.");
+        await adminAlert("Pin the hotline location on the map.", {
+            title: "Location required",
+        });
         return;
     }
 
@@ -662,16 +667,16 @@ function hideAddNumberForm(card) {
     form.querySelector(".an-number").value = "";
 }
 
-function confirmAddNumber(card, categoryId) {
+async function confirmAddNumber(card, categoryId) {
     const form = card.querySelector("[data-add-number-form]");
     const label = form?.querySelector(".an-label")?.value.trim();
     const number = form?.querySelector(".an-number")?.value.trim() || "";
     if (!label) {
-        alert("Label is required.");
+        await adminAlert("Label is required.", { title: "Missing label" });
         return;
     }
     if (!number) {
-        alert("Phone number is required.");
+        await adminAlert("Phone number is required.", { title: "Missing phone" });
         return;
     }
     const cat = getCategoryById(categoryId);
@@ -690,8 +695,13 @@ function confirmAddNumber(card, categoryId) {
     flashSaved();
 }
 
-function removeNumber(categoryId, numberId) {
-    if (!confirm("Remove this contact?")) return;
+async function removeNumber(categoryId, numberId) {
+    const ok = await adminConfirm("Remove this contact?", {
+        title: "Remove contact",
+        confirmLabel: "Remove",
+        danger: true,
+    });
+    if (!ok) return;
     const cat = getCategoryById(categoryId);
     if (!cat?.numbers) return;
     cat.numbers = cat.numbers.filter((n) => n.id !== numberId);
@@ -716,7 +726,7 @@ function startNumberEdit(categoryId, numberId) {
     row.querySelector(".num-label-in")?.focus();
 }
 
-function saveNumberEdit(categoryId, numberId) {
+async function saveNumberEdit(categoryId, numberId) {
     const row = document.querySelector(
         `.number-row[data-category-id="${categoryId}"][data-number-id="${numberId}"]`
     );
@@ -727,11 +737,11 @@ function saveNumberEdit(categoryId, numberId) {
     const label = row.querySelector(".num-label-in")?.value.trim();
     const number = row.querySelector(".num-value-in")?.value.trim() || "";
     if (!label) {
-        alert("Label is required.");
+        await adminAlert("Label is required.", { title: "Missing label" });
         return;
     }
     if (!number) {
-        alert("Phone number is required.");
+        await adminAlert("Phone number is required.", { title: "Missing phone" });
         return;
     }
     num.label = label;
@@ -813,9 +823,10 @@ async function saveHotlinesToFirestore(options = {}) {
         return true;
     } catch (err) {
         console.error("[ERROR] save hotlines:", err);
-        alert(
+        await adminAlert(
             "Could not save hotlines to Firestore. Sign in as admin and check rules for platform_config/hotlines.\n\n" +
-                (err?.message || String(err))
+                (err?.message || String(err)),
+            { title: "Save failed" }
         );
         return false;
     }

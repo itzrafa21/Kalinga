@@ -1,5 +1,7 @@
 import "../css/admin-dark-theme.css";
 import "../css/admin-sidebar.css";
+import "./admin-logout.js";
+import "./admin-dialog.js";
 
 const THEME_KEY = "kalinga-org-theme";
 const SKIP_SURFACE =

@@ -374,16 +374,16 @@
             <div class="section-body">
               <div class="block-label">Duration multipliers</div>
               <div class="mult-row">
-                <div><div class="mult-label">Short shift</div><div class="mult-sub">1 – 3 hours</div></div>
-                <div class="mult-right"><span class="pts-unit">×</span><input type="number" class="pts-in mult-in" min="1" step="0.5" onchange="flashSaved()" aria-label="Short shift multiplier" /></div>
+                <div><div class="mult-label">Short shift</div><div class="mult-sub">1 ï¿½ 3 hours</div></div>
+                <div class="mult-right"><span class="pts-unit">ï¿½</span><input type="number" class="pts-in mult-in" min="1" step="0.5" onchange="flashSaved()" aria-label="Short shift multiplier" /></div>
               </div>
               <div class="mult-row">
-                <div><div class="mult-label">Half day</div><div class="mult-sub">4 – 6 hours</div></div>
-                <div class="mult-right"><span class="pts-unit">×</span><input type="number" class="pts-in mult-in" min="1" step="0.5" onchange="flashSaved()" aria-label="Half day multiplier" /></div>
+                <div><div class="mult-label">Half day</div><div class="mult-sub">4 ï¿½ 6 hours</div></div>
+                <div class="mult-right"><span class="pts-unit">ï¿½</span><input type="number" class="pts-in mult-in" min="1" step="0.5" onchange="flashSaved()" aria-label="Half day multiplier" /></div>
               </div>
               <div class="mult-row">
                 <div><div class="mult-label">Full day</div><div class="mult-sub">7+ hours</div></div>
-                <div class="mult-right"><span class="pts-unit">×</span><input type="number" class="pts-in mult-in" min="1" step="0.5" onchange="flashSaved()" aria-label="Full day multiplier" /></div>
+                <div class="mult-right"><span class="pts-unit">ï¿½</span><input type="number" class="pts-in mult-in" min="1" step="0.5" onchange="flashSaved()" aria-label="Full day multiplier" /></div>
               </div>
 
               <div class="calc-box">
@@ -397,7 +397,7 @@
                   <span id="calc-result">5</span>
                 </div>
               </div>
-              <p class="info-hint"><i class="ti ti-calculator"></i> Final = base × duration multiplier</p>
+              <p class="info-hint"><i class="ti ti-calculator"></i> Final = base ï¿½ duration multiplier</p>
             </div>
           </section>
         </div>
@@ -471,5 +471,6 @@
     </div>
   </div>
 </div>
+@include('partials.admin-logout-modal')
 </body>
 </html>

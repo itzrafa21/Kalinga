@@ -67,5 +67,6 @@
   </section>
 
   @include('partials.admin-settlement-shell-end')
+@include('partials.admin-logout-modal')
 </body>
 </html>

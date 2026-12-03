@@ -499,5 +499,6 @@
     </div>
   </div>
 </div>
+@include('partials.admin-logout-modal')
 </body>
 </html>

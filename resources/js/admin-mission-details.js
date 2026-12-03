@@ -1,6 +1,7 @@
 import { auth, db } from "./firebase.js";
 import "./admin-theme.js";
-import { onAuthStateChanged, signOut } from "firebase/auth";
+import { adminAlert } from "./admin-dialog.js";
+import { onAuthStateChanged } from "firebase/auth";
 import {
     deleteDoc,
     deleteField,
@@ -516,7 +517,7 @@ async function approveMission() {
         const submissionRef = doc(db, "mission_submissions", missionId);
         const submissionDoc = await getDoc(submissionRef);
         if (!submissionDoc.exists()) {
-            alert("Mission submission not found.");
+            await adminAlert("Mission submission not found.", { title: "Not found" });
             if (button) button.disabled = false;
             return;
         }
@@ -534,7 +535,9 @@ async function approveMission() {
         };
 
         if (!submissionData.orgId) {
-            alert("Mission is missing an organization id.");
+            await adminAlert("Mission is missing an organization id.", {
+                title: "Missing data",
+            });
             if (button) button.disabled = false;
             return;
         }
@@ -561,7 +564,9 @@ async function approveMission() {
         openOverlay("missionApproveSuccessModal");
     } catch (error) {
         console.error(error);
-        alert("Error approving mission. Please try again.");
+        await adminAlert("Error approving mission. Please try again.", {
+            title: "Approve failed",
+        });
         if (button) button.disabled = false;
     }
 }
@@ -591,7 +596,7 @@ async function confirmReject() {
         const submissionRef = doc(db, "mission_submissions", missionId);
         const submissionSnap = await getDoc(submissionRef);
         if (!submissionSnap.exists()) {
-            alert("Mission submission not found.");
+            await adminAlert("Mission submission not found.", { title: "Not found" });
             return;
         }
 
@@ -633,21 +638,11 @@ async function confirmReject() {
         await loadMission();
     } catch (error) {
         console.error(error);
-        alert("Error rejecting mission. Please try again.");
+        await adminAlert("Error rejecting mission. Please try again.", {
+            title: "Reject failed",
+        });
     }
 }
-
-document.getElementById("adminLogoutBtn")?.addEventListener("click", async (event) => {
-    event.preventDefault();
-    if (!confirm("Are you sure you want to logout?")) return;
-    try {
-        await signOut(auth);
-    } catch (error) {
-        console.error(error);
-    }
-    localStorage.removeItem("adminUser");
-    window.location.href = "/admin/login";
-});
 
 document.getElementById("missionApproveSuccessOk")?.addEventListener("click", () => {
     closeOverlay("missionApproveSuccessModal");

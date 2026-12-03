@@ -1,4 +1,5 @@
 import { auth, db } from "./firebase.js";
+import { adminAlert, adminPrompt } from "./admin-dialog.js";
 import {
     collection,
     collectionGroup,
@@ -192,7 +193,7 @@ function paintRequestsTable() {
         <td>${available == null ? "—" : escapeHtml(formatCentavos(available))}</td>
         <td class="text-nowrap">
           <button type="button" class="btn btn-sm btn-admin" data-review-request="${escapeHtml(row.id)}">
-            <i class="ti ti-eye"></i> Review
+            View
           </button>
         </td>
       </tr>`;
@@ -428,16 +429,28 @@ async function confirmTransfer() {
 
 async function verifyAccount(path, approve) {
     if (!path) return;
-    const reason = approve
-        ? ""
-        : prompt("Reason for rejecting this receiving account?") || "";
-    if (!approve && !reason.trim()) return;
+    let reason = "";
+    if (!approve) {
+        const entered = await adminPrompt(
+            "Reason for rejecting this receiving account?",
+            {
+                title: "Reject receiving account",
+                confirmLabel: "Reject",
+                required: true,
+                danger: true,
+                placeholder: "e.g. Invalid account details…",
+            }
+        );
+        if (entered == null) return;
+        reason = entered.trim();
+        if (!reason) return;
+    }
     try {
         await updateDoc(doc(db, path), {
             verificationStatus: approve
                 ? RECEIVING_ACCOUNT_STATUS.VERIFIED
                 : RECEIVING_ACCOUNT_STATUS.REJECTED,
-            rejectionReason: approve ? "" : reason.trim(),
+            rejectionReason: approve ? "" : reason,
             verifiedAt: approve ? serverTimestamp() : null,
             verifiedBy: approve ? auth.currentUser?.uid || "" : "",
             verifiedByEmail: approve ? auth.currentUser?.email || "" : "",
@@ -446,7 +459,9 @@ async function verifyAccount(path, approve) {
         await refreshAdminSettlementWorkflow({ campaigns: [...campaignById.values()] });
     } catch (error) {
         console.error(error);
-        alert(error?.message || "Could not update receiving account.");
+        await adminAlert(error?.message || "Could not update receiving account.", {
+            title: "Update failed",
+        });
     }
 }
 

@@ -1,6 +1,7 @@
 import { auth, db } from "./firebase.js";
 import "./admin-theme.js";
-import { onAuthStateChanged, signOut } from "firebase/auth";
+import { adminAlert } from "./admin-dialog.js";
+import { onAuthStateChanged } from "firebase/auth";
 import { doc, getDoc, setDoc, serverTimestamp, deleteField } from "firebase/firestore";
 import { clearPlatformConfigCache, parseDurationBoundsFromSub } from "./platform-config.js";
 import { buildInitialPlatformConfigSeed } from "./platform-config-seed.js";
@@ -10,16 +11,6 @@ const CONFIG_DOC = ["platform_config", "settings"];
 document.addEventListener("DOMContentLoaded", () => {
     checkAdminAuth();
 
-    const logoutBtn = document.getElementById("adminLogoutBtn");
-    if (logoutBtn) {
-        logoutBtn.addEventListener("click", (e) => {
-            e.preventDefault();
-            signOut(auth).then(() => {
-                window.location.href = "/admin/login";
-            });
-        });
-    }
-
     const saveBtn = document.getElementById("configSaveAllBtn");
     if (saveBtn) {
         saveBtn.addEventListener("click", () => saveConfigToFirestore());
@@ -27,7 +18,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 function checkAdminAuth() {
-    onAuthStateChanged(auth, (user) => {
+    onAuthStateChanged(auth, async (user) => {
         if (!user) {
             window.location.href = "/admin/login";
             return;
@@ -36,7 +27,9 @@ function checkAdminAuth() {
             !user.email.includes("@admin.kalinga.com") &&
             !user.email.includes("admin@")
         ) {
-            alert("Access denied. Admin credentials required.");
+            await adminAlert("Access denied. Admin credentials required.", {
+                title: "Access denied",
+            });
             window.location.href = "/admin/login";
             return;
         }
@@ -643,7 +636,10 @@ async function saveConfigToFirestore(options = {}) {
     } catch (err) {
         console.error("[ERROR] save config:", err);
         if (!silent) {
-            alert("Could not save config. Check Firestore rules for platform_config/settings.");
+            await adminAlert(
+                "Could not save config. Check Firestore rules for platform_config/settings.",
+                { title: "Save failed" }
+            );
         }
     }
 }

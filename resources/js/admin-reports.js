@@ -1,5 +1,6 @@
 import { collection, collectionGroup, getDocs, query, limit } from "firebase/firestore";
 import { db } from "./firebase.js";
+import { adminAlert } from "./admin-dialog.js";
 import {
     campaignStatusLabel,
     donationModeLabel,
@@ -685,7 +686,9 @@ function exportPdfViaPrint(type, headers, rows) {
 
     const win = window.open("", "_blank");
     if (!win) {
-        alert("Please allow pop-ups to export PDF.");
+        void adminAlert("Please allow pop-ups to export PDF.", {
+            title: "Pop-up blocked",
+        });
         return;
     }
     win.document.open();
@@ -715,7 +718,9 @@ export async function exportReport(format = "csv") {
         setExportButtonsBusy(true);
         const { headers, rows } = await buildReport(type);
         if (!rows.length) {
-            alert("No records found for this report and date range.");
+            await adminAlert("No records found for this report and date range.", {
+                title: "No data",
+            });
             return;
         }
 
@@ -727,7 +732,9 @@ export async function exportReport(format = "csv") {
         }
     } catch (err) {
         console.error("[ERROR] exportReport:", err);
-        alert("Could not export report. Please try again.");
+        await adminAlert("Could not export report. Please try again.", {
+            title: "Export failed",
+        });
     } finally {
         setExportButtonsBusy(false);
     }

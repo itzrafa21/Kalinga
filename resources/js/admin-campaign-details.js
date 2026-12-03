@@ -1,6 +1,7 @@
 import { auth, db } from "./firebase.js";
 import "./admin-theme.js";
-import { onAuthStateChanged, signOut } from "firebase/auth";
+import { adminAlert } from "./admin-dialog.js";
+import { onAuthStateChanged } from "firebase/auth";
 import { doc, getDoc, serverTimestamp, updateDoc } from "firebase/firestore";
 import {
     CAMPAIGN_STATUS,
@@ -182,7 +183,7 @@ async function approveCampaign() {
         openOverlay("campaignApproveSuccessModal");
     } catch (error) {
         console.error(error);
-        alert("Failed to approve campaign.");
+        await adminAlert("Failed to approve campaign.", { title: "Approve failed" });
         if (btn) btn.disabled = false;
     }
 }
@@ -219,7 +220,7 @@ async function confirmReject() {
         await loadCampaign();
     } catch (error) {
         console.error(error);
-        alert("Failed to reject campaign.");
+        await adminAlert("Failed to reject campaign.", { title: "Reject failed" });
     }
 }
 
@@ -230,18 +231,6 @@ document.getElementById("campaignRejectCancel")?.addEventListener("click", () =>
     closeOverlay("campaignRejectModal");
 });
 document.getElementById("campaignRejectConfirm")?.addEventListener("click", confirmReject);
-
-document.getElementById("adminLogoutBtn")?.addEventListener("click", async (event) => {
-    event.preventDefault();
-    if (!confirm("Are you sure you want to logout?")) return;
-    try {
-        await signOut(auth);
-    } catch (error) {
-        console.error(error);
-    }
-    localStorage.removeItem("adminUser");
-    window.location.href = "/admin/login";
-});
 
 onAuthStateChanged(auth, async (user) => {
     if (!user || !isAdminEmail(user.email)) {

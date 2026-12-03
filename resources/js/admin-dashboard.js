@@ -1,10 +1,8 @@
 import { auth, db } from "./firebase.js";
 import "./admin-theme.js";
+import { adminAlert, adminPrompt } from "./admin-dialog.js";
 import { ensureChartJs } from "./lazy-cdn.js";
-import { 
-    signOut, 
-    onAuthStateChanged 
-} from "firebase/auth";
+import { onAuthStateChanged } from "firebase/auth";
 import {
     collection,
     query,
@@ -110,18 +108,11 @@ document.addEventListener("DOMContentLoaded", () => {
     checkAdminAuth();
     bindAdminReportExports();
 
-    const logoutBtn = document.getElementById("adminLogoutBtn");
-    if (logoutBtn) {
-        logoutBtn.addEventListener("click", (e) => {
-            e.preventDefault();
-            adminLogout();
-        });
-    }
 });
 
 // Check if user is authenticated as admin
 function checkAdminAuth() {
-    onAuthStateChanged(auth, (user) => {
+    onAuthStateChanged(auth, async (user) => {
         if (user) { 
             // Check if user is admin
             if (user.email.includes('@admin.kalinga.com') || user.email.includes('admin@')) {
@@ -142,12 +133,14 @@ function checkAdminAuth() {
                 showTab(initialTab);
             } else {
                 console.log("[ERROR] Access denied. Admin credentials required.");
-                alert('Access denied. Admin credentials required.');
+                await adminAlert("Access denied. Admin credentials required.", {
+                    title: "Access denied",
+                });
                 window.location.href = '/admin/login';
             }
         } else {
             console.log("[ERROR] No admin user found. Redirecting to login.");
-            alert('Please login as admin.');
+            await adminAlert("Please login as admin.", { title: "Login required" });
             window.location.href = '/admin/login';
         }
     });
@@ -987,7 +980,7 @@ window.approveOrganization = async function (orgId) {
         openOrgVerifySuccessModal(orgName);
     } catch (err) {
         console.error(err);
-        alert("Could not verify organization.");
+        await adminAlert("Could not verify organization.", { title: "Verify failed" });
     }
 };
 
@@ -1181,7 +1174,7 @@ function renderOrganizationsTable(list) {
                         ${verifyBtn}
                         ${rejectOrDeactivateBtn}
                         <a class="btn btn-sm btn-outline-info" href="/admin/organizations/${encodeURIComponent(org.id)}">
-                            <i class="ti ti-eye"></i> View
+                            View
                         </a>
                     </td>
                 </tr>`;
@@ -1401,7 +1394,7 @@ function renderAdminMissionsTable(missions) {
                             </button>
                         ` : ""}
                         <a class="btn btn-sm btn-outline-info" href="/admin/missions/${encodeURIComponent(mission.id)}${mission.orgId ? `?orgId=${encodeURIComponent(mission.orgId)}` : ""}" title="View Details">
-                            <i class="ti ti-eye"></i> View
+                            View
                         </a>
                     </td>
                 </tr>
@@ -2413,7 +2406,7 @@ window.approveMission = async function(missionId) {
         const submissionDoc = await getDoc(submissionRef);
 
         if (!submissionDoc.exists()) {
-            alert("Mission submission not found.");
+            await adminAlert("Mission submission not found.", { title: "Not found" });
             return;
         }
 
@@ -2431,7 +2424,9 @@ window.approveMission = async function(missionId) {
 
         // Publish to the organization mission (canonical live path).
         if (!submissionData.orgId) {
-            alert("Mission is missing an organization id.");
+            await adminAlert("Mission is missing an organization id.", {
+                title: "Missing data",
+            });
             return;
         }
         await setDoc(
@@ -2457,7 +2452,9 @@ window.approveMission = async function(missionId) {
         loadMissionsData({ force: true });
     } catch (error) {
         console.error("Error approving mission:", error);
-        alert("Error approving mission. Please try again.");
+        await adminAlert("Error approving mission. Please try again.", {
+            title: "Approve failed",
+        });
     }
 };
 
@@ -2490,7 +2487,7 @@ async function performMissionRejection(missionId, reason) {
         const submissionSnap = await getDoc(submissionRef);
 
         if (!submissionSnap.exists()) {
-            alert("Mission submission not found.");
+            await adminAlert("Mission submission not found.", { title: "Not found" });
             return;
         }
 
@@ -2530,7 +2527,7 @@ async function performMissionRejection(missionId, reason) {
             );
         }
 
-        alert("[INFO] Mission rejected.");
+        await adminAlert("Mission rejected.", { title: "Rejected" });
         invalidateAdminCache(ADMIN_CACHE_KEYS.MISSIONS);
         invalidateAdminCache(ADMIN_CACHE_KEYS.DASHBOARD_STATS);
         clearAdminTabLoaded("missions");
@@ -2538,7 +2535,9 @@ async function performMissionRejection(missionId, reason) {
         loadMissionsData({ force: true });
     } catch (error) {
         console.error("Error rejecting mission:", error);
-        alert("Error rejecting mission. Please try again.");
+        await adminAlert("Error rejecting mission. Please try again.", {
+            title: "Reject failed",
+        });
     }
 }
 
@@ -2560,10 +2559,16 @@ async function performMissionRejection(missionId, reason) {
             await performOrgRejection(orgId, reason, mode);
         } catch (e) {
             console.error(e);
-            alert(
+            await adminAlert(
                 mode === "deactivate"
                     ? "Could not deactivate organization. Please try again."
-                    : "Could not reject organization. Please try again."
+                    : "Could not reject organization. Please try again.",
+                {
+                    title:
+                        mode === "deactivate"
+                            ? "Deactivate failed"
+                            : "Reject failed",
+                }
             );
         }
     });
@@ -2615,45 +2620,56 @@ window.rejectMission = function (missionId) {
 };
 
 // Test function to debug button clicking
-window.testButton = function(missionId) {
+window.testButton = async function(missionId) {
     console.log("[SUCCESS] Test button clicked for mission:", missionId);
-    alert(`Test button works! Mission ID: ${missionId}`);
+    await adminAlert(`Test button works! Mission ID: ${missionId}`, {
+        title: "Test",
+    });
 };
 
 
-function sendNotification(e) {
+async function sendNotification(e) {
     e.preventDefault();
     
     const type = document.getElementById('notificationType').value;
     const title = document.getElementById('notificationTitle').value;
     const message = document.getElementById('notificationMessage').value;
     
-    alert(`Notification sent!\nType: ${type}\nTitle: ${title}\nMessage: ${message}`);
+    await adminAlert(
+        `Notification sent!\nType: ${type}\nTitle: ${title}\nMessage: ${message}`,
+        { title: "Notification sent" }
+    );
     
     // Reset form
     document.getElementById('notificationForm').reset();
 }
 
-function saveBadgeRules(e) {
+async function saveBadgeRules(e) {
     e.preventDefault();
     
     const badgeName = document.getElementById('badgeName').value;
     const requiredMissions = document.getElementById('requiredMissions').value;
     const requiredHours = document.getElementById('requiredHours').value;
     
-    alert(`Badge rule saved!\nBadge: ${badgeName}\nRequired Missions: ${requiredMissions}\nRequired Hours: ${requiredHours}`);
+    await adminAlert(
+        `Badge rule saved!\nBadge: ${badgeName}\nRequired Missions: ${requiredMissions}\nRequired Hours: ${requiredHours}`,
+        { title: "Badge rule saved" }
+    );
     
     // Reset form
     document.getElementById('badgeRulesForm').reset();
 }
 
-function saveLeaderboardSettings(e) {
+async function saveLeaderboardSettings(e) {
     e.preventDefault();
     
     const scoringSystem = document.getElementById('scoringSystem').value;
     const updateFrequency = document.getElementById('updateFrequency').value;
     
-    alert(`Leaderboard settings saved!\nScoring: ${scoringSystem}\nUpdate: ${updateFrequency}`);
+    await adminAlert(
+        `Leaderboard settings saved!\nScoring: ${scoringSystem}\nUpdate: ${updateFrequency}`,
+        { title: "Settings saved" }
+    );
 }
 
 async function loadCampaignsData({ force = false } = {}) {
@@ -2747,7 +2763,7 @@ function renderCampaignsTable(list) {
     tbody.innerHTML = sortedCampaigns
         .map((c) => {
             const status = String(c.status || "draft");
-            const viewBtn = `<a class="btn btn-sm btn-outline-primary me-1" href="/admin/campaigns/${encodeURIComponent(c.id)}" title="View Campaign"><i class="ti ti-eye"></i> View</a>`;
+            const viewBtn = `<a class="btn btn-sm btn-outline-primary me-1" href="/admin/campaigns/${encodeURIComponent(c.id)}" title="View Campaign">View</a>`;
             const approveBtn =
                 status === CAMPAIGN_STATUS.PENDING
                     ? `<button type="button" class="btn btn-sm btn-success me-1" onclick="approveCampaign('${c.id}')"><i class="ti ti-check"></i> Approve</button>`
@@ -2795,10 +2811,10 @@ function closeAdminCampaignModal() {
 
 window.closeAdminCampaignModal = closeAdminCampaignModal;
 
-window.viewCampaign = function (campaignId) {
+window.viewCampaign = async function (campaignId) {
     const c = allAdminCampaigns.find((item) => item.id === campaignId);
     if (!c) {
-        alert("Campaign details not found.");
+        await adminAlert("Campaign details not found.", { title: "Not found" });
         return;
     }
 
@@ -2911,13 +2927,20 @@ window.approveCampaign = async function (campaignId) {
         openCampaignApproveSuccessModal();
     } catch (error) {
         console.error(error);
-        alert("Could not approve campaign.");
+        await adminAlert("Could not approve campaign.", { title: "Approve failed" });
     }
 };
 
 window.rejectCampaign = async function (campaignId) {
     if (!campaignId) return;
-    const reason = prompt("Rejection reason (optional):") || "";
+    const reason = await adminPrompt("Rejection reason (optional):", {
+        title: "Reject campaign",
+        confirmLabel: "Reject",
+        required: false,
+        danger: true,
+        placeholder: "Optional reason…",
+    });
+    if (reason == null) return;
     try {
         await updateDoc(doc(db, "donation_campaigns", campaignId), {
             status: CAMPAIGN_STATUS.REJECTED,
@@ -2930,7 +2953,7 @@ window.rejectCampaign = async function (campaignId) {
         await loadCampaignsData({ force: true });
     } catch (error) {
         console.error(error);
-        alert("Could not reject campaign.");
+        await adminAlert("Could not reject campaign.", { title: "Reject failed" });
     }
 };
 
@@ -3232,15 +3255,19 @@ function closeSettlementModal() {
     if (err) err.textContent = "";
 }
 
-window.openSettlementModal = function (campaignId) {
+window.openSettlementModal = async function (campaignId) {
     const campaign = allSettlementCampaigns.find((c) => c.id === campaignId);
     if (!campaign) {
-        alert("Campaign not found in settlements list.");
+        await adminAlert("Campaign not found in settlements list.", {
+            title: "Not found",
+        });
         return;
     }
     const outstanding = campaignOutstandingCentavos(campaign);
     if (outstanding <= 0) {
-        alert("This campaign has no outstanding balance.");
+        await adminAlert("This campaign has no outstanding balance.", {
+            title: "Nothing to settle",
+        });
         return;
     }
 
@@ -3336,7 +3363,7 @@ async function confirmSettlementModal() {
         clearAdminTabLoaded("campaigns");
         closeSettlementModal();
         await loadSettlementsData({ force: true });
-        alert("Settlement recorded.");
+        await adminAlert("Settlement recorded.", { title: "Success" });
     } catch (error) {
         console.error(error);
         if (err) {
@@ -3344,7 +3371,7 @@ async function confirmSettlementModal() {
                 error?.message ||
                 "Could not save settlement. Check Firestore rules for donation_settlements.";
         } else {
-            alert("Could not save settlement.");
+            await adminAlert("Could not save settlement.", { title: "Save failed" });
         }
     } finally {
         if (confirmBtn) confirmBtn.disabled = false;
@@ -3470,24 +3497,6 @@ function getStatusBadgeClass(status) {
     }
 }
 
-
-// Logout function
-async function adminLogout() {
-    if (confirm('Are you sure you want to logout?')) {
-        try {
-            await signOut(auth);
-            invalidateAdminCache();
-            localStorage.removeItem('adminUser');
-            window.location.href = '/admin/login';
-        } catch (error) {
-            console.error("Error signing out:", error);
-            // Still redirect even if there's an error
-            invalidateAdminCache();
-            localStorage.removeItem('adminUser');
-            window.location.href = '/admin/login';
-        }
-    }
-};
 
 // Add this function to sync mission statuses from organization data
 async function syncMissionStatuses() {

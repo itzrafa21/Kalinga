@@ -1,6 +1,6 @@
 import { auth, db } from "./firebase.js";
 import "./admin-theme.js";
-import { onAuthStateChanged, signOut } from "firebase/auth";
+import { onAuthStateChanged } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { getLevelForPoints, loadPlatformConfig } from "./platform-config.js";
 import {
@@ -255,18 +255,6 @@ async function loadVolunteer() {
     setStatus("Could not load volunteer details.", true);
   }
 }
-
-document.getElementById("adminLogoutBtn")?.addEventListener("click", async (event) => {
-  event.preventDefault();
-  if (!confirm("Are you sure you want to logout?")) return;
-  try {
-    await signOut(auth);
-  } catch (error) {
-    console.error(error);
-  }
-  localStorage.removeItem("adminUser");
-  window.location.href = "/admin/login";
-});
 
 onAuthStateChanged(auth, async (user) => {
   if (!user || !isAdminEmail(user.email)) {

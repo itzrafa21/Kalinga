@@ -1,6 +1,7 @@
 import { auth, db } from "./firebase.js";
 import "./admin-theme.js";
-import { onAuthStateChanged, signOut } from "firebase/auth";
+import { adminAlert } from "./admin-dialog.js";
+import { onAuthStateChanged } from "firebase/auth";
 import {
     collection,
     deleteField,
@@ -667,7 +668,7 @@ function renderOrgMissionsTable(missions) {
                 <td>${orgMissionStatusBadge(status)}</td>
                 <td>
                   <a class="btn btn-sm btn-outline-primary" href="/admin/missions/${encodeURIComponent(mission.id)}${mission.orgId || orgId ? `?orgId=${encodeURIComponent(mission.orgId || orgId)}` : ""}" title="View mission">
-                    <i class="fas fa-eye"></i> View
+                    View
                   </a>
                 </td>
               </tr>`;
@@ -1071,7 +1072,7 @@ async function verifyOrganization(orgName) {
         openOverlay("orgVerifySuccessModal");
     } catch (error) {
         console.error(error);
-        alert("Could not verify organization.");
+        await adminAlert("Could not verify organization.", { title: "Verify failed" });
         if (button) button.disabled = false;
     }
 }
@@ -1137,25 +1138,14 @@ async function confirmReject() {
         await loadOrganization();
     } catch (error) {
         console.error(error);
-        alert(
+        await adminAlert(
             mode === "deactivate"
                 ? "Could not deactivate organization. Please try again."
-                : "Could not reject organization. Please try again."
+                : "Could not reject organization. Please try again.",
+            { title: mode === "deactivate" ? "Deactivate failed" : "Reject failed" }
         );
     }
 }
-
-document.getElementById("adminLogoutBtn")?.addEventListener("click", async (event) => {
-    event.preventDefault();
-    if (!confirm("Are you sure you want to logout?")) return;
-    try {
-        await signOut(auth);
-    } catch (error) {
-        console.error(error);
-    }
-    localStorage.removeItem("adminUser");
-    window.location.href = "/admin/login";
-});
 
 document.getElementById("orgVerifySuccessOk")?.addEventListener("click", () => {
     closeOverlay("orgVerifySuccessModal");
