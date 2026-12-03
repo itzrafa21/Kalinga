@@ -180,14 +180,36 @@
     .org-detail-row__value a:hover { text-decoration: underline; }
     .org-identity-card {
       display: flex;
-      align-items: center;
-      gap: 1rem;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.85rem;
       padding: 1rem 1.15rem;
       background: #ffffff;
       border: 1px solid #d8e8df;
       border-radius: 12px;
       box-shadow: 0 1px 4px rgba(56, 107, 87, 0.05);
       min-width: 0;
+    }
+    .org-identity-top {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      min-width: 0;
+    }
+    .org-identity-description {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      min-width: 0;
+    }
+    .org-identity-description p {
+      margin: 0;
+      color: #0f172a;
+      font-size: 0.92rem;
+      font-weight: 500;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
     }
     .org-identity-logo {
       flex-shrink: 0;
@@ -622,11 +644,7 @@
       'titleHref' => '/admin/dashboard#organizations',
     ])
     <div class="content">
-      <section class="org-page" aria-labelledby="orgDetailsTitle">
-        <header class="org-page__header">
-          <i class="fas fa-building" aria-hidden="true"></i>
-          <h1 id="orgDetailsTitle">ORGANIZATION DETAILS</h1>
-        </header>
+      <section class="org-page" aria-label="Organization details">
         <div class="org-page__status" id="orgPageStatus">Loading organization?</div>
         <div class="org-page__body" id="orgPageBody" hidden></div>
         <footer class="org-page__footer" id="orgPageFooter" hidden>

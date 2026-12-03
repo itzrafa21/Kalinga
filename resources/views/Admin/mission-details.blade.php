@@ -101,8 +101,39 @@
       gap: 1rem;
       padding: 1.25rem 1.5rem 1.5rem;
     }
-    .mission-hero-banner {
+    .mission-hero-card {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      min-width: 0;
+    }
+    .mission-hero-description {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      min-width: 0;
+      padding: 0 0.15rem;
+    }
+    .mission-hero-description .org-identity-label {
+      font-weight: 700;
+      color: #64748b;
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .mission-hero-description p {
+      margin: 0;
+      color: #0f172a;
+      font-size: 0.92rem;
+      font-weight: 500;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .mission-hero-card.org-detail-row--full {
       grid-column: 1 / -1;
+    }
+    .mission-hero-banner {
       border-radius: 14px;
       overflow: hidden;
       border: 1px solid #d8e8df;
@@ -434,11 +465,7 @@
       'titleHref' => '/admin/dashboard#missions',
     ])
     <div class="content">
-      <section class="org-page" aria-labelledby="missionDetailsTitle">
-        <header class="org-page__header">
-          <i class="fas fa-bullseye" aria-hidden="true"></i>
-          <h1 id="missionDetailsTitle">MISSION DETAILS</h1>
-        </header>
+      <section class="org-page" aria-label="Mission details">
         <div class="org-page__status" id="missionPageStatus">Loading mission?</div>
         <div class="org-page__body" id="missionPageBody" hidden></div>
         <footer class="org-page__footer" id="missionPageFooter" hidden>

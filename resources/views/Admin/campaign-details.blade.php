@@ -290,11 +290,7 @@
       'titleHref' => '/admin/dashboard#campaigns',
     ])
     <div class="content">
-      <section class="org-page" aria-labelledby="campaignDetailsTitle">
-        <header class="org-page__header">
-          <i class="fas fa-hand-holding-heart" aria-hidden="true"></i>
-          <h1 id="campaignDetailsTitle">CAMPAIGN DETAILS</h1>
-        </header>
+      <section class="org-page" aria-label="Campaign details">
         <div class="org-page__status" id="campaignPageStatus">Loading campaign…</div>
         <div class="org-page__body" id="campaignPageBody" hidden></div>
         <footer class="org-page__footer" id="campaignPageFooter" hidden>

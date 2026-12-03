@@ -294,12 +294,8 @@
       'titleHref' => '/admin/dashboard#volunteers',
     ])
     <div class="content">
-      <section class="org-page" aria-labelledby="volunteerDetailsTitle">
-        <header class="org-page__header">
-          <i class="fas fa-hands-helping" aria-hidden="true"></i>
-          <h1 id="volunteerDetailsTitle">VOLUNTEER DETAILS</h1>
-        </header>
-        <div class="org-page__status" id="volunteerPageStatus">Loading volunteer…</div>
+      <section class="org-page" aria-label="Volunteer details">
+        <div class="org-page__status" id="volunteerPageStatus">Loading volunteerï¿½</div>
         <div class="org-page__body" id="volunteerPageBody" hidden></div>
         <footer class="org-page__footer" id="volunteerPageFooter" hidden>
           <a class="org-action org-action--back" href="/admin/dashboard#volunteers">Back</a>

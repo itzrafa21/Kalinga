@@ -197,6 +197,20 @@ function missionImageDownloadHtml(mission) {
         </button>`;
 }
 
+function missionHeroCardHtml(mission) {
+    const imageHtml = missionImageDownloadHtml(mission);
+    const description = String(mission?.description || "").trim();
+    if (!imageHtml && !description) return "";
+    return `
+        <div class="mission-hero-card org-detail-row--full">
+            ${imageHtml || ""}
+            <div class="mission-hero-description">
+                <span class="org-identity-label">About</span>
+                <p>${description ? escapeHtml(description) : "—"}</p>
+            </div>
+        </div>`;
+}
+
 function formatDocumentSize(bytes) {
     const size = Number(bytes) || 0;
     if (size <= 0) return "";
@@ -302,7 +316,6 @@ function renderMission(mission, orgDisplayName) {
     const orgHtml = mission.orgId
         ? `<a href="/admin/organizations/${encodeURIComponent(mission.orgId)}">${escapeHtml(orgDisplayName)}</a>`
         : escapeHtml(orgDisplayName);
-    const imageHtml = missionImageDownloadHtml(mission);
     const donation = mission.donationDetails || {};
     const hasDonations = Boolean(mission.makeDonations);
     const hasReview = statusKey === "rejected";
@@ -318,9 +331,7 @@ function renderMission(mission, orgDisplayName) {
     });
 
     const missionRows = [
-        imageHtml
-            ? `<div class="org-detail-row--full">${imageHtml}</div>`
-            : "",
+        missionHeroCardHtml(mission),
         detailRow("fa-flag", "Mission Name", showText(mission.missionName || mission.name)),
         detailRow("fa-building", "Organization", orgHtml),
         detailRow("fa-tag", "Type", showText(mission.type || "General")),
@@ -335,14 +346,6 @@ function renderMission(mission, orgDisplayName) {
             points ? escapeHtml(String(points)) : "—"
         ),
         detailRow("fa-hourglass-half", "Duration", escapeHtml(formatDurationLabel(mission))),
-        detailRow("fa-align-left", "Description", showText(mission.description), {
-            fullWidth: true,
-        }),
-    ]
-        .filter(Boolean)
-        .join("");
-
-    const scheduleRows = [
         detailRow("fa-calendar", "Start date", formatMissionDateLabel(mission.date)),
         detailRow(
             "fa-calendar-check",
@@ -350,11 +353,13 @@ function renderMission(mission, orgDisplayName) {
             formatMissionDateLabel(mission.endDate || mission.date)
         ),
         detailRow("fa-clock", "Time", timeRange),
-        detailRow("fa-hourglass-half", "Duration", escapeHtml(formatDurationLabel(mission))),
         detailRow("fa-map-marker-alt", "Location", showText(mission.location), {
             fullWidth: true,
         }),
-    ].join("");
+        detailRow("fa-paper-plane", "Submitted", formatSubmittedAt(mission)),
+    ]
+        .filter(Boolean)
+        .join("");
 
     const volunteersRows = [
         detailRow("fa-users", "Volunteers needed", showText(mission.volunteers)),
@@ -396,12 +401,6 @@ function renderMission(mission, orgDisplayName) {
           )
         : detailRow("fa-folder-open", "Files", "—", { fullWidth: true });
 
-    const submissionRows = [
-        detailRow("fa-paper-plane", "Submitted:", formatSubmittedAt(mission)),
-        detailRow("fa-user", "Submitted by:", showText(mission.submittedBy)),
-        detailRow("fa-fingerprint", "Mission ID:", showText(missionId)),
-    ].join("");
-
     const donationRows = hasDonations
         ? [
               detailRow("fa-hand-holding-dollar", "Donations:", "Enabled"),
@@ -427,7 +426,6 @@ function renderMission(mission, orgDisplayName) {
     const tabsHtml = `
         <div class="org-detail-tabs" role="tablist" aria-label="Mission detail sections">
             <button type="button" class="org-detail-tab active" role="tab" aria-selected="true" data-org-tab="mission">Mission</button>
-            <button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="schedule">Schedule</button>
             <button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="volunteers">Volunteers</button>
             <button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="documents">Documents</button>
             ${
@@ -435,7 +433,6 @@ function renderMission(mission, orgDisplayName) {
                     ? `<button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="donations">Donations</button>`
                     : ""
             }
-            <button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="submission">Submission</button>
             ${
                 hasReview
                     ? `<button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="review">Review</button>`
@@ -446,9 +443,6 @@ function renderMission(mission, orgDisplayName) {
     const panelsHtml = `
         <section class="org-detail-panel" data-org-panel="mission" role="tabpanel">
             ${fieldsPanel("Mission", missionRows)}
-        </section>
-        <section class="org-detail-panel" data-org-panel="schedule" role="tabpanel" hidden>
-            ${fieldsPanel("Schedule", scheduleRows)}
         </section>
         <section class="org-detail-panel" data-org-panel="volunteers" role="tabpanel" hidden>
             ${fieldsPanel("Volunteers", volunteersRows)}
@@ -463,9 +457,6 @@ function renderMission(mission, orgDisplayName) {
                    </section>`
                 : ""
         }
-        <section class="org-detail-panel" data-org-panel="submission" role="tabpanel" hidden>
-            ${fieldsPanel("Submission", submissionRows)}
-        </section>
         ${
             hasReview
                 ? `<section class="org-detail-panel" data-org-panel="review" role="tabpanel" hidden>

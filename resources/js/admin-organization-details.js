@@ -303,14 +303,21 @@ function orgIdentityCardHtml(data, name, statusKey, statusLabel) {
     const mark =
         logo ||
         `<div class="org-identity-fallback" aria-hidden="true"><i class="fas fa-building"></i></div>`;
+    const description = String(data?.orgDescription || "").trim();
 
     return `
         <div class="org-identity-card org-detail-row--full">
-            ${mark}
-            <div class="org-identity-copy">
-                <span class="org-identity-label">Organization</span>
-                <div class="org-identity-name">${showText(name)}</div>
-                <span class="org-status-badge ${escapeHtml(statusKey)}">${escapeHtml(statusLabel)}</span>
+            <div class="org-identity-top">
+                ${mark}
+                <div class="org-identity-copy">
+                    <span class="org-identity-label">Organization</span>
+                    <div class="org-identity-name">${showText(name)}</div>
+                    <span class="org-status-badge ${escapeHtml(statusKey)}">${escapeHtml(statusLabel)}</span>
+                </div>
+            </div>
+            <div class="org-identity-description">
+                <span class="org-identity-label">About</span>
+                <p>${description ? escapeHtml(description) : "—"}</p>
             </div>
         </div>`;
 }
@@ -804,20 +811,8 @@ function renderOrganization(data) {
             "Contact Number",
             joinedList(data.orgContactNumber || data.phone, data.orgContactNumbers)
         ),
-        detailRow("fa-fingerprint", "Org ID", showText(orgId)),
+        detailRow("fa-map-marker-alt", "Complete Address", showText(address)),
         detailRow("fa-clock", "Registered At", formatRegisteredAt(data.createdAt)),
-        detailRow(
-            "fa-map-marker-alt",
-            "Complete Address",
-            showText(address),
-            { fullWidth: true }
-        ),
-        detailRow(
-            "fa-align-left",
-            "Description",
-            showText(data.orgDescription),
-            { fullWidth: true }
-        ),
     ].join("");
 
     const representativeRows = [
