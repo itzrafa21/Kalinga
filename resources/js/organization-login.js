@@ -1,7 +1,6 @@
 import { auth } from "./firebase.js";
 import {
     browserLocalPersistence,
-    browserSessionPersistence,
     sendPasswordResetEmail,
     setPersistence,
     signInWithEmailAndPassword,
@@ -165,7 +164,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const loginId = document.getElementById("email").value.trim();
         const password = document.getElementById("password").value;
-        const keepSignedIn = document.getElementById("keepSignedIn")?.checked ?? true;
         const submitBtn = form.querySelector('button[type="submit"]');
 
         if (submitBtn) {
@@ -174,10 +172,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         try {
-            await setPersistence(
-                auth,
-                keepSignedIn ? browserLocalPersistence : browserSessionPersistence
-            );
+            await setPersistence(auth, browserLocalPersistence);
 
             let email = loginId;
             let teamIndex = null;

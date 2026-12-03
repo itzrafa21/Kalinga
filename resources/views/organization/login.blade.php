@@ -182,29 +182,6 @@
       display: block;
     }
 
-    .remember-row {
-      display: flex;
-      align-items: center;
-      gap: 0.55rem;
-      margin: 0.35rem 0 1.15rem;
-      color: #4b5563;
-      font-size: 0.92rem;
-      font-weight: 500;
-      user-select: none;
-    }
-    .remember-row input {
-      width: 1rem;
-      height: 1rem;
-      accent-color: var(--green);
-      cursor: pointer;
-    }
-    .remember-row label {
-      margin: 0;
-      font-weight: 500;
-      color: #4b5563;
-      cursor: pointer;
-    }
-
     .btn-auth {
       width: 100%;
       height: 50px;
@@ -412,11 +389,6 @@
                 </svg>
               </button>
             </div>
-          </div>
-
-          <div class="remember-row">
-            <input type="checkbox" id="keepSignedIn" checked>
-            <label for="keepSignedIn">Keep me signed in</label>
           </div>
 
           <button type="submit" class="btn-auth">Log in</button>
