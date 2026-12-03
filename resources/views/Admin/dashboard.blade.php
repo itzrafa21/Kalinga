@@ -64,26 +64,26 @@
     html[data-admin-tab="campaigns"] .nav-item[data-tab="campaigns"],
     html[data-admin-tab="campaigns"] .nav-item[data-tab="campaigns"]:hover,
     html[data-admin-tab="campaigns"] .nav-item[data-tab="campaigns"]:focus,
-  .stl-badge-count {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 1.25rem;
-    height: 1.25rem;
-    padding: 0 0.35rem;
-    margin-left: 0.35rem;
-    border-radius: 999px;
-    background: #dc2626;
-    color: #fff;
-    font-size: 0.7rem;
-    font-weight: 800;
-  }
-  html[data-admin-tab="settlements"] .nav-item[data-tab="settlements"],
-  html[data-admin-tab="settlements"] .nav-item[data-tab="settlements"]:hover,
-  html[data-admin-tab="settlements"] .nav-item[data-tab="settlements"]:focus {
+    html[data-admin-tab="settlements"] .nav-item[data-tab="settlements"],
+    html[data-admin-tab="settlements"] .nav-item[data-tab="settlements"]:hover,
+    html[data-admin-tab="settlements"] .nav-item[data-tab="settlements"]:focus {
       background: #aaf0ba;
       color: #000;
       font-weight: 500;
+    }
+    .stl-badge-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.25rem;
+      height: 1.25rem;
+      padding: 0 0.35rem;
+      margin-left: 0.35rem;
+      border-radius: 999px;
+      background: #dc2626;
+      color: #fff;
+      font-size: 0.7rem;
+      font-weight: 800;
     }
     .settlement-stats {
       display: grid;
