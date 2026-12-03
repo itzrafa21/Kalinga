@@ -1,5 +1,6 @@
 @php
   $activeAdminNav = $activeAdminNav ?? 'settlements';
+  $pageTitle = $pageTitle ?? 'Settlements';
 @endphp
 <div class="shell">
   <aside class="sidebar">
@@ -31,4 +32,5 @@
     </div>
   </aside>
   <div class="main">
+    @include('partials.admin-topbar', ['pageTitle' => $pageTitle])
     <div class="content">

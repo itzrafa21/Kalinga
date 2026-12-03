@@ -56,11 +56,7 @@
 
   <main class="org-main-content main-content settlement-page" id="mainContent">
     <div class="settlement-page__body">
-      <div class="page-top">
-        <div>
-          <h1>Settlements</h1>
-        </div>
-      </div>
+
 
       <div class="stl-stats-head">
         <a class="stl-btn stl-btn--primary stl-btn--sm" href="/donation/settlements/request">

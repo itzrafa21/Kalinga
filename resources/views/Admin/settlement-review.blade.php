@@ -15,7 +15,10 @@
   @include('partials.admin-settlement-styles')
 </head>
 <body class="admin-app admin-settlements-app" data-settlement-id="{{ $settlementId }}">
-  @include('partials.admin-settlement-shell-start', ['activeAdminNav' => 'settlements'])
+  @include('partials.admin-settlement-shell-start', [
+    'activeAdminNav' => 'settlements',
+    'pageTitle' => 'Review settlement',
+  ])
 
   <div class="stl-toolbar" style="margin-bottom:1rem;">
     <a class="stl-btn stl-btn--secondary" href="/admin/settlements"><i class="bi bi-arrow-left"></i> Back to queue</a>

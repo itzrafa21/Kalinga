@@ -88,7 +88,10 @@
   </style>
 </head>
 <body class="admin-app admin-settlements-app">
-  @include('partials.admin-settlement-shell-start', ['activeAdminNav' => 'settlements'])
+  @include('partials.admin-settlement-shell-start', [
+    'activeAdminNav' => 'settlements',
+    'pageTitle' => 'Settlements',
+  ])
 
   <div id="adminStats" class="stl-stats"></div>
 

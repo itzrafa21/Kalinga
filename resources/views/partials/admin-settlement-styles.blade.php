@@ -111,10 +111,17 @@
   }
   .admin-settlements-app .main {
     flex: 1;
-    overflow-y: auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
     background: #effff4;
   }
   .admin-settlements-app .content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
     padding: 24px;
     background: #effff4;
   }
