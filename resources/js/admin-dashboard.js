@@ -2375,6 +2375,38 @@ function closeMissionApproveSuccessModal() {
         if (e.key === "Escape" && overlay.classList.contains("is-open")) onClose();
     });
 })();
+
+function openCampaignApproveSuccessModal() {
+    const overlay = document.getElementById("campaignApproveSuccessModal");
+    if (!overlay) return;
+    overlay.removeAttribute("hidden");
+    overlay.classList.add("is-open");
+    document.getElementById("campaignApproveSuccessOk")?.focus();
+}
+
+function closeCampaignApproveSuccessModal() {
+    const overlay = document.getElementById("campaignApproveSuccessModal");
+    if (!overlay) return;
+    overlay.setAttribute("hidden", "");
+    overlay.classList.remove("is-open");
+}
+
+(function initCampaignApproveSuccessModal() {
+    const overlay = document.getElementById("campaignApproveSuccessModal");
+    if (!overlay) return;
+
+    const onClose = () => {
+        closeCampaignApproveSuccessModal();
+    };
+
+    document.getElementById("campaignApproveSuccessOk")?.addEventListener("click", onClose);
+    overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) onClose();
+    });
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && overlay.classList.contains("is-open")) onClose();
+    });
+})();
 window.approveMission = async function(missionId) {
     try {
         const submissionRef = doc(db, "mission_submissions", missionId);
@@ -2876,7 +2908,7 @@ window.approveCampaign = async function (campaignId) {
         invalidateAdminCache(ADMIN_CACHE_KEYS.CAMPAIGNS);
         clearAdminTabLoaded("campaigns");
         await loadCampaignsData({ force: true });
-        alert("Campaign approved and published.");
+        openCampaignApproveSuccessModal();
     } catch (error) {
         console.error(error);
         alert("Could not approve campaign.");

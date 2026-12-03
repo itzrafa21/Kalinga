@@ -168,11 +168,12 @@
       font-size: 0.8rem;
     }
     .upload-box input { display: none; }
-    #coverPreview {
-      margin-top: 0.85rem;
+    #coverPreview.cover-preview {
+      margin-top: 0;
       border-radius: 10px;
       overflow: hidden;
       border: 1px solid #dbe3ea;
+      background: #fff;
     }
     #coverPreview img {
       display: block;
@@ -180,6 +181,32 @@
       max-height: 220px;
       object-fit: cover;
     }
+    .cover-preview__actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+      padding: 0.65rem 0.75rem;
+      border-top: 1px solid #e5e7eb;
+      background: #f8fafc;
+    }
+    .cover-preview__actions .btn-replace-cover {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.4rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid #86efac;
+      background: #ecfdf3;
+      color: #166534;
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .cover-preview__actions .btn-replace-cover:hover {
+      background: #dcfce7;
+    }
+    #coverDropzone[hidden] { display: none !important; }
     .amount-wrap {
       display: flex;
       align-items: center;
@@ -637,7 +664,7 @@
                   <span>PNG or JPG · Recommended 1200 × 675 px</span>
                   <input id="coverImage" type="file" accept="image/png,image/jpeg,image/webp">
                 </div>
-                <div id="coverPreview" hidden></div>
+                <div id="coverPreview" class="cover-preview" hidden></div>
               </div>
             </section>
 

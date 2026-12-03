@@ -2,11 +2,11 @@ import { doc, getDoc } from "firebase/firestore";
 
 const HOTLINES_DOC = ["platform_config", "hotlines"];
 
-/** @typedef {{ id: string, label: string, number: string, email: string, active?: boolean, sortOrder?: number }} HotlineContact */
+/** @typedef {{ id: string, label: string, number: string, active?: boolean, sortOrder?: number }} HotlineContact */
 /** @typedef {{ id: string, name: string, location?: string, latitude?: number|null, longitude?: number|null, active?: boolean, sortOrder?: number, numbers: HotlineContact[] }} HotlineEntry */
 
 export function hotlineContactHasValue(entry) {
-    return Boolean(String(entry?.number || "").trim() || String(entry?.email || "").trim());
+    return Boolean(String(entry?.number || "").trim());
 }
 
 /** Avoid Number(null) === 0, which pins maps in the ocean at 0°N 0°E. */
@@ -71,7 +71,6 @@ export function migrateFlatItemsToHotlines(items) {
                     id: `line-${i}`,
                     label: String(item.category || "Main line"),
                     number: String(item.number || ""),
-                    email: String(item.email || "").trim(),
                     active: item.active !== false,
                     sortOrder: 0,
                 },

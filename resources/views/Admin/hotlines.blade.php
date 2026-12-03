@@ -97,26 +97,22 @@
     .section-body { padding: 18px 20px 22px; overflow-y: auto; flex: 1; background: #f8faf9; }
 
     #hotline-categories {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px;
-      align-items: start;
-    }
-    @media (max-width: 980px) {
-      #hotline-categories { grid-template-columns: 1fr; }
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
 
     .hotline-category {
       border: 1px solid #d8e8df;
-      border-radius: 14px;
+      border-radius: 12px;
       background: #ffffff;
-      box-shadow: 0 2px 12px rgba(56, 107, 87, 0.07);
+      box-shadow: 0 1px 4px rgba(56, 107, 87, 0.06);
       overflow: hidden;
       transition: box-shadow 0.2s ease, border-color 0.2s ease;
     }
     .hotline-category:hover {
       border-color: #b7d8c6;
-      box-shadow: 0 6px 20px rgba(56, 107, 87, 0.11);
+      box-shadow: 0 3px 12px rgba(56, 107, 87, 0.1);
     }
     .category-head {
       display: flex; align-items: flex-start; justify-content: space-between;
@@ -179,10 +175,8 @@
       display: inline-block;
     }
     a.number-value:hover { text-decoration: underline; color: #14532d; }
-    a.number-email { font-size: 12px; font-weight: 600; color: #2563eb; }
-    a.number-email:hover { color: #1d4ed8; }
     .number-missing { font-size: 12px; font-weight: 500; color: var(--color-muted); }
-    .num-label-in, .num-value-in, .num-email-in {
+    .num-label-in, .num-value-in {
       display: block; width: 100%; max-width: 280px;
       height: 32px; padding: 0 10px; margin-bottom: 6px;
       font-size: 12px; border: 1px solid #cbd5e1; border-radius: 8px;
@@ -358,7 +352,7 @@
             <div class="section-title" id="hotlines-heading">
               <i class="ti ti-phone-call" aria-hidden="true"></i> Hotline directory
             </div>
-            <p class="section-desc">Add an organization with phone, email, and a map pin ? each contact needs both a number and an email</p>
+            <p class="section-desc">Add an organization with a phone number and a map pin</p>
           </div>
           <div class="section-head-actions">
             <input
@@ -382,7 +376,6 @@
               </div>
               <div class="add-row">
                 <input id="nc-phone" type="text" placeholder="Phone number" aria-label="Phone number" />
-                <input id="nc-email" type="email" placeholder="Email" aria-label="Email" required />
               </div>
               <div class="hotline-map-block">
                 <div class="hotline-map-title"><i class="ti ti-map-pin" aria-hidden="true"></i> Pin location</div>
@@ -411,12 +404,12 @@
             </div>
           </div>
           <div id="hotline-empty" class="hotline-empty" hidden>
-            No organizations yet. Add one with a phone number, email, and map pin.
+            No organizations yet. Add one with a phone number and map pin.
           </div>
           <div id="hotline-categories"></div>
           <p class="info-hint">
             <i class="ti ti-info-circle" aria-hidden="true"></i>
-            Each card is one agency or organization. Use <strong>Add Emergency Hotline</strong> to set phone, email, and map pin together. You can still add more contacts later. Hidden organizations or contacts are not shown to volunteers.
+            Each row is one agency or organization. Use <strong>Add Emergency Hotline</strong> to set phone and map pin together. You can still add more contacts later. Hidden organizations or contacts are not shown to volunteers.
           </p>
         </div>
       </section>

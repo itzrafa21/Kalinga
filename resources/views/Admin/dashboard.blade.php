@@ -1128,6 +1128,29 @@
   </div>
 </div>
 
+<!-- Campaign approve success modal -->
+<div
+  id="campaignApproveSuccessModal"
+  class="success-modal-overlay"
+  hidden
+  aria-modal="true"
+  role="dialog"
+  aria-labelledby="campaignApproveSuccessTitle"
+>
+  <div class="success-modal" role="document">
+    <div class="success-modal-icon" aria-hidden="true">
+      <i class="ti ti-circle-check"></i>
+    </div>
+    <h2 id="campaignApproveSuccessTitle">Campaign approved</h2>
+    <p class="success-modal-message">
+      The campaign was approved and published. Donors can now contribute to it.
+    </p>
+    <div class="success-modal-actions">
+      <button type="button" class="success-modal-confirm" id="campaignApproveSuccessOk">OK</button>
+    </div>
+  </div>
+</div>
+
 <!-- Organization verify success modal -->
 <div
   id="orgVerifySuccessModal"

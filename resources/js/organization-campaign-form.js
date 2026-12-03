@@ -403,13 +403,25 @@ function updateLivePreview() {
 function setCoverPreview(url) {
     coverImageUrl = url || "";
     const preview = document.getElementById("coverPreview");
+    const dropzone = document.getElementById("coverDropzone");
     if (preview) {
         if (coverImageUrl) {
             preview.hidden = false;
-            preview.innerHTML = `<img src="${escapeHtml(coverImageUrl)}" alt="Cover">`;
+            preview.innerHTML = `
+              <img src="${escapeHtml(coverImageUrl)}" alt="Cover">
+              <div class="cover-preview__actions">
+                <button type="button" class="btn-replace-cover" id="replaceCoverBtn">
+                  <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Replace image
+                </button>
+              </div>`;
+            document.getElementById("replaceCoverBtn")?.addEventListener("click", () => {
+                document.getElementById("coverImage")?.click();
+            });
+            if (dropzone) dropzone.hidden = true;
         } else {
             preview.hidden = true;
             preview.innerHTML = "";
+            if (dropzone) dropzone.hidden = false;
         }
     }
     updateLivePreview();

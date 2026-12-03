@@ -29,9 +29,6 @@ const hotlineMapApis = new Map();
 /** @type {{ map: import("mapbox-gl").Map, resize: () => void, restorePin: () => Promise<void> } | null} */
 let createHotlineMapApi = null;
 
-/** @type {IntersectionObserver | null} */
-let hotlineMapObserver = null;
-
 document.addEventListener("DOMContentLoaded", () => {
     checkAdminAuth();
 
@@ -62,7 +59,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const haystack = [
                 cat.name,
                 cat.location,
-                ...(cat.numbers || []).flatMap((n) => [n.label, n.number, n.email]),
+                ...(cat.numbers || []).flatMap((n) => [n.label, n.number]),
             ]
                 .filter(Boolean)
                 .join(" ")
@@ -132,33 +129,12 @@ function telHref(number) {
     return `tel:${String(number).replace(/[^\d+]/g, "")}`;
 }
 
-function mailtoHref(email) {
-    return `mailto:${String(email).trim()}`;
-}
-
-function isValidEmail(email) {
-    const value = String(email || "").trim();
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-}
-
 function contactValueHtml(num) {
-    const parts = [];
     const number = String(num.number || "").trim();
-    const email = String(num.email || "").trim();
     if (number) {
-        parts.push(
-            `<a href="${telHref(number)}" class="number-value">${escapeHtml(number)}</a>`
-        );
+        return `<a href="${telHref(number)}" class="number-value">${escapeHtml(number)}</a>`;
     }
-    if (email) {
-        parts.push(
-            `<a href="${mailtoHref(email)}" class="number-value number-email">${escapeHtml(email)}</a>`
-        );
-    }
-    if (!parts.length) {
-        parts.push(`<span class="number-value number-missing">No contact yet</span>`);
-    }
-    return parts.join("");
+    return `<span class="number-value number-missing">No number yet</span>`;
 }
 
 function sortCategories(categories) {
@@ -200,19 +176,51 @@ function mapFieldIds(categoryId) {
     };
 }
 
-function destroyHotlineMaps() {
-    if (hotlineMapObserver) {
-        hotlineMapObserver.disconnect();
-        hotlineMapObserver = null;
+function destroyHotlineMap(categoryId) {
+    const api = hotlineMapApis.get(categoryId);
+    if (!api) return;
+    try {
+        api.map?.remove();
+    } catch {
+        /* ignore */
     }
-    hotlineMapApis.forEach((api) => {
-        try {
-            api.map?.remove();
-        } catch {
-            /* ignore */
-        }
-    });
-    hotlineMapApis.clear();
+    hotlineMapApis.delete(categoryId);
+}
+
+function destroyHotlineMaps() {
+    Array.from(hotlineMapApis.keys()).forEach((id) => destroyHotlineMap(id));
+}
+
+function categoryMapBlockHtml(cat) {
+    const ids = mapFieldIds(cat.id);
+    const coords = parseHotlineCoords(cat.latitude, cat.longitude);
+    const latValue = coords.latitude != null ? String(coords.latitude) : "";
+    const lngValue = coords.longitude != null ? String(coords.longitude) : "";
+    return `
+    <div class="hotline-map-block" data-edit-map-block hidden>
+      <div class="hotline-map-title"><i class="ti ti-map-pin" aria-hidden="true"></i> Pin location</div>
+      <div class="map-search-wrap">
+        <input
+          type="text"
+          id="${escapeHtml(ids.search)}"
+          class="hotline-map-search"
+          placeholder="Search place, barangay, landmark…"
+          autocomplete="off"
+          aria-label="Search hotline location"
+        />
+        <ul id="${escapeHtml(ids.suggestions)}" class="hotline-map-suggestions" role="listbox" aria-label="Location suggestions"></ul>
+      </div>
+      <input type="hidden" id="${escapeHtml(ids.location)}" value="${escapeHtml(cat.location || "")}" />
+      <input type="hidden" id="${escapeHtml(ids.latitude)}" value="${escapeHtml(latValue)}" />
+      <input type="hidden" id="${escapeHtml(ids.longitude)}" value="${escapeHtml(lngValue)}" />
+      <div class="map-wrap">
+        <div id="${escapeHtml(ids.map)}" class="hotline-map" aria-label="Hotline location map for ${escapeHtml(cat.name)}"></div>
+      </div>
+      <div class="add-category-actions" style="margin-top:10px;border-top:1px solid #eef2f0;padding-top:10px;">
+        <button type="button" class="btn btn-g btn-sm" data-save-category>Save</button>
+        <button type="button" class="btn btn-sm" data-cancel-category>Cancel</button>
+      </div>
+    </div>`;
 }
 
 function syncCategoryLocationFromInputs(categoryId) {
@@ -290,35 +298,6 @@ async function initSingleHotlineMap(categoryId) {
     });
 }
 
-function scheduleHotlineMaps() {
-    if (hotlineMapObserver) {
-        hotlineMapObserver.disconnect();
-        hotlineMapObserver = null;
-    }
-
-    const maps = hotlineCategories
-        .map((cat) => document.getElementById(mapFieldIds(cat.id).map))
-        .filter(Boolean);
-    if (!maps.length) return;
-
-    hotlineMapObserver = new IntersectionObserver(
-        (entries) => {
-            entries.forEach((entry) => {
-                if (!entry.isIntersecting) return;
-                const categoryId = entry.target
-                    .closest("[data-category-id]")
-                    ?.getAttribute("data-category-id");
-                if (!categoryId) return;
-                hotlineMapObserver?.unobserve(entry.target);
-                void initSingleHotlineMap(categoryId);
-            });
-        },
-        { rootMargin: "120px 0px", threshold: 0.01 }
-    );
-
-    maps.forEach((el) => hotlineMapObserver.observe(el));
-}
-
 function createCategoryCardElement(cat) {
     const isActive = cat.active !== false;
     const numbers = cat.numbers || [];
@@ -327,15 +306,10 @@ function createCategoryCardElement(cat) {
     card.id = "cat-" + cat.id;
     card.dataset.categoryId = cat.id;
 
-    const ids = mapFieldIds(cat.id);
-    const coords = parseHotlineCoords(cat.latitude, cat.longitude);
-    const latValue = coords.latitude != null ? String(coords.latitude) : "";
-    const lngValue = coords.longitude != null ? String(coords.longitude) : "";
-
     const numbersHtml =
         numbers.length > 0
             ? numbers.map((n) => createNumberRowHtml(cat.id, n)).join("")
-            : `<p class="numbers-empty">No contacts yet. Add a phone number and email for this organization.</p>`;
+            : `<p class="numbers-empty">No contacts yet. Add a phone number for this organization.</p>`;
 
     card.innerHTML = `
     <header class="category-head">
@@ -350,26 +324,6 @@ function createCategoryCardElement(cat) {
         <button type="button" class="btn btn-r btn-sm" data-remove-category aria-label="Remove organization"><i class="ti ti-trash" style="font-size:12px"></i></button>
       </div>
     </header>
-    <div class="hotline-map-block">
-      <div class="hotline-map-title"><i class="ti ti-map-pin" aria-hidden="true"></i> Pin location</div>
-      <div class="map-search-wrap">
-        <input
-          type="text"
-          id="${escapeHtml(ids.search)}"
-          class="hotline-map-search"
-          placeholder="Search place, barangay, landmark…"
-          autocomplete="off"
-          aria-label="Search hotline location"
-        />
-        <ul id="${escapeHtml(ids.suggestions)}" class="hotline-map-suggestions" role="listbox" aria-label="Location suggestions"></ul>
-      </div>
-      <input type="hidden" id="${escapeHtml(ids.location)}" value="${escapeHtml(cat.location || "")}" />
-      <input type="hidden" id="${escapeHtml(ids.latitude)}" value="${escapeHtml(latValue)}" />
-      <input type="hidden" id="${escapeHtml(ids.longitude)}" value="${escapeHtml(lngValue)}" />
-      <div class="map-wrap">
-        <div id="${escapeHtml(ids.map)}" class="hotline-map" aria-label="Hotline location map for ${escapeHtml(cat.name)}"></div>
-      </div>
-    </div>
     <div class="numbers-block">
       <div class="numbers-head">
         <span class="numbers-title">Contacts</span>
@@ -382,7 +336,6 @@ function createCategoryCardElement(cat) {
         <div class="add-row">
           <input type="text" class="an-label" placeholder="Label (e.g. Operations Center)" aria-label="Contact label" />
           <input type="text" class="an-number" placeholder="Phone number" aria-label="Phone number" />
-          <input type="email" class="an-email" placeholder="Email" aria-label="Email" required />
           <button type="button" class="btn btn-g btn-sm" data-confirm-add-number>Add</button>
           <button type="button" class="btn btn-sm" data-cancel-add-number>Cancel</button>
         </div>
@@ -411,7 +364,6 @@ function renderHotlineCategories(categories) {
     }
 
     bindAllCategoryCards();
-    scheduleHotlineMaps();
 }
 
 function getCategoryById(id) {
@@ -541,7 +493,7 @@ function hideAddCategoryForm() {
     destroyCreateHotlineMap();
     const form = document.getElementById("add-category-form");
     if (form) form.hidden = true;
-    ["nc-name", "nc-label", "nc-phone", "nc-email", "nc-search", "nc-location", "nc-lat", "nc-lng"].forEach(
+    ["nc-name", "nc-label", "nc-phone", "nc-search", "nc-location", "nc-lat", "nc-lng"].forEach(
         (id) => {
             const el = document.getElementById(id);
             if (el) el.value = "";
@@ -554,7 +506,6 @@ function addCategoryFromForm() {
     const label =
         document.getElementById("nc-label")?.value.trim() || "Main line";
     const phone = document.getElementById("nc-phone")?.value.trim() || "";
-    const email = document.getElementById("nc-email")?.value.trim() || "";
     const location = document.getElementById("nc-location")?.value.trim() || "";
     const coords = parseHotlineCoords(
         document.getElementById("nc-lat")?.value,
@@ -567,14 +518,6 @@ function addCategoryFromForm() {
     }
     if (!phone) {
         alert("Phone number is required.");
-        return;
-    }
-    if (!email) {
-        alert("Email is required.");
-        return;
-    }
-    if (!isValidEmail(email)) {
-        alert("Enter a valid email address.");
         return;
     }
     if (coords.latitude == null || coords.longitude == null) {
@@ -597,7 +540,6 @@ function addCategoryFromForm() {
                 id: contactId,
                 label,
                 number: phone,
-                email,
                 active: true,
                 sortOrder: 0,
             },
@@ -631,17 +573,37 @@ function startCategoryEdit(categoryId) {
     if (!headText) return;
 
     headText.innerHTML = `
-      <input type="text" class="cat-name-in" value="${escapeHtml(cat.name)}" aria-label="Organization name" />
-      <input type="text" class="cat-location-in" value="${escapeHtml(cat.location || cat.description || "")}" placeholder="Location (e.g. Metro Manila)" aria-label="Location" />`;
+      <input type="text" class="cat-name-in" value="${escapeHtml(cat.name)}" aria-label="Organization name" />`;
+
+    let mapBlock = card.querySelector("[data-edit-map-block]");
+    if (!mapBlock) {
+        card
+            .querySelector(".category-head")
+            ?.insertAdjacentHTML("afterend", categoryMapBlockHtml(cat));
+        mapBlock = card.querySelector("[data-edit-map-block]");
+    }
+    if (mapBlock) mapBlock.hidden = false;
 
     card.classList.add("is-editing-cat");
     const cfgRight = card.querySelector(".category-head .cfg-right");
     if (cfgRight) cfgRight.hidden = true;
-    const btn = card.querySelector("[data-edit-category]");
-    if (btn) {
-        btn.innerHTML = '<i class="ti ti-check" style="font-size:12px"></i>';
-    }
+
+    mapBlock
+        ?.querySelector("[data-save-category]")
+        ?.addEventListener("click", () => saveCategoryEdit(categoryId));
+    mapBlock
+        ?.querySelector("[data-cancel-category]")
+        ?.addEventListener("click", () => cancelCategoryEdit(categoryId));
+
     card.querySelector(".cat-name-in")?.focus();
+    requestAnimationFrame(() => {
+        void initSingleHotlineMap(categoryId);
+    });
+}
+
+function cancelCategoryEdit(categoryId) {
+    destroyHotlineMap(categoryId);
+    renderHotlineCategories(hotlineCategories);
 }
 
 function saveCategoryEdit(categoryId) {
@@ -650,15 +612,28 @@ function saveCategoryEdit(categoryId) {
     if (!card || !cat) return;
 
     const name = card.querySelector(".cat-name-in")?.value.trim();
-    const location = card.querySelector(".cat-location-in")?.value.trim() || "";
     if (!name) {
         alert("Organization name is required.");
         return;
     }
 
+    const ids = mapFieldIds(categoryId);
+    const location = document.getElementById(ids.location)?.value.trim() || "";
+    const coords = parseHotlineCoords(
+        document.getElementById(ids.latitude)?.value,
+        document.getElementById(ids.longitude)?.value
+    );
+    if (coords.latitude == null || coords.longitude == null) {
+        alert("Pin the hotline location on the map.");
+        return;
+    }
+
     cat.name = name;
     cat.location = location;
+    cat.latitude = coords.latitude;
+    cat.longitude = coords.longitude;
     delete cat.description;
+    destroyHotlineMap(categoryId);
     renderHotlineCategories(hotlineCategories);
     persistHotlines();
     flashSaved();
@@ -667,8 +642,8 @@ function saveCategoryEdit(categoryId) {
 function toggleCategoryEdit(categoryId) {
     const card = document.getElementById("cat-" + categoryId);
     if (!card) return;
-    if (card.classList.contains("is-editing-cat")) saveCategoryEdit(categoryId);
-    else startCategoryEdit(categoryId);
+    if (card.classList.contains("is-editing-cat")) return;
+    startCategoryEdit(categoryId);
 }
 
 function showAddNumberForm(card) {
@@ -685,29 +660,18 @@ function hideAddNumberForm(card) {
     form.hidden = true;
     form.querySelector(".an-label").value = "";
     form.querySelector(".an-number").value = "";
-    const emailIn = form.querySelector(".an-email");
-    if (emailIn) emailIn.value = "";
 }
 
 function confirmAddNumber(card, categoryId) {
     const form = card.querySelector("[data-add-number-form]");
     const label = form?.querySelector(".an-label")?.value.trim();
     const number = form?.querySelector(".an-number")?.value.trim() || "";
-    const email = form?.querySelector(".an-email")?.value.trim() || "";
     if (!label) {
         alert("Label is required.");
         return;
     }
     if (!number) {
         alert("Phone number is required.");
-        return;
-    }
-    if (!email) {
-        alert("Email is required.");
-        return;
-    }
-    if (!isValidEmail(email)) {
-        alert("Enter a valid email address.");
         return;
     }
     const cat = getCategoryById(categoryId);
@@ -717,7 +681,6 @@ function confirmAddNumber(card, categoryId) {
         id: uniqueNumberId(cat, slugId(label)),
         label,
         number,
-        email,
         active: true,
         sortOrder: cat.numbers.length,
     });
@@ -746,8 +709,7 @@ function startNumberEdit(categoryId, numberId) {
 
     row.querySelector(".number-main").innerHTML = `
       <input type="text" class="num-label-in" value="${escapeHtml(num.label)}" aria-label="Label" />
-      <input type="text" class="num-value-in" value="${escapeHtml(num.number || "")}" aria-label="Phone number" placeholder="Phone number" />
-      <input type="email" class="num-email-in" value="${escapeHtml(num.email || "")}" aria-label="Email" placeholder="Email" required />`;
+      <input type="text" class="num-value-in" value="${escapeHtml(num.number || "")}" aria-label="Phone number" placeholder="Phone number" />`;
     row.classList.add("is-editing-num");
     const btn = row.querySelector("[data-edit-number]");
     if (btn) btn.innerHTML = '<i class="ti ti-check" style="font-size:12px"></i>';
@@ -764,7 +726,6 @@ function saveNumberEdit(categoryId, numberId) {
 
     const label = row.querySelector(".num-label-in")?.value.trim();
     const number = row.querySelector(".num-value-in")?.value.trim() || "";
-    const email = row.querySelector(".num-email-in")?.value.trim() || "";
     if (!label) {
         alert("Label is required.");
         return;
@@ -773,17 +734,9 @@ function saveNumberEdit(categoryId, numberId) {
         alert("Phone number is required.");
         return;
     }
-    if (!email) {
-        alert("Email is required.");
-        return;
-    }
-    if (!isValidEmail(email)) {
-        alert("Enter a valid email address.");
-        return;
-    }
     num.label = label;
     num.number = number;
-    num.email = email;
+    delete num.email;
     renderHotlineCategories(hotlineCategories);
     persistHotlines();
     flashSaved();
@@ -808,12 +761,14 @@ function normalizeCategory(cat, i) {
         longitude: coords.longitude,
         sortOrder: i,
         numbers: (cat.numbers || [])
-            .map((num, j) => ({
-                ...num,
-                number: String(num.number || "").trim(),
-                email: String(num.email || "").trim(),
-                sortOrder: j,
-            }))
+            .map((num, j) => {
+                const { email: _email, ...rest } = num;
+                return {
+                    ...rest,
+                    number: String(num.number || "").trim(),
+                    sortOrder: j,
+                };
+            })
             .filter(hotlineContactHasValue),
     };
 }
