@@ -335,6 +335,63 @@
     min-height: 1.1rem;
   }
 
+  .admin-settlements-app .stl-board-col--pending {
+    background: #fffbeb;
+    border-color: #f59e0b;
+  }
+  .admin-settlements-app .stl-board-col--pending h3 { color: #92400e; }
+  .admin-settlements-app .stl-board-col--pending .stl-board-dot { background: #f59e0b; }
+  .admin-settlements-app .stl-board-col--pending .stl-board-card {
+    border-color: #fcd34d;
+    border-left: 3px solid #f59e0b;
+  }
+
+  .admin-settlements-app .stl-board-col--approved {
+    background: #eff6ff;
+    border-color: #3b82f6;
+  }
+  .admin-settlements-app .stl-board-col--approved h3 { color: #1e40af; }
+  .admin-settlements-app .stl-board-col--approved .stl-board-dot { background: #3b82f6; }
+  .admin-settlements-app .stl-board-col--approved .stl-board-card {
+    border-color: #93c5fd;
+    border-left: 3px solid #3b82f6;
+  }
+
+  .admin-settlements-app .stl-board-col--sent {
+    background: #f0fdf4;
+    border-color: #22c55e;
+  }
+  .admin-settlements-app .stl-board-col--sent h3 { color: #166534; }
+  .admin-settlements-app .stl-board-col--sent .stl-board-dot { background: #22c55e; }
+  .admin-settlements-app .stl-board-col--sent .stl-board-card {
+    border-color: #86efac;
+    border-left: 3px solid #22c55e;
+  }
+
+  .admin-settlements-app .stl-board-col--rejected {
+    background: #fef2f2;
+    border-color: #ef4444;
+  }
+  .admin-settlements-app .stl-board-col--rejected h3 { color: #991b1b; }
+  .admin-settlements-app .stl-board-col--rejected .stl-board-dot { background: #ef4444; }
+  .admin-settlements-app .stl-board-col--rejected .stl-board-card {
+    border-color: #fca5a5;
+    border-left: 3px solid #ef4444;
+  }
+
+  .admin-settlements-app .stl-board-dot {
+    display: inline-block;
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 999px;
+    margin-right: 0.4rem;
+    vertical-align: middle;
+  }
+  .admin-settlements-app .stl-board-empty {
+    color: #94a3b8;
+    font-size: 0.82rem;
+  }
+
   .admin-settlements-app .stl-board {
     display: grid;
     grid-template-columns: repeat(4, minmax(180px, 1fr));
@@ -357,11 +414,19 @@
     font-weight: var(--stl-fw-stat-label);
   }
   .admin-settlements-app .stl-board-card {
-    background: #f8fafc;
+    display: block;
+    text-decoration: none;
+    color: inherit;
+    background: #fff;
     border: 1px solid #e5e7eb;
     border-radius: 8px;
     padding: 0.7rem;
     margin-bottom: 0.55rem;
+    transition: box-shadow 0.12s ease, transform 0.12s ease;
+  }
+  .admin-settlements-app .stl-board-card:hover {
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    transform: translateY(-1px);
   }
   .admin-settlements-app .stl-board-card strong {
     display: block;
