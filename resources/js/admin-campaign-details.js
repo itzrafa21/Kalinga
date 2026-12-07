@@ -138,8 +138,8 @@ function renderCampaign(c) {
     if (actions) {
         actions.innerHTML =
             status === CAMPAIGN_STATUS.PENDING
-                ? `<button type="button" class="org-action org-action--approve" id="campaignApproveBtn"><i class="fas fa-check"></i> Approve</button>
-                   <button type="button" class="org-action org-action--reject" id="campaignRejectBtn"><i class="fas fa-times"></i> Reject</button>`
+                ? `<button type="button" class="org-action org-action--reject" id="campaignRejectBtn"><i class="fas fa-times"></i> Reject</button>
+                   <button type="button" class="org-action org-action--verify" id="campaignApproveBtn"><i class="fas fa-check"></i> Approve</button>`
                 : "";
         document.getElementById("campaignApproveBtn")?.addEventListener("click", approveCampaign);
         document.getElementById("campaignRejectBtn")?.addEventListener("click", openRejectModal);

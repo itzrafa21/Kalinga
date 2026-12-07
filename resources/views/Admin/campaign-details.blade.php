@@ -194,24 +194,37 @@
     }
     .org-page__actions { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
     .org-action {
-      border: none;
       border-radius: 8px;
-      padding: 0.55rem 1.2rem;
-      font-size: 0.9rem;
+      padding: 0.65rem 1.15rem;
       font-weight: 600;
+      font-size: 0.9rem;
       cursor: pointer;
+      font-family: inherit;
       display: inline-flex;
       align-items: center;
-      gap: 0.45rem;
+      gap: 0.4rem;
       text-decoration: none;
-      font-family: inherit;
     }
-    .org-action--approve { background: #275735; color: #fff; }
-    .org-action--approve:hover { background: #1e4529; color: #fff; }
-    .org-action--reject { background: #ef4444; color: #fff; }
-    .org-action--reject:hover { background: #dc2626; color: #fff; }
-    .org-action--back { background: #f1f5f9; color: #334155; margin-left: auto; }
-    .org-action--back:hover { background: #e2e8f0; color: #0f172a; }
+    .org-action--reject {
+      background: #fff;
+      color: #dc2626;
+      border: 1px solid #fca5a5;
+    }
+    .org-action--reject:hover { background: #fef2f2; }
+    .org-action--verify {
+      background: #16a34a;
+      color: #fff;
+      border: none;
+    }
+    .org-action--verify:hover { background: #15803d; }
+    .org-action--back {
+      background: #16a34a;
+      color: #fff;
+      border: none;
+      padding: 0.65rem 2.5rem;
+    }
+    .org-action--back:hover { background: #15803d; color: #fff; }
+    .org-action:disabled { opacity: 0.6; cursor: not-allowed; }
     .reject-modal-overlay, .success-modal-overlay {
       position: fixed;
       inset: 0;

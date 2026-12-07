@@ -35,6 +35,7 @@ let requestRows = [];
 let accountRows = [];
 let campaignById = new Map();
 let activeRequestId = "";
+let activeAccountPath = "";
 
 function setText(id, value) {
     const el = document.getElementById(id);
@@ -192,9 +193,7 @@ function paintRequestsTable() {
         <td>${escapeHtml(row.purpose || "—")}</td>
         <td>${available == null ? "—" : escapeHtml(formatCentavos(available))}</td>
         <td class="text-nowrap">
-          <button type="button" class="btn btn-sm btn-admin" data-review-request="${escapeHtml(row.id)}">
-            View
-          </button>
+          <button type="button" class="btn btn-sm btn-outline-info" data-review-request="${escapeHtml(row.id)}">View</button>
         </td>
       </tr>`;
         })
@@ -223,8 +222,7 @@ function paintAccountsTable() {
         <td>${escapeHtml(String(row.accountType || "bank"))}</td>
         <td>${proof}</td>
         <td class="text-nowrap">
-          <button type="button" class="btn btn-sm btn-success me-1" data-verify-account="${escapeHtml(row.path)}">Verify</button>
-          <button type="button" class="btn btn-sm btn-outline-danger" data-reject-account="${escapeHtml(row.path)}">Reject</button>
+          <button type="button" class="btn btn-sm btn-outline-info" data-view-account="${escapeHtml(row.path)}">View</button>
         </td>
       </tr>`;
         })
@@ -292,6 +290,31 @@ function closeReviewModal() {
     const modal = document.getElementById("settlementReviewModal");
     if (modal) modal.hidden = true;
     activeRequestId = "";
+}
+
+function openAccountReviewModal(path) {
+    const row = accountRows.find((r) => r.path === path);
+    const modal = document.getElementById("receivingAccountReviewModal");
+    if (!row || !modal) return;
+    activeAccountPath = path;
+    setText("reviewAccountOrg", row.orgId || "—");
+    setText("reviewAccountInstitution", row.institution || "—");
+    setText("reviewAccountName", row.accountName || "—");
+    setText("reviewAccountNumber", maskAccountNumber(row.accountNumber));
+    setText("reviewAccountType", String(row.accountType || "bank"));
+    const proofEl = document.getElementById("reviewAccountProof");
+    if (proofEl) {
+        proofEl.innerHTML = row.proof?.url
+            ? `<a href="${escapeHtml(row.proof.url)}" target="_blank" rel="noopener">View proof</a>`
+            : "—";
+    }
+    modal.hidden = false;
+}
+
+function closeAccountReviewModal() {
+    const modal = document.getElementById("receivingAccountReviewModal");
+    if (modal) modal.hidden = true;
+    activeAccountPath = "";
 }
 
 async function updateRequestStatus(nextStatus, extra = {}) {
@@ -456,6 +479,7 @@ async function verifyAccount(path, approve) {
             verifiedByEmail: approve ? auth.currentUser?.email || "" : "",
             updatedAt: serverTimestamp(),
         });
+        closeAccountReviewModal();
         await refreshAdminSettlementWorkflow({ campaigns: [...campaignById.values()] });
     } catch (error) {
         console.error(error);
@@ -498,13 +522,9 @@ export function wireAdminSettlementWorkflow({ onNeedsCampaignReload } = {}) {
     document
         .getElementById("receivingAccountsPendingBody")
         ?.addEventListener("click", (event) => {
-            const verify = event.target.closest("[data-verify-account]");
-            const reject = event.target.closest("[data-reject-account]");
-            if (verify) {
-                void verifyAccount(verify.getAttribute("data-verify-account") || "", true);
-            } else if (reject) {
-                void verifyAccount(reject.getAttribute("data-reject-account") || "", false);
-            }
+            const view = event.target.closest("[data-view-account]");
+            if (!view) return;
+            openAccountReviewModal(view.getAttribute("data-view-account") || "");
         });
 
     document
@@ -513,6 +533,24 @@ export function wireAdminSettlementWorkflow({ onNeedsCampaignReload } = {}) {
     document.getElementById("settlementReviewModal")?.addEventListener("click", (e) => {
         if (e.target?.id === "settlementReviewModal") closeReviewModal();
     });
+    document
+        .getElementById("receivingAccountReviewCancel")
+        ?.addEventListener("click", closeAccountReviewModal);
+    document
+        .getElementById("receivingAccountReviewModal")
+        ?.addEventListener("click", (e) => {
+            if (e.target?.id === "receivingAccountReviewModal") closeAccountReviewModal();
+        });
+    document
+        .getElementById("receivingAccountVerifyBtn")
+        ?.addEventListener("click", () => {
+            void verifyAccount(activeAccountPath, true);
+        });
+    document
+        .getElementById("receivingAccountRejectBtn")
+        ?.addEventListener("click", () => {
+            void verifyAccount(activeAccountPath, false);
+        });
 
     const bind = (id, status, auditNote) => {
         document.getElementById(id)?.addEventListener("click", () => {

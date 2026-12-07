@@ -1145,23 +1145,6 @@ function renderOrganizationsTable(list) {
             const statusKey = getOrgVerificationKey(org);
             const statusLabel = getOrgVerificationLabel(org);
             const statusClass = orgStatusBadgeClass(statusKey);
-            const verifyBtn =
-                statusKey !== "verified"
-                    ? `<button type="button" class="btn btn-sm btn-success me-1" onclick="approveOrganization('${org.id}')">
-                            <i class="ti ti-check"></i> Verify
-                       </button>`
-                    : "";
-            const rejectOrDeactivateBtn =
-                statusKey === "pending"
-                    ? `<button type="button" class="btn btn-sm btn-outline-danger me-1" onclick="rejectOrganization('${org.id}')">
-                            <i class="ti ti-x"></i> Reject
-                       </button>`
-                    : statusKey === "verified"
-                      ? `<button type="button" class="btn btn-sm btn-outline-danger me-1" onclick="deactivateOrganization('${org.id}')">
-                            <i class="ti ti-ban"></i> Deactivate
-                       </button>`
-                      : "";
-
             return `
                 <tr data-org-status="${statusKey}">
                     <td class="text-nowrap">${renderAdminCreatedAtCell(org.createdAt || org.registeredAt || org.submittedAt)}</td>
@@ -1171,11 +1154,7 @@ function renderOrganizationsTable(list) {
                     <td>${escapeHtml(location)}</td>
                     <td><span class="badge ${statusClass}">${escapeHtml(statusLabel)}</span></td>
                     <td class="text-nowrap">
-                        ${verifyBtn}
-                        ${rejectOrDeactivateBtn}
-                        <a class="btn btn-sm btn-outline-info" href="/admin/organizations/${encodeURIComponent(org.id)}">
-                            View
-                        </a>
+                        <a class="btn btn-sm btn-outline-info" href="/admin/organizations/${encodeURIComponent(org.id)}" title="View organization">View</a>
                     </td>
                 </tr>`;
         })
@@ -1385,17 +1364,7 @@ function renderAdminMissionsTable(missions) {
                     <td>${mission.location || "Not specified"}</td>
                     <td><span class="badge ${statusBadge}">${mission.status || "pending"}</span></td>
                     <td>
-                        ${normalizedStatus === "pending" ? `
-                            <button class="btn btn-sm btn-success me-1" onclick="approveMission('${mission.id}')" title="Approve Mission">
-                                <i class="ti ti-check"></i> Approve
-                            </button>
-                            <button class="btn btn-sm btn-danger me-1" onclick="rejectMission('${mission.id}')" title="Reject Mission">
-                                <i class="ti ti-x"></i> Reject
-                            </button>
-                        ` : ""}
-                        <a class="btn btn-sm btn-outline-info" href="/admin/missions/${encodeURIComponent(mission.id)}${mission.orgId ? `?orgId=${encodeURIComponent(mission.orgId)}` : ""}" title="View Details">
-                            View
-                        </a>
+                        <a class="btn btn-sm btn-outline-info" href="/admin/missions/${encodeURIComponent(mission.id)}${mission.orgId ? `?orgId=${encodeURIComponent(mission.orgId)}` : ""}" title="View mission">View</a>
                     </td>
                 </tr>
             `;
@@ -2074,10 +2043,8 @@ function renderVolunteersTable(volunteers) {
             <td>${hoursLabel}</td>
             <td><span class="badge bg-warning text-dark">${escapeHtml(volunteer.level)}</span></td>
             <td><span class="badge ${statusClass}">${escapeHtml(status)}</span></td>
-            <td>
-                <a class="btn btn-sm btn-admin" href="/admin/volunteers/${encodeURIComponent(volunteer.id)}" title="View volunteer">
-                    <i class="ti ti-eye"></i>
-                </a>
+            <td class="text-nowrap">
+                <a class="btn btn-sm btn-outline-info" href="/admin/volunteers/${encodeURIComponent(volunteer.id)}" title="View volunteer">View</a>
             </td>
         </tr>`;
         })
@@ -2763,15 +2730,7 @@ function renderCampaignsTable(list) {
     tbody.innerHTML = sortedCampaigns
         .map((c) => {
             const status = String(c.status || "draft");
-            const viewBtn = `<a class="btn btn-sm btn-outline-primary me-1" href="/admin/campaigns/${encodeURIComponent(c.id)}" title="View Campaign">View</a>`;
-            const approveBtn =
-                status === CAMPAIGN_STATUS.PENDING
-                    ? `<button type="button" class="btn btn-sm btn-success me-1" onclick="approveCampaign('${c.id}')"><i class="ti ti-check"></i> Approve</button>`
-                    : "";
-            const rejectBtn =
-                status === CAMPAIGN_STATUS.PENDING
-                    ? `<button type="button" class="btn btn-sm btn-outline-danger me-1" onclick="rejectCampaign('${c.id}')"><i class="ti ti-x"></i> Reject</button>`
-                    : "";
+            const viewBtn = `<a class="btn btn-sm btn-outline-info" href="/admin/campaigns/${encodeURIComponent(c.id)}" title="View campaign">View</a>`;
             return `<tr>
         <td class="text-nowrap">${renderAdminCreatedAtCell(c.createdAt || c.submittedAt || c.publishedAt)}</td>
         <td>
@@ -2796,7 +2755,7 @@ function renderCampaignsTable(list) {
         <td class="text-nowrap">${escapeHtml(c.startDate || "—")}</td>
         <td class="text-nowrap">${escapeHtml(c.endDate || "—")}</td>
         <td><span class="badge ${status === "published" ? "bg-success" : status === "pending_approval" ? "bg-warning text-dark" : status === "rejected" ? "bg-danger" : "bg-secondary"}">${escapeHtml(campaignStatusLabel(status))}</span></td>
-        <td class="text-nowrap">${viewBtn}${approveBtn}${rejectBtn}</td>
+        <td class="text-nowrap">${viewBtn}</td>
       </tr>`;
         })
         .join("");
@@ -2879,12 +2838,7 @@ window.viewCampaign = async function (campaignId) {
     `;
 
     if (footerEl) {
-        const pendingActions =
-            status === CAMPAIGN_STATUS.PENDING
-                ? `<button type="button" class="btn btn-sm btn-success me-2" onclick="closeAdminCampaignModal(); approveCampaign('${c.id}')"><i class="ti ti-check"></i> Approve</button>
-                   <button type="button" class="btn btn-sm btn-outline-danger me-2" onclick="closeAdminCampaignModal(); rejectCampaign('${c.id}')"><i class="ti ti-x"></i> Reject</button>`
-                : "";
-        footerEl.innerHTML = `${pendingActions}<button type="button" class="org-details-modal__close-btn" onclick="closeAdminCampaignModal()">Close</button>`;
+        footerEl.innerHTML = `<button type="button" class="org-details-modal__close-btn" onclick="closeAdminCampaignModal()">Close</button>`;
     }
 
     if (backdrop) backdrop.hidden = false;

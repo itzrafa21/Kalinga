@@ -631,6 +631,31 @@
       padding: 8px 16px; font-weight: 500;
     }
     .btn-admin:hover { background: #15803d; transform: none; box-shadow: none; }
+    .org-action {
+      border-radius: 8px;
+      padding: 0.55rem 1rem;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      text-decoration: none;
+    }
+    .org-action--reject {
+      background: #fff;
+      color: #dc2626;
+      border: 1px solid #fca5a5;
+    }
+    .org-action--reject:hover { background: #fef2f2; }
+    .org-action--verify {
+      background: #16a34a;
+      color: #fff;
+      border: none;
+    }
+    .org-action--verify:hover { background: #15803d; }
+    .org-action:disabled { opacity: 0.6; cursor: not-allowed; }
   </style>
 </head>
 <body class="admin-app">
@@ -1336,10 +1361,29 @@
       <button type="button" class="btn btn-sm btn-outline-secondary" id="reviewMarkUnderReview">Under review</button>
       <button type="button" class="btn btn-sm btn-outline-warning" id="reviewNeedsRevision">Needs revision</button>
       <button type="button" class="btn btn-sm btn-outline-dark" id="reviewOnHold">On hold</button>
-      <button type="button" class="btn btn-sm btn-outline-danger" id="reviewReject">Reject</button>
-      <button type="button" class="btn btn-sm btn-outline-primary" id="reviewApprove">Approve</button>
-      <button type="button" class="btn btn-sm btn-outline-info" id="reviewProcessing">Processing</button>
-      <button type="button" class="btn btn-sm btn-success" id="reviewConfirmTransfer">Confirm transfer</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="reviewProcessing">Processing</button>
+      <button type="button" class="org-action org-action--reject" id="reviewReject"><i class="ti ti-x"></i> Reject</button>
+      <button type="button" class="org-action org-action--verify" id="reviewApprove"><i class="ti ti-check"></i> Approve</button>
+      <button type="button" class="org-action org-action--verify" id="reviewConfirmTransfer"><i class="ti ti-check"></i> Confirm transfer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Receiving account review modal -->
+<div id="receivingAccountReviewModal" class="reject-modal-overlay" hidden>
+  <div class="reject-modal" style="max-width:520px;" role="dialog" aria-modal="true" aria-labelledby="receivingAccountReviewTitle">
+    <h2 id="receivingAccountReviewTitle">Review receiving account</h2>
+    <p class="reject-modal-help">Verify account details and proof before approving payouts to this organization.</p>
+    <div class="mb-2"><strong>Organization ID:</strong> <span id="reviewAccountOrg">—</span></div>
+    <div class="mb-2"><strong>Institution:</strong> <span id="reviewAccountInstitution">—</span></div>
+    <div class="mb-2"><strong>Account name:</strong> <span id="reviewAccountName">—</span></div>
+    <div class="mb-2"><strong>Account number:</strong> <span id="reviewAccountNumber">—</span></div>
+    <div class="mb-2"><strong>Type:</strong> <span id="reviewAccountType">—</span></div>
+    <div class="mb-3"><strong>Proof:</strong> <span id="reviewAccountProof">—</span></div>
+    <div class="reject-modal-actions">
+      <button type="button" class="reject-modal-cancel" id="receivingAccountReviewCancel">Close</button>
+      <button type="button" class="org-action org-action--reject" id="receivingAccountRejectBtn"><i class="ti ti-x"></i> Reject</button>
+      <button type="button" class="org-action org-action--verify" id="receivingAccountVerifyBtn"><i class="ti ti-check"></i> Verify</button>
     </div>
   </div>
 </div>

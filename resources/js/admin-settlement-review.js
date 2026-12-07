@@ -67,10 +67,10 @@ function paint() {
             <textarea id="adminNote" class="stl-textarea" placeholder="Internal note for the organization or audit trail">${escapeHtml(current.adminNote || "")}</textarea>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.75rem;">
-            ${canApprove ? `<button type="button" class="stl-btn stl-btn--secondary" id="btnApprove">Approve</button>` : ""}
+            ${canReject ? `<button type="button" class="stl-btn stl-btn--danger" id="btnReject"><i class="bi bi-x-lg"></i> Reject</button>` : ""}
+            ${canApprove ? `<button type="button" class="stl-btn stl-btn--primary" id="btnApprove"><i class="bi bi-check-lg"></i> Approve</button>` : ""}
             ${canMarkSent ? `<button type="button" class="stl-btn stl-btn--primary" id="btnApproveSend">Approve &amp; mark as sent</button>` : ""}
             ${canMarkSent && current.status === "approved" ? `<button type="button" class="stl-btn stl-btn--primary" id="btnMarkSent">Mark as sent</button>` : ""}
-            ${canReject ? `<button type="button" class="stl-btn stl-btn--danger" id="btnReject">Reject request</button>` : ""}
           </div>
         </section>`
         }

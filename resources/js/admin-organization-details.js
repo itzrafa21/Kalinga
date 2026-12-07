@@ -667,9 +667,7 @@ function renderOrgMissionsTable(missions) {
                 <td class="text-nowrap">${escapeHtml(mission.date || "—")}</td>
                 <td>${orgMissionStatusBadge(status)}</td>
                 <td>
-                  <a class="btn btn-sm btn-outline-primary" href="/admin/missions/${encodeURIComponent(mission.id)}${mission.orgId || orgId ? `?orgId=${encodeURIComponent(mission.orgId || orgId)}` : ""}" title="View mission">
-                    View
-                  </a>
+                  <a class="btn btn-sm btn-outline-info" href="/admin/missions/${encodeURIComponent(mission.id)}${mission.orgId || orgId ? `?orgId=${encodeURIComponent(mission.orgId || orgId)}` : ""}" title="View mission">View</a>
                 </td>
               </tr>`;
         })
@@ -970,11 +968,13 @@ function renderOrganization(data) {
             statusKey !== "verified"
                 ? `<button type="button" class="org-action org-action--verify" id="orgVerifyBtn"><i class="fas fa-check"></i> Verify organization</button>`
                 : "";
-        const rejectBtn =
+        const rejectOrDeactivateBtn =
             statusKey === "pending"
                 ? `<button type="button" class="org-action org-action--reject" id="orgRejectBtn" data-org-action="reject"><i class="fas fa-times"></i> Reject</button>`
-                : "";
-        actions.innerHTML = `${rejectBtn}${verifyBtn}`;
+                : statusKey === "verified"
+                  ? `<button type="button" class="org-action org-action--reject" id="orgRejectBtn" data-org-action="deactivate"><i class="fas fa-ban"></i> Deactivate</button>`
+                  : "";
+        actions.innerHTML = `${rejectOrDeactivateBtn}${verifyBtn}`;
         document.getElementById("orgVerifyBtn")?.addEventListener("click", () => verifyOrganization(name));
         document.getElementById("orgRejectBtn")?.addEventListener("click", openRejectModal);
     }
