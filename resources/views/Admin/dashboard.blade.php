@@ -15,7 +15,7 @@
   <script>
     (function () {
       var tab = (window.location.hash || "").replace(/^#/, "");
-      var allowed = { dashboard: 1, organizations: 1, missions: 1, volunteers: 1, campaigns: 1, settlements: 1 };
+      var allowed = { dashboard: 1, organizations: 1, missions: 1, volunteers: 1, campaigns: 1 };
       if (!allowed[tab]) tab = "dashboard";
       document.documentElement.setAttribute("data-admin-tab", tab);
     })();
@@ -27,8 +27,7 @@
     html[data-admin-tab="organizations"] #organizations-tab,
     html[data-admin-tab="missions"] #missions-tab,
     html[data-admin-tab="volunteers"] #volunteers-tab,
-    html[data-admin-tab="campaigns"] #campaigns-tab,
-    html[data-admin-tab="settlements"] #settlements-tab {
+    html[data-admin-tab="campaigns"] #campaigns-tab {
       display: block !important;
     }
     /* Active tab comes only from data-admin-tab so hover/focus cannot stick on another item */
@@ -63,53 +62,10 @@
     html[data-admin-tab="volunteers"] .nav-item[data-tab="volunteers"]:focus,
     html[data-admin-tab="campaigns"] .nav-item[data-tab="campaigns"],
     html[data-admin-tab="campaigns"] .nav-item[data-tab="campaigns"]:hover,
-    html[data-admin-tab="campaigns"] .nav-item[data-tab="campaigns"]:focus,
-    html[data-admin-tab="settlements"] .nav-item[data-tab="settlements"],
-    html[data-admin-tab="settlements"] .nav-item[data-tab="settlements"]:hover,
-    html[data-admin-tab="settlements"] .nav-item[data-tab="settlements"]:focus {
+    html[data-admin-tab="campaigns"] .nav-item[data-tab="campaigns"]:focus {
       background: #aaf0ba;
       color: #000;
       font-weight: 500;
-    }
-    .stl-badge-count {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 1.25rem;
-      height: 1.25rem;
-      padding: 0 0.35rem;
-      margin-left: 0.35rem;
-      border-radius: 999px;
-      background: #dc2626;
-      color: #fff;
-      font-size: 0.7rem;
-      font-weight: 800;
-    }
-    .settlement-stats {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 0.85rem;
-      margin-bottom: 1rem;
-    }
-    .settlement-stat {
-      background: #fff;
-      border: 1px solid #e5e7eb;
-      border-radius: 12px;
-      padding: 0.9rem 1rem;
-    }
-    .settlement-stat .label {
-      margin: 0;
-      font-size: 0.8rem;
-      color: #6b7280;
-    }
-    .settlement-stat .value {
-      margin: 0.2rem 0 0;
-      font-size: 1.25rem;
-      font-weight: 700;
-      color: #111827;
-    }
-    @media (max-width: 800px) {
-      .settlement-stats { grid-template-columns: 1fr; }
     }
     .org-modal-backdrop {
   position: fixed;
@@ -683,10 +639,6 @@
       <a class="nav-item" href="#campaigns" data-tab="campaigns">
         <i class="ti ti-gift"></i> Campaigns
       </a>
-      <a class="nav-item" href="/admin/settlements">
-        <i class="ti ti-cash"></i> Settlements
-        <span class="stl-badge-count" id="dashboardSettlementBadge" hidden>0</span>
-      </a>
       <div class="sb-section">Admin</div>
       <a class="nav-item" href="/admin/config">
         <i class="ti ti-adjustments-horizontal"></i> Rules &amp; Rewards
@@ -713,7 +665,6 @@
           missions: "Missions",
           volunteers: "Volunteers",
           campaigns: "Campaigns",
-          settlements: "Settlements"
         };
         var tab = document.documentElement.getAttribute("data-admin-tab") || "dashboard";
         var el = document.getElementById("topbarTitle");
@@ -994,148 +945,6 @@
       </div>
     </div>
 
-    <!-- Settlements Tab -->
-    <div id="settlements-tab" class="tab-content" style="display: none;">
-      <div class="settlement-stats">
-        <article class="settlement-stat">
-          <p class="label">Raised (paid donations)</p>
-          <p class="value" id="settlementRaisedTotal">₱0.00</p>
-        </article>
-        <article class="settlement-stat">
-          <p class="label">Already settled to orgs</p>
-          <p class="value" id="settlementSettledTotal">₱0.00</p>
-        </article>
-        <article class="settlement-stat">
-          <p class="label">Available (after reservations)</p>
-          <p class="value" id="settlementOutstandingTotal">₱0.00</p>
-        </article>
-      </div>
-
-      <div class="settlement-stats mb-3">
-        <article class="settlement-stat">
-          <p class="label">Open requests</p>
-          <p class="value" id="settlementRequestOpenCount">0</p>
-        </article>
-        <article class="settlement-stat">
-          <p class="label">Completed requests</p>
-          <p class="value" id="settlementRequestCompletedCount">0</p>
-        </article>
-        <article class="settlement-stat">
-          <p class="label">Accounts awaiting verification</p>
-          <p class="value" id="settlementAccountPendingCount">0</p>
-        </article>
-      </div>
-
-      <div class="card admin-card mb-3">
-        <div class="card-header d-flex justify-content-end align-items-center">
-          <div class="d-flex gap-2">
-            <input type="text" class="form-control search-box" id="settlementRequestSearch" placeholder="Search settlements...">
-            <select class="form-select filter-dropdown" id="settlementRequestFilter">
-              <option value="open">Open</option>
-              <option value="pending">Pending</option>
-              <option value="under_review">Under review</option>
-              <option value="requires_revision">Requires revision</option>
-              <option value="approved">Approved</option>
-              <option value="processing">Processing</option>
-              <option value="on_hold">On hold</option>
-              <option value="completed">Completed</option>
-              <option value="rejected">Rejected</option>
-              <option value="all">All</option>
-            </select>
-          </div>
-        </div>
-        <div class="card-body">
-          <div class="table-responsive">
-            <table class="table table-hover">
-              <thead>
-                <tr>
-                  <th>Requested</th>
-                  <th>Organization / Campaign</th>
-                  <th>Amount</th>
-                  <th>Status</th>
-                  <th>Purpose</th>
-                  <th>Campaign available</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody id="settlementRequestsTableBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <div class="card admin-card mb-3">
-        <div class="card-body">
-          <div class="table-responsive">
-            <table class="table table-hover">
-              <thead>
-                <tr>
-                  <th>Org ID</th>
-                  <th>Account</th>
-                  <th>Type</th>
-                  <th>Proof</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody id="receivingAccountsPendingBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <div class="card admin-card mb-3">
-        <div class="card-header d-flex justify-content-end align-items-center">
-          <div class="d-flex gap-2">
-            <input type="text" class="form-control search-box" id="settlementSearch" placeholder="Search org or campaign...">
-            <select class="form-select filter-dropdown" id="settlementFilter">
-              <option value="outstanding">Has available balance</option>
-              <option value="settled">Fully settled</option>
-              <option value="all">All money campaigns</option>
-            </select>
-          </div>
-        </div>
-        <div class="card-body">
-          <div class="table-responsive">
-            <table class="table table-hover">
-              <thead>
-                <tr>
-                  <th class="th-sortable admin-sortable-th" data-created-sort="settlements" role="button" tabindex="0" title="Sort by Created At"><button type="button" class="th-sort-btn">Created At <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i></button></th>
-                  <th>Campaign</th>
-                  <th>Organization</th>
-                  <th>Raised</th>
-                  <th>Settled</th>
-                  <th>Available</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody id="settlementsTableBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <div class="card admin-card">
-        <div class="card-body">
-          <div class="table-responsive">
-            <table class="table table-hover">
-              <thead>
-                <tr>
-                  <th class="th-sortable admin-sortable-th" data-created-sort="settlementHistory" role="button" tabindex="0" title="Sort by Created At"><button type="button" class="th-sort-btn">Created At <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i></button></th>
-                  <th>Campaign</th>
-                  <th>Organization</th>
-                  <th>Amount</th>
-                  <th>Method</th>
-                  <th>Reference</th>
-                  <th>By</th>
-                </tr>
-              </thead>
-              <tbody id="settlementHistoryBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
-
     </div>
   </div>
 </div>
@@ -1263,129 +1072,6 @@
       <button type="button" class="reject-modal-confirm" id="missionRejectConfirm">Reject mission</button>
     </div>
     </div>
-</div>
-
-<!-- Record settlement modal -->
-<div
-  id="settlementModal"
-  class="reject-modal-overlay"
-  hidden
-  aria-modal="true"
-  role="dialog"
-  aria-labelledby="settlementModalTitle"
->
-  <div class="reject-modal" role="document">
-    <h2 id="settlementModalTitle">Record settlement</h2>
-    <p class="reject-modal-help" id="settlementModalHelp">
-      Mark funds as paid out to the organization after you transfer them outside the app.
-    </p>
-    <input type="hidden" id="settlementCampaignId" value="">
-    <label for="settlementAmountPesos">Amount (₱)</label>
-    <input
-      type="number"
-      id="settlementAmountPesos"
-      min="1"
-      step="0.01"
-      class="form-control mb-2"
-      autocomplete="off"
-    >
-    <label for="settlementMethod">Method</label>
-    <select id="settlementMethod" class="form-select mb-2">
-      <option value="bank">Bank transfer</option>
-      <option value="gcash">GCash</option>
-      <option value="maya">Maya</option>
-      <option value="cash">Cash</option>
-      <option value="other">Other</option>
-    </select>
-    <label for="settlementReference">Reference / receipt #</label>
-    <input
-      type="text"
-      id="settlementReference"
-      class="form-control mb-2"
-      maxlength="120"
-      placeholder="Optional transfer reference"
-      autocomplete="off"
-    >
-    <label for="settlementNotes">Notes</label>
-    <textarea
-      id="settlementNotes"
-      rows="3"
-      placeholder="Optional notes for audit trail…"
-      autocomplete="off"
-    ></textarea>
-    <p id="settlementModalError" class="reject-modal-error" role="alert"></p>
-    <div class="reject-modal-actions">
-      <button type="button" class="reject-modal-cancel" id="settlementModalCancel">Cancel</button>
-      <button type="button" class="reject-modal-confirm" id="settlementModalConfirm">Save settlement</button>
-    </div>
-  </div>
-</div>
-
-<!-- Settlement request review modal -->
-<div id="settlementReviewModal" class="reject-modal-overlay" hidden>
-  <div class="reject-modal" style="max-width:720px;" role="dialog" aria-modal="true" aria-labelledby="settlementReviewTitle">
-    <h2 id="settlementReviewTitle">Review settlement request</h2>
-    <p class="small text-muted mb-2">Approve only after checking balance, receiving account, and supporting documents. Mark completed only with transfer proof.</p>
-    <div class="mb-2"><strong>Organization:</strong> <span id="reviewReqOrg">—</span></div>
-    <div class="mb-2"><strong>Campaign:</strong> <span id="reviewReqCampaign">—</span></div>
-    <div class="mb-2"><strong>Requested:</strong> <span id="reviewReqAmount">—</span> · <span id="reviewReqStatus">—</span></div>
-    <div class="mb-2"><strong>Campaign available (excl. this request):</strong> <span id="reviewReqAvailable">—</span></div>
-    <div class="mb-2"><strong>Purpose:</strong> <span id="reviewReqPurpose">—</span></div>
-    <div class="mb-2"><strong>Utilization plan:</strong> <div id="reviewReqPlan">—</div></div>
-    <div class="mb-2"><strong>Receiving account:</strong> <span id="reviewReqAccount">—</span></div>
-    <div class="mb-3">
-      <strong>Supporting documents</strong>
-      <ul id="reviewReqDocs" class="mb-0"></ul>
-    </div>
-    <label for="reviewAdminNote">Admin note / reason</label>
-    <textarea id="reviewAdminNote" rows="2" placeholder="Required for rejection or revision…"></textarea>
-    <hr>
-    <h3 style="font-size:1rem;margin:0.75rem 0 0.5rem;">Confirm transfer</h3>
-    <label for="reviewTransferAmount">Amount transferred (₱)</label>
-    <input type="number" id="reviewTransferAmount" class="form-control mb-2" min="1" step="0.01">
-    <label for="reviewTransferMethod">Method</label>
-    <select id="reviewTransferMethod" class="form-select mb-2">
-      <option value="bank">Bank transfer</option>
-      <option value="gcash">GCash</option>
-      <option value="maya">Maya</option>
-      <option value="cash">Cash</option>
-      <option value="other">Other</option>
-    </select>
-    <label for="reviewTransferReference">Transaction reference</label>
-    <input type="text" id="reviewTransferReference" class="form-control mb-2" maxlength="120">
-    <label for="reviewTransferProof">Proof of transfer</label>
-    <input type="file" id="reviewTransferProof" class="form-control mb-2" accept="image/*,.pdf">
-    <p id="settlementReviewError" class="reject-modal-error" role="alert"></p>
-    <div class="reject-modal-actions" style="flex-wrap:wrap;">
-      <button type="button" class="reject-modal-cancel" id="settlementReviewCancel">Close</button>
-      <button type="button" class="btn btn-sm btn-outline-secondary" id="reviewMarkUnderReview">Under review</button>
-      <button type="button" class="btn btn-sm btn-outline-warning" id="reviewNeedsRevision">Needs revision</button>
-      <button type="button" class="btn btn-sm btn-outline-dark" id="reviewOnHold">On hold</button>
-      <button type="button" class="btn btn-sm btn-outline-secondary" id="reviewProcessing">Processing</button>
-      <button type="button" class="org-action org-action--reject" id="reviewReject"><i class="ti ti-x"></i> Reject</button>
-      <button type="button" class="org-action org-action--verify" id="reviewApprove"><i class="ti ti-check"></i> Approve</button>
-      <button type="button" class="org-action org-action--verify" id="reviewConfirmTransfer"><i class="ti ti-check"></i> Confirm transfer</button>
-    </div>
-  </div>
-</div>
-
-<!-- Receiving account review modal -->
-<div id="receivingAccountReviewModal" class="reject-modal-overlay" hidden>
-  <div class="reject-modal" style="max-width:520px;" role="dialog" aria-modal="true" aria-labelledby="receivingAccountReviewTitle">
-    <h2 id="receivingAccountReviewTitle">Review receiving account</h2>
-    <p class="reject-modal-help">Verify account details and proof before approving payouts to this organization.</p>
-    <div class="mb-2"><strong>Organization ID:</strong> <span id="reviewAccountOrg">—</span></div>
-    <div class="mb-2"><strong>Institution:</strong> <span id="reviewAccountInstitution">—</span></div>
-    <div class="mb-2"><strong>Account name:</strong> <span id="reviewAccountName">—</span></div>
-    <div class="mb-2"><strong>Account number:</strong> <span id="reviewAccountNumber">—</span></div>
-    <div class="mb-2"><strong>Type:</strong> <span id="reviewAccountType">—</span></div>
-    <div class="mb-3"><strong>Proof:</strong> <span id="reviewAccountProof">—</span></div>
-    <div class="reject-modal-actions">
-      <button type="button" class="reject-modal-cancel" id="receivingAccountReviewCancel">Close</button>
-      <button type="button" class="org-action org-action--reject" id="receivingAccountRejectBtn"><i class="ti ti-x"></i> Reject</button>
-      <button type="button" class="org-action org-action--verify" id="receivingAccountVerifyBtn"><i class="ti ti-check"></i> Verify</button>
-    </div>
-  </div>
 </div>
 
 <!-- Admin Campaign Details Modal -->

@@ -36,8 +36,6 @@ export default defineConfig({
                 'resources/js/organization-settlements.js',
                 'resources/js/organization-settlement-request.js',
                 'resources/js/organization-settlement-detail.js',
-                'resources/js/admin-settlements-page.js',
-                'resources/js/admin-settlement-review.js',
                 'resources/js/organization-campaign-history.js',
                 'resources/js/organization-campaign-form.js',
                 'resources/js/organization-campaign-details.js',

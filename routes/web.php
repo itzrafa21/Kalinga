@@ -80,12 +80,6 @@ Route::get('/admin/login', function () {
 Route::get('/admin/dashboard', function () {
     return view('admin.dashboard');
 });
-Route::get('/admin/settlements', function () {
-    return view('admin.settlements');
-});
-Route::get('/admin/settlements/{settlementId}', function (string $settlementId) {
-    return view('admin.settlement-review', ['settlementId' => $settlementId]);
-})->where('settlementId', '[^/]+');
 Route::get('/admin/organizations/{orgId}', function (string $orgId) {
     return view('admin.organization-details', ['orgId' => $orgId]);
 })->where('orgId', '[^/]+');

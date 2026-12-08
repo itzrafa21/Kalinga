@@ -284,7 +284,6 @@
       <a class="nav-item" href="/admin/dashboard#missions"><i class="ti ti-target"></i> Missions</a>
       <a class="nav-item" href="/admin/dashboard#volunteers"><i class="ti ti-users"></i> Volunteers</a>
       <a class="nav-item active" href="/admin/dashboard#campaigns"><i class="ti ti-gift"></i> Campaigns</a>
-      <a class="nav-item" href="/admin/dashboard#settlements"><i class="ti ti-cash"></i> Settlements</a>
       <div class="sb-section">Admin</div>
       <a class="nav-item" href="/admin/config"><i class="ti ti-adjustments-horizontal"></i> Rules &amp; Rewards</a>
       <a class="nav-item" href="/admin/hotlines"><i class="ti ti-phone"></i> Hotlines</a>
@@ -304,7 +303,7 @@
     ])
     <div class="content">
       <section class="org-page" aria-label="Campaign details">
-        <div class="org-page__status" id="campaignPageStatus">Loading campaignâ€¦</div>
+        <div class="org-page__status" id="campaignPageStatus">Loading campaign…</div>
         <div class="org-page__body" id="campaignPageBody" hidden></div>
         <footer class="org-page__footer" id="campaignPageFooter" hidden>
           <div class="org-page__actions" id="campaignPageActions"></div>
@@ -329,7 +328,7 @@
     <h2 id="campaignRejectModalTitle">Reject campaign</h2>
     <p class="reject-modal-help">Please provide a reason for rejecting this campaign. The organization may see this message.</p>
     <label for="campaignRejectReasonInput">Reason (required)</label>
-    <textarea id="campaignRejectReasonInput" rows="4" placeholder="e.g. Incomplete details, policy violationâ€¦" autocomplete="off"></textarea>
+    <textarea id="campaignRejectReasonInput" rows="4" placeholder="e.g. Incomplete details, policy violation…" autocomplete="off"></textarea>
     <p id="campaignRejectReasonError" class="reject-modal-error" role="alert"></p>
     <div class="reject-modal-actions">
       <button type="button" class="reject-modal-cancel" id="campaignRejectCancel">Cancel</button>

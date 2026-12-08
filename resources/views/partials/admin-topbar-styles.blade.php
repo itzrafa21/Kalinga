@@ -150,15 +150,13 @@
   }
 
   /* Stat cards matching Organization Dashboard */
-  body.admin-app .stat-card,
-  body.admin-app .settlement-stat {
+  body.admin-app .stat-card {
     position: relative;
     border-radius: 12px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
     padding: 1.15rem 1.25rem;
   }
-  html:not([data-theme="dark"]) body.admin-app .stat-card,
-  html:not([data-theme="dark"]) body.admin-app .settlement-stat {
+  html:not([data-theme="dark"]) body.admin-app .stat-card {
     background: #ffffff;
     border: 1px solid #eee;
   }
@@ -178,25 +176,21 @@
     font-size: 1.15rem;
     margin-bottom: 0;
   }
-  body.admin-app .stat-card .stat-val,
-  body.admin-app .settlement-stat .value {
+  body.admin-app .stat-card .stat-val {
     font-size: 1.85rem;
     font-weight: 700;
     line-height: 1.2;
     padding-right: 48px;
   }
-  html:not([data-theme="dark"]) body.admin-app .stat-card .stat-val,
-  html:not([data-theme="dark"]) body.admin-app .settlement-stat .value {
+  html:not([data-theme="dark"]) body.admin-app .stat-card .stat-val {
     color: #111827;
   }
-  body.admin-app .stat-card .stat-label,
-  body.admin-app .settlement-stat .label {
+  body.admin-app .stat-card .stat-label {
     font-size: 0.85rem;
     font-weight: 500;
     margin-top: 0.35rem;
   }
-  html:not([data-theme="dark"]) body.admin-app .stat-card .stat-label,
-  html:not([data-theme="dark"]) body.admin-app .settlement-stat .label {
+  html:not([data-theme="dark"]) body.admin-app .stat-card .stat-label {
     color: #374151;
   }
 
