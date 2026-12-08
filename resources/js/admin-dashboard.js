@@ -35,8 +35,10 @@ import {
 } from "./volunteer-stats.js";
 import { resolveMissionIdFromApplication } from "./application-storage.js";
 import {
+    applyOrgInactivity,
     getOrgVerificationKey,
     getOrgVerificationLabel,
+    orgDeactivationCountdownLabel,
     ORG_VERIFICATION_STATUS,
     buildOrganizationNameMap,
 } from "./org-verification.js";
@@ -827,6 +829,7 @@ async function setOrganizationVerification(orgId, status, rejectionReason = "") 
             verifiedAt: serverTimestamp(),
             verifiedBy: adminUid,
             previouslyVerified: true,
+            lastActiveAt: new Date().toISOString(),
             rejectedAt: deleteField(),
             rejectionReason: deleteField(),
         });
@@ -849,45 +852,31 @@ async function setOrganizationVerification(orgId, status, rejectionReason = "") 
 }
 
 let pendingRejectOrgId = null;
-let pendingOrgActionMode = "reject";
 
-function syncOrgRejectModalCopy(mode = "reject") {
-    const isDeactivate = mode === "deactivate";
+function syncOrgRejectModalCopy() {
     const title = document.getElementById("orgRejectModalTitle");
     const help = document.getElementById("orgRejectModalHelp");
     const confirm = document.getElementById("orgRejectConfirm");
     const reasonInput = document.getElementById("orgRejectReasonInput");
 
-    if (title) {
-        title.textContent = isDeactivate
-            ? "Deactivate organization"
-            : "Reject organization";
-    }
+    if (title) title.textContent = "Reject organization";
     if (help) {
-        help.textContent = isDeactivate
-            ? "Deactivate this verified organization? They will not be able to sign in until an administrator verifies them again."
-            : "Reject this organization registration? They will not be able to sign in until an administrator approves them again.";
+        help.textContent =
+            "Reject this organization registration? They will not be able to sign in until an administrator approves them again.";
     }
-    if (confirm) {
-        confirm.textContent = isDeactivate
-            ? "Deactivate organization"
-            : "Reject organization";
-    }
+    if (confirm) confirm.textContent = "Reject organization";
     if (reasonInput) {
-        reasonInput.placeholder = isDeactivate
-            ? "e.g. Policy violation, inactive account…"
-            : "e.g. Incomplete registration details…";
+        reasonInput.placeholder = "e.g. Incomplete registration details…";
     }
 }
 
-function openOrgRejectModal(orgId, mode = "reject") {
+function openOrgRejectModal(orgId) {
     pendingRejectOrgId = orgId;
-    pendingOrgActionMode = mode === "deactivate" ? "deactivate" : "reject";
     const overlay = document.getElementById("orgRejectModal");
     const textarea = document.getElementById("orgRejectReasonInput");
     const err = document.getElementById("orgRejectReasonError");
     if (!overlay) return;
-    syncOrgRejectModalCopy(pendingOrgActionMode);
+    syncOrgRejectModalCopy();
     if (textarea) textarea.value = "";
     if (err) err.textContent = "";
     overlay.removeAttribute("hidden");
@@ -903,8 +892,7 @@ function closeOrgRejectModal() {
     overlay.classList.remove("is-open");
     document.body.style.overflow = "";
     pendingRejectOrgId = null;
-    pendingOrgActionMode = "reject";
-    syncOrgRejectModalCopy("reject");
+    syncOrgRejectModalCopy();
 }
 
 async function performOrgRejection(orgId, reason, mode = "reject") {
@@ -986,12 +974,7 @@ window.approveOrganization = async function (orgId) {
 
 window.rejectOrganization = function (orgId) {
     if (!orgId) return;
-    openOrgRejectModal(orgId, "reject");
-};
-
-window.deactivateOrganization = function (orgId) {
-    if (!orgId) return;
-    openOrgRejectModal(orgId, "deactivate");
+    openOrgRejectModal(orgId);
 };
 
 async function loadOrganizationsData({ force = false } = {}) {
@@ -1018,6 +1001,12 @@ async function loadOrganizationsData({ force = false } = {}) {
                     id: d.id,
                     ...d.data(),
                 }));
+                for (const org of orgs) {
+                    const next = await applyOrgInactivity(org.id, org, {
+                        recordUse: false,
+                    });
+                    Object.assign(org, next);
+                }
                 orgs.sort((a, b) => {
                     const diff = compareCreatedAtDesc(
                         a.createdAt || a.registeredAt || a.submittedAt,
@@ -1145,6 +1134,7 @@ function renderOrganizationsTable(list) {
             const statusKey = getOrgVerificationKey(org);
             const statusLabel = getOrgVerificationLabel(org);
             const statusClass = orgStatusBadgeClass(statusKey);
+            const countdown = orgDeactivationCountdownLabel(org);
             return `
                 <tr data-org-status="${statusKey}">
                     <td class="text-nowrap">${renderAdminCreatedAtCell(org.createdAt || org.registeredAt || org.submittedAt)}</td>
@@ -1152,7 +1142,10 @@ function renderOrganizationsTable(list) {
                     <td>${escapeHtml(email)}</td>
                     <td>${escapeHtml(phone)}</td>
                     <td>${escapeHtml(location)}</td>
-                    <td><span class="badge ${statusClass}">${escapeHtml(statusLabel)}</span></td>
+                    <td>
+                        <span class="badge ${statusClass}">${escapeHtml(statusLabel)}</span>
+                        ${countdown ? `<div class="small text-muted mt-1">${escapeHtml(countdown)}</div>` : ""}
+                    </td>
                     <td class="text-nowrap">
                         <a class="btn btn-sm btn-outline-info" href="/admin/organizations/${encodeURIComponent(org.id)}" title="View organization">View</a>
                     </td>
@@ -2518,25 +2511,16 @@ async function performMissionRejection(missionId, reason) {
         const err = document.getElementById("orgRejectReasonError");
         if (err) err.textContent = "";
         const orgId = pendingRejectOrgId;
-        const mode = pendingOrgActionMode;
         if (!orgId) return;
         const reason = (textarea?.value || "").trim();
         closeOrgRejectModal();
         try {
-            await performOrgRejection(orgId, reason, mode);
+            await performOrgRejection(orgId, reason, "reject");
         } catch (e) {
             console.error(e);
-            await adminAlert(
-                mode === "deactivate"
-                    ? "Could not deactivate organization. Please try again."
-                    : "Could not reject organization. Please try again.",
-                {
-                    title:
-                        mode === "deactivate"
-                            ? "Deactivate failed"
-                            : "Reject failed",
-                }
-            );
+            await adminAlert("Could not reject organization. Please try again.", {
+                title: "Reject failed",
+            });
         }
     });
 

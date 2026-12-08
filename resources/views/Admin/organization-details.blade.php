@@ -349,6 +349,15 @@
     .org-status-badge.rejected,
     .org-status-badge.deactivated { background: #ef4444; }
     .org-status-badge.verified { background: #16a34a; }
+    .org-inactivity-note {
+      display: block;
+      margin-top: 0.45rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0;
+      text-transform: none;
+      color: #b45309;
+    }
     .org-detail-tabs {
       display: flex;
       flex-wrap: wrap;

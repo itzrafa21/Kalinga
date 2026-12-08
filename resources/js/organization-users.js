@@ -149,7 +149,7 @@ function renderAccessModules(rights) {
                       ${normalized[mod.id][perm.id] ? "checked" : ""}
                     >
                     <span>${escapeHtml(perm.label)}</span>
-                  </label>
+                  </label> 
                 `
             )
             .join("");
@@ -209,7 +209,7 @@ function openAccessRightsModal(member) {
     const rights =
         member.accessRights && Object.keys(member.accessRights).length
             ? normalizeAccessRights(member.accessRights)
-            : accessRightsForRole(member.role || "staff");
+            : accessRightsForRole(member.role   || "staff");
 
     renderAccessModules(rights);
     overlay.removeAttribute("hidden");

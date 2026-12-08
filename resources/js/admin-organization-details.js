@@ -14,8 +14,10 @@ import {
     where,
 } from "firebase/firestore";
 import {
+    applyOrgInactivity,
     getOrgVerificationKey,
     getOrgVerificationLabel,
+    orgDeactivationCountdownLabel,
     ORG_VERIFICATION_STATUS,
 } from "./org-verification.js";
 import {
@@ -305,6 +307,7 @@ function orgIdentityCardHtml(data, name, statusKey, statusLabel) {
         logo ||
         `<div class="org-identity-fallback" aria-hidden="true"><i class="fas fa-building"></i></div>`;
     const description = String(data?.orgDescription || "").trim();
+    const countdown = orgDeactivationCountdownLabel(data);
 
     return `
         <div class="org-identity-card org-detail-row--full">
@@ -314,6 +317,7 @@ function orgIdentityCardHtml(data, name, statusKey, statusLabel) {
                     <span class="org-identity-label">Organization</span>
                     <div class="org-identity-name">${showText(name)}</div>
                     <span class="org-status-badge ${escapeHtml(statusKey)}">${escapeHtml(statusLabel)}</span>
+                    ${countdown ? `<div class="org-inactivity-note">${escapeHtml(countdown)}</div>` : ""}
                 </div>
             </div>
             <div class="org-identity-description">
@@ -968,13 +972,11 @@ function renderOrganization(data) {
             statusKey !== "verified"
                 ? `<button type="button" class="org-action org-action--verify" id="orgVerifyBtn"><i class="fas fa-check"></i> Verify organization</button>`
                 : "";
-        const rejectOrDeactivateBtn =
+        const rejectBtn =
             statusKey === "pending"
                 ? `<button type="button" class="org-action org-action--reject" id="orgRejectBtn" data-org-action="reject"><i class="fas fa-times"></i> Reject</button>`
-                : statusKey === "verified"
-                  ? `<button type="button" class="org-action org-action--reject" id="orgRejectBtn" data-org-action="deactivate"><i class="fas fa-ban"></i> Deactivate</button>`
-                  : "";
-        actions.innerHTML = `${rejectOrDeactivateBtn}${verifyBtn}`;
+                : "";
+        actions.innerHTML = `${rejectBtn}${verifyBtn}`;
         document.getElementById("orgVerifyBtn")?.addEventListener("click", () => verifyOrganization(name));
         document.getElementById("orgRejectBtn")?.addEventListener("click", openRejectModal);
     }
@@ -1003,7 +1005,10 @@ async function loadOrganization() {
             setStatus("Organization not found.", true);
             return;
         }
-        renderOrganization(snap.data());
+        const data = await applyOrgInactivity(orgId, snap.data(), {
+            recordUse: false,
+        });
+        renderOrganization(data);
     } catch (error) {
         console.error(error);
         setStatus("Could not load organization.", true);
@@ -1021,6 +1026,7 @@ async function setOrganizationVerification(status, rejectionReason = "") {
             verifiedAt: serverTimestamp(),
             verifiedBy: adminUid,
             previouslyVerified: true,
+            lastActiveAt: new Date().toISOString(),
             rejectedAt: deleteField(),
             rejectionReason: deleteField(),
         });
@@ -1077,44 +1083,7 @@ async function verifyOrganization(orgName) {
     }
 }
 
-let orgActionMode = "reject";
-
-function syncOrgRejectModalCopy(mode = "reject") {
-    const isDeactivate = mode === "deactivate";
-    const title = document.getElementById("orgRejectModalTitle");
-    const help = document.getElementById("orgRejectModalHelp");
-    const confirm = document.getElementById("orgRejectConfirm");
-    const reasonInput = document.getElementById("orgRejectReasonInput");
-
-    if (title) {
-        title.textContent = isDeactivate
-            ? "Deactivate organization"
-            : "Reject organization";
-    }
-    if (help) {
-        help.textContent = isDeactivate
-            ? "Deactivate this verified organization? They will not be able to sign in until an administrator verifies them again."
-            : "Reject this organization registration? They will not be able to sign in until an administrator approves them again.";
-    }
-    if (confirm) {
-        confirm.textContent = isDeactivate
-            ? "Deactivate organization"
-            : "Reject organization";
-    }
-    if (reasonInput) {
-        reasonInput.placeholder = isDeactivate
-            ? "e.g. Policy violation, inactive account…"
-            : "e.g. Incomplete registration details…";
-    }
-}
-
-function openRejectModal(event) {
-    const button = event?.currentTarget;
-    orgActionMode =
-        button?.getAttribute("data-org-action") === "deactivate"
-            ? "deactivate"
-            : "reject";
-    syncOrgRejectModalCopy(orgActionMode);
+function openRejectModal() {
     const textarea = document.getElementById("orgRejectReasonInput");
     if (textarea) textarea.value = "";
     openOverlay("orgRejectModal");
@@ -1124,26 +1093,15 @@ function openRejectModal(event) {
 async function confirmReject() {
     const textarea = document.getElementById("orgRejectReasonInput");
     const reason = textarea?.value || "";
-    const mode = orgActionMode;
     closeOverlay("orgRejectModal");
-    syncOrgRejectModalCopy("reject");
-    orgActionMode = "reject";
     try {
-        await setOrganizationVerification(
-            mode === "deactivate"
-                ? ORG_VERIFICATION_STATUS.DEACTIVATED
-                : ORG_VERIFICATION_STATUS.REJECTED,
-            reason
-        );
+        await setOrganizationVerification(ORG_VERIFICATION_STATUS.REJECTED, reason);
         await loadOrganization();
     } catch (error) {
         console.error(error);
-        await adminAlert(
-            mode === "deactivate"
-                ? "Could not deactivate organization. Please try again."
-                : "Could not reject organization. Please try again.",
-            { title: mode === "deactivate" ? "Deactivate failed" : "Reject failed" }
-        );
+        await adminAlert("Could not reject organization. Please try again.", {
+            title: "Reject failed",
+        });
     }
 }
 
@@ -1155,8 +1113,6 @@ document.getElementById("orgVerifySuccessModal")?.addEventListener("click", (eve
 });
 function closeRejectModal() {
     closeOverlay("orgRejectModal");
-    orgActionMode = "reject";
-    syncOrgRejectModalCopy("reject");
 }
 
 document.getElementById("orgRejectCancel")?.addEventListener("click", closeRejectModal);

@@ -35,6 +35,12 @@
   font-size: 0.95rem;
   color: #1e3a2f;
 }
+.page-inactivity {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #b45309;
+}
 .page-header .page-title {
   margin-bottom: 1.25rem;
 }
@@ -425,6 +431,7 @@
     <p class="page-welcome">
       Welcome, <span id="orgNameWelcome">Organization</span>!
     </p>
+    <p class="page-inactivity" id="orgInactivityNote" hidden></p>
   </div>
 </div>
 

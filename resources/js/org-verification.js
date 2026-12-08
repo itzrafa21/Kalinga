@@ -88,6 +88,102 @@ export const ORG_VERIFICATION_STATUS = {
     DEACTIVATED: "deactivated",
 };
 
+/** Deactivate a verified organization that nobody has used for this long. */
+export const ORG_INACTIVITY_MS = 60 * 24 * 60 * 60 * 1000;
+const ORG_ACTIVITY_TOUCH_MS = 12 * 60 * 60 * 1000;
+export const ORG_INACTIVITY_REASON =
+    "Automatically deactivated after 60 days without use.";
+
+function timestampToMs(value) {
+    if (!value) return null;
+    if (typeof value.toDate === "function") {
+        const ms = value.toDate().getTime();
+        return Number.isNaN(ms) ? null : ms;
+    }
+    if (typeof value.seconds === "number") return value.seconds * 1000;
+    if (typeof value.__ts === "string") {
+        const ms = new Date(value.__ts).getTime();
+        return Number.isNaN(ms) ? null : ms;
+    }
+    const ms = new Date(value).getTime();
+    return Number.isNaN(ms) ? null : ms;
+}
+
+/** Last sign-in or portal visit, otherwise the verification or registration date. */
+export function orgLastUsedMs(data) {
+    if (!data) return null;
+    return (
+        timestampToMs(data.lastActiveAt) ||
+        timestampToMs(data.verifiedAt) ||
+        timestampToMs(data.createdAt) ||
+        timestampToMs(data.registeredAt) ||
+        timestampToMs(data.submittedAt)
+    );
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Days left before a verified organization is deactivated, or null when it does not apply. */
+export function orgDaysUntilDeactivation(data) {
+    if (!isOrgVerified(data)) return null;
+    const last = orgLastUsedMs(data);
+    if (!last) return null;
+    const remainingMs = last + ORG_INACTIVITY_MS - Date.now();
+    if (remainingMs <= 0) return 0;
+    return Math.ceil(remainingMs / DAY_MS);
+}
+
+export function orgDeactivationCountdownLabel(data) {
+    const days = orgDaysUntilDeactivation(data);
+    if (days == null) return "";
+    const unit = days === 1 ? "day" : "days";
+    return `${days} ${unit} remaining for deactivation`;
+}
+
+/**
+ * Deactivate a verified organization that has not been used for 60 days.
+ * When recordUse is true, a current visit refreshes lastActiveAt if the org is still active.
+ */
+export async function applyOrgInactivity(orgId, data, { recordUse = false } = {}) {
+    if (!orgId || !data || !isOrgVerified(data)) return data;
+
+    const now = Date.now();
+    const last = orgLastUsedMs(data);
+    if (last && now - last >= ORG_INACTIVITY_MS) {
+        const patch = {
+            verified: false,
+            verificationStatus: ORG_VERIFICATION_STATUS.DEACTIVATED,
+            rejectedAt: new Date(now).toISOString(),
+            deactivatedAt: new Date(now).toISOString(),
+            rejectionReason: ORG_INACTIVITY_REASON,
+        };
+        try {
+            await updateDoc(doc(db, "organizations", orgId), patch);
+        } catch (err) {
+            console.warn("[WARN] inactivity deactivation:", orgId, err);
+        }
+        invalidateOrgProfileCache(orgId);
+        return { ...data, ...patch };
+    }
+
+    if (!recordUse) return data;
+
+    const activeMs = timestampToMs(data.lastActiveAt);
+    if (activeMs && now - activeMs < ORG_ACTIVITY_TOUCH_MS) return data;
+
+    const lastActiveAt = new Date(now).toISOString();
+    try {
+        await updateDoc(doc(db, "organizations", orgId), { lastActiveAt });
+        const next = { ...data, lastActiveAt };
+        writeOrgCache(orgId, ORG_CACHE_KEYS.ORG_DOC, next);
+        orgProfileMemory.set(orgId, { data: next, at: now });
+        return next;
+    } catch (err) {
+        console.warn("[WARN] lastActiveAt:", orgId, err);
+        return data;
+    }
+}
+
 const ORG_LOGIN_PATH = "/organization/login";
 
 function hasVerifiedHistory(data) {
@@ -147,10 +243,11 @@ export function getVerificationBlockMessage(reason) {
 }
 
 export async function fetchOrgVerification(uid, { force = false } = {}) {
-    const data = await getOrgProfileOnce(uid, { force });
-    if (!data) {
+    const loaded = await getOrgProfileOnce(uid, { force });
+    if (!loaded) {
         return { ok: false, reason: "no_profile", data: null };
     }
+    const data = await applyOrgInactivity(uid, loaded, { recordUse: true });
     if (isOrgVerified(data)) {
         return { ok: true, reason: "verified", data };
     }
