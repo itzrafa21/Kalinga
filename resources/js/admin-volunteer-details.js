@@ -1,7 +1,8 @@
 import { auth, db } from "./firebase.js";
 import "./admin-theme.js";
+import { adminAlert } from "./admin-dialog.js";
 import { onAuthStateChanged } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { getLevelForPoints, loadPlatformConfig } from "./platform-config.js";
 import {
   computeGlobalVolunteerStats,
@@ -9,6 +10,11 @@ import {
 } from "./volunteer-stats.js";
 
 const volunteerId = document.body.dataset.volunteerId || "";
+let volunteerEditing = false;
+/** @type {Record<string, any>|null} */
+let currentVolunteerRaw = null;
+/** @type {Record<string, any>|null} */
+let volunteerGlobal = null;
 
 function escapeHtml(text) {
   return String(text ?? "")
@@ -26,6 +32,20 @@ function isAdminEmail(email) {
 function showText(value) {
   const text = String(value ?? "").trim();
   return text ? escapeHtml(text) : "—";
+}
+
+function editControl(name, value, { multiline = false } = {}) {
+  const safeName = escapeHtml(name);
+  const safeValue = escapeHtml(value ?? "");
+  if (multiline) {
+    return `<textarea class="org-edit-input" name="${safeName}" rows="3">${safeValue}</textarea>`;
+  }
+  return `<input class="org-edit-input" type="text" name="${safeName}" value="${safeValue}">`;
+}
+
+function readEditValue(name) {
+  const el = document.querySelector(`#volunteerPageBody [name="${CSS.escape(name)}"]`);
+  return el ? String(el.value || "").trim() : "";
 }
 
 function detailRow(iconClass, label, valueHtml) {
@@ -148,16 +168,45 @@ function buildVolunteerFromDoc(userId, data, global = null) {
   };
 }
 
+function editSource() {
+  const raw = currentVolunteerRaw || {};
+  return {
+    name: raw.name || raw.displayName || raw.fullName || "",
+    email: raw.email || "",
+    phone: raw.phone || raw.contactNumber || raw.mobile || "",
+    address: raw.address || raw.completeAddress || "",
+  };
+}
+
 function renderVolunteer(volunteer) {
   const status = deriveVolunteerStatus(volunteer);
   const hoursLabel =
     volunteer.hoursVolunteered > 0 ? `${volunteer.hoursVolunteered}h` : "0h";
+  const source = editSource();
 
   const profileRows = [
-    detailRow("fa-user", "Name:", showText(volunteer.name)),
-    detailRow("fa-envelope", "Email:", showText(volunteer.email)),
-    detailRow("fa-phone", "Phone:", showText(volunteer.phone)),
-    detailRow("fa-map-marker-alt", "Address:", showText(volunteer.address)),
+    detailRow(
+      "fa-user",
+      "Name:",
+      volunteerEditing ? editControl("name", source.name) : showText(volunteer.name)
+    ),
+    detailRow(
+      "fa-envelope",
+      "Email:",
+      volunteerEditing ? editControl("email", source.email) : showText(volunteer.email)
+    ),
+    detailRow(
+      "fa-phone",
+      "Phone:",
+      volunteerEditing ? editControl("phone", source.phone) : showText(volunteer.phone)
+    ),
+    detailRow(
+      "fa-map-marker-alt",
+      "Address:",
+      volunteerEditing
+        ? editControl("address", source.address, { multiline: true })
+        : showText(volunteer.address)
+    ),
     detailRow(
       "fa-circle-check",
       "Status:",
@@ -211,7 +260,69 @@ function paintVolunteer(volunteer, { preserveTab = true } = {}) {
     wireDetailTabs(body, activeTab);
   }
   if (status) status.hidden = true;
-  if (footer) footer.hidden = false;
+  if (footer) {
+    footer.hidden = false;
+    const back = `<a class="org-action org-action--back" href="/admin/dashboard#volunteers">Back</a>`;
+    const actions = volunteerEditing
+      ? `<button type="button" class="org-action org-action--ghost" id="volCancelEditBtn">Cancel</button>
+         <button type="button" class="org-action org-action--save" id="volSaveBtn"><i class="fas fa-save"></i> Save changes</button>`
+      : `<button type="button" class="org-action org-action--edit" id="volEditBtn"><i class="fas fa-pen"></i> Edit details</button>`;
+    footer.innerHTML = `<div class="org-page__actions">${actions}</div>${back}`;
+    document.getElementById("volEditBtn")?.addEventListener("click", () => {
+      volunteerEditing = true;
+      paintVolunteer(volunteer);
+    });
+    document.getElementById("volCancelEditBtn")?.addEventListener("click", () => {
+      volunteerEditing = false;
+      paintVolunteer(buildVolunteerFromDoc(volunteerId, currentVolunteerRaw || {}, volunteerGlobal));
+    });
+    document.getElementById("volSaveBtn")?.addEventListener("click", () => {
+      void saveVolunteerEdits();
+    });
+  }
+}
+
+async function saveVolunteerEdits() {
+  const name = readEditValue("name");
+  if (!name) {
+    await adminAlert("Volunteer name is required.", { title: "Missing name" });
+    return;
+  }
+  const email = readEditValue("email");
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    await adminAlert("Enter a valid email address.", { title: "Invalid email" });
+    return;
+  }
+  const phone = readEditValue("phone");
+  const address = readEditValue("address");
+  const payload = {
+    name,
+    displayName: name,
+    fullName: name,
+    email,
+    phone,
+    contactNumber: phone,
+    mobile: phone,
+    address,
+    completeAddress: address,
+    updatedAt: new Date().toISOString(),
+  };
+
+  const button = document.getElementById("volSaveBtn");
+  if (button) button.disabled = true;
+  try {
+    await updateDoc(doc(db, "users", volunteerId), payload);
+    currentVolunteerRaw = { ...(currentVolunteerRaw || {}), ...payload };
+    volunteerEditing = false;
+    paintVolunteer(buildVolunteerFromDoc(volunteerId, currentVolunteerRaw, volunteerGlobal));
+    await adminAlert("Volunteer details were saved.", { title: "Saved" });
+  } catch (error) {
+    console.error("[ERROR] saveVolunteerEdits:", error);
+    await adminAlert(error?.message || "Could not save volunteer details.", {
+      title: "Save failed",
+    });
+    if (button) button.disabled = false;
+  }
 }
 
 async function loadVolunteer() {
@@ -233,6 +344,7 @@ async function loadVolunteer() {
     }
 
     const data = snap.data() || {};
+    currentVolunteerRaw = data;
     // Paint immediately from the user profile so the page is usable.
     let volunteer = buildVolunteerFromDoc(volunteerId, data);
     paintVolunteer(volunteer, { preserveTab: false });
@@ -240,10 +352,12 @@ async function loadVolunteer() {
     // Refine activity totals in the background (user-scoped reads only).
     try {
       const global = await computeGlobalVolunteerStats(volunteerId);
-      const refined = buildVolunteerFromDoc(volunteerId, data, global);
+      volunteerGlobal = global;
+      const refined = buildVolunteerFromDoc(volunteerId, currentVolunteerRaw || data, global);
       if (
-        refined.missionsJoined !== volunteer.missionsJoined ||
-        refined.hoursVolunteered !== volunteer.hoursVolunteered
+        !volunteerEditing &&
+        (refined.missionsJoined !== volunteer.missionsJoined ||
+          refined.hoursVolunteered !== volunteer.hoursVolunteered)
       ) {
         paintVolunteer(refined);
       }

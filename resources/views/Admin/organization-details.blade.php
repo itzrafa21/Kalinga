@@ -550,12 +550,48 @@
       border: 1px solid #fca5a5;
     }
     .org-action--reject:hover { background: #fef2f2; }
-    .org-action--verify {
+    .org-action--verify,
+    .org-action--save {
       background: #16a34a;
       color: #fff;
       border: none;
     }
-    .org-action--verify:hover { background: #15803d; }
+    .org-action--verify:hover,
+    .org-action--save:hover { background: #15803d; }
+    .org-action--edit {
+      background: #fff;
+      color: #166534;
+      border: 1px solid #86efac;
+    }
+    .org-action--edit:hover { background: #f0fdf4; }
+    .org-action--ghost {
+      background: #fff;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+    }
+    .org-action--ghost:hover { background: #f8fafc; }
+    .org-edit-input {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 0.5rem 0.65rem;
+      font: inherit;
+      font-size: 0.92rem;
+      color: #111;
+      background: #fff;
+    }
+    .org-edit-input:focus {
+      outline: none;
+      border-color: #16a34a;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.15);
+    }
+    .org-edit-hint {
+      display: block;
+      margin-top: 0.3rem;
+      font-size: 0.75rem;
+      color: #64748b;
+    }
     .org-action--back {
       background: #16a34a;
       color: #fff;

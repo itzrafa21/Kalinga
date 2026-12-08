@@ -234,10 +234,27 @@
       display: flex;
       flex-wrap: wrap;
       gap: 0.75rem;
-      justify-content: flex-end;
+      justify-content: space-between;
       align-items: center;
       flex-shrink: 0;
       background: #fff;
+    }
+    .org-page__actions { display: flex; flex-wrap: wrap; gap: 0.65rem; }
+    .org-edit-input {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 0.5rem 0.65rem;
+      font: inherit;
+      font-size: 0.92rem;
+      color: #111;
+      background: #fff;
+    }
+    .org-edit-input:focus {
+      outline: none;
+      border-color: #16a34a;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.15);
     }
     .org-action {
       border-radius: 8px;
@@ -251,13 +268,29 @@
       gap: 0.4rem;
       text-decoration: none;
     }
-    .org-action--back {
+    .org-action--back,
+    .org-action--save {
       background: #16a34a;
       color: #fff;
       border: none;
-      padding: 0.65rem 2.5rem;
+      padding: 0.65rem 1.15rem;
     }
-    .org-action--back:hover { background: #15803d; color: #fff; }
+    .org-action--back { padding: 0.65rem 2.5rem; }
+    .org-action--back:hover,
+    .org-action--save:hover { background: #15803d; color: #fff; }
+    .org-action--edit {
+      background: #fff;
+      color: #166534;
+      border: 1px solid #86efac;
+    }
+    .org-action--edit:hover { background: #f0fdf4; }
+    .org-action--ghost {
+      background: #fff;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+    }
+    .org-action--ghost:hover { background: #f8fafc; }
+    .org-action:disabled { opacity: 0.6; cursor: not-allowed; }
   </style>
 </head>
 <body class="admin-app" data-volunteer-id="{{ $volunteerId }}">
@@ -297,9 +330,7 @@
       <section class="org-page" aria-label="Volunteer details">
         <div class="org-page__status" id="volunteerPageStatus">Loading volunteer�</div>
         <div class="org-page__body" id="volunteerPageBody" hidden></div>
-        <footer class="org-page__footer" id="volunteerPageFooter" hidden>
-          <a class="org-action org-action--back" href="/admin/dashboard#volunteers">Back</a>
-        </footer>
+        <footer class="org-page__footer" id="volunteerPageFooter" hidden></footer>
       </section>
     </div>
   </div>

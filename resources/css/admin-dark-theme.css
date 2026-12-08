@@ -239,7 +239,7 @@ html[data-theme="dark"] body.admin-app .stat-icon {
 html[data-theme="dark"] body.admin-app .main-tab,
 html[data-theme="dark"] body.admin-app .org-detail-tab,
 html[data-theme="dark"] body.admin-app .filter-btn,
-html[data-theme="dark"] body.admin-app .btn:not(.btn-admin):not(.btn-g):not(.btn-success):not(.btn-save-all):not(.org-action--verify):not(.success-modal-confirm):not(.reject-modal-confirm) {
+html[data-theme="dark"] body.admin-app .btn:not(.btn-admin):not(.btn-g):not(.btn-success):not(.btn-save-all):not(.org-action--verify):not(.org-action--save):not(.success-modal-confirm):not(.reject-modal-confirm) {
   background: #334155 !important;
   border-color: #475569 !important;
   color: #e2e8f0 !important;
@@ -307,7 +307,7 @@ html[data-theme="dark"] body.admin-app .org-page__header i {
   color: #ecfdf5 !important;
 }
 html[data-theme="dark"] body.admin-app .org-action--back,
-html[data-theme="dark"] body.admin-app .org-action:not(.org-action--verify):not(.org-action--reject) {
+html[data-theme="dark"] body.admin-app .org-action:not(.org-action--verify):not(.org-action--save):not(.org-action--reject) {
   background: #334155 !important;
   border-color: #475569 !important;
   color: #e2e8f0 !important;

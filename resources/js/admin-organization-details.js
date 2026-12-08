@@ -19,6 +19,7 @@ import {
     getOrgVerificationLabel,
     orgDeactivationCountdownLabel,
     ORG_VERIFICATION_STATUS,
+    syncOrganizationNameToSubmissions,
 } from "./org-verification.js";
 import {
     ORG_CLOUDINARY,
@@ -37,6 +38,7 @@ let orgMissionsLoaded = false;
 let orgMissionsLoading = false;
 /** @type {Record<string, any>|null} */
 let currentOrgData = null;
+let orgEditing = false;
 
 const ORG_DOC_FIELDS = [
     { key: "govIdFront", label: "ID Front Side", publicId: "gov-id-front" },
@@ -81,7 +83,7 @@ function showText(value) {
     return text ? escapeHtml(text) : "—";
 }
 
-function joinedList(primary, extras) {
+function collectList(primary, extras) {
     const values = [];
     const add = (item) => {
         const text = String(item ?? "").trim();
@@ -89,7 +91,82 @@ function joinedList(primary, extras) {
     };
     add(primary);
     if (Array.isArray(extras)) extras.forEach(add);
+    return values;
+}
+
+function joinedList(primary, extras) {
+    const values = collectList(primary, extras);
     return values.length ? escapeHtml(values.join(", ")) : "—";
+}
+
+function plainJoined(primary, extras) {
+    return collectList(primary, extras).join(", ");
+}
+
+function splitList(raw) {
+    return String(raw || "")
+        .split(",")
+        .map((part) => part.trim())
+        .filter(Boolean);
+}
+
+function editControl(name, value, { multiline = false, hint = "" } = {}) {
+    const safeName = escapeHtml(name);
+    const safeValue = escapeHtml(value ?? "");
+    const field = multiline
+        ? `<textarea class="org-edit-input" name="${safeName}" rows="4">${safeValue}</textarea>`
+        : `<input class="org-edit-input" type="text" name="${safeName}" value="${safeValue}">`;
+    const hintHtml = hint
+        ? `<span class="org-edit-hint">${escapeHtml(hint)}</span>`
+        : "";
+    return `${field}${hintHtml}`;
+}
+
+function readEditValue(name) {
+    const el = document.querySelector(`#orgPageBody [name="${CSS.escape(name)}"]`);
+    return el ? String(el.value || "").trim() : "";
+}
+
+function activeOrgTab() {
+    return (
+        document
+            .querySelector("#orgPageBody .org-detail-tab.active")
+            ?.getAttribute("data-org-tab") || "organization"
+    );
+}
+
+function overlayPendingOrgEdits() {
+    if (!orgEditing || !currentOrgData) return;
+    const name = readEditValue("name");
+    const websites = splitList(readEditValue("orgWebsite"));
+    const emails = splitList(readEditValue("orgEmail"));
+    const phones = splitList(readEditValue("orgContactNumber"));
+    const address = readEditValue("completeAddress");
+    currentOrgData = {
+        ...currentOrgData,
+        name,
+        orgName: name,
+        orgDescription: readEditValue("orgDescription"),
+        orgType: readEditValue("orgType"),
+        orgScope: readEditValue("orgScope"),
+        yearEstablished: readEditValue("yearEstablished"),
+        orgWebsite: websites[0] || "",
+        orgWebsites: websites,
+        orgEmail: emails[0] || "",
+        orgEmails: emails,
+        orgContactNumber: phones[0] || "",
+        orgContactNumbers: phones,
+        phone: phones[0] || "",
+        completeAddress: address,
+        address,
+        representative: {
+            ...(currentOrgData.representative || {}),
+            fullName: readEditValue("repFullName"),
+            position: readEditValue("repPosition"),
+            email: readEditValue("repEmail"),
+            contactNumber: readEditValue("repContactNumber"),
+        },
+    };
 }
 
 function detailRow(iconClass, label, valueHtml, { fullWidth = false } = {}) {
@@ -308,6 +385,12 @@ function orgIdentityCardHtml(data, name, statusKey, statusLabel) {
         `<div class="org-identity-fallback" aria-hidden="true"><i class="fas fa-building"></i></div>`;
     const description = String(data?.orgDescription || "").trim();
     const countdown = orgDeactivationCountdownLabel(data);
+    const nameHtml = orgEditing
+        ? editControl("name", name)
+        : `<div class="org-identity-name">${showText(name)}</div>`;
+    const aboutHtml = orgEditing
+        ? editControl("orgDescription", description, { multiline: true })
+        : `<p>${description ? escapeHtml(description) : "—"}</p>`;
 
     return `
         <div class="org-identity-card org-detail-row--full">
@@ -315,14 +398,14 @@ function orgIdentityCardHtml(data, name, statusKey, statusLabel) {
                 ${mark}
                 <div class="org-identity-copy">
                     <span class="org-identity-label">Organization</span>
-                    <div class="org-identity-name">${showText(name)}</div>
+                    ${nameHtml}
                     <span class="org-status-badge ${escapeHtml(statusKey)}">${escapeHtml(statusLabel)}</span>
                     ${countdown ? `<div class="org-inactivity-note">${escapeHtml(countdown)}</div>` : ""}
                 </div>
             </div>
             <div class="org-identity-description">
                 <span class="org-identity-label">About</span>
-                <p>${description ? escapeHtml(description) : "—"}</p>
+                ${aboutHtml}
             </div>
         </div>`;
 }
@@ -546,7 +629,10 @@ function wireOrganizationDocumentUploads(root) {
 
         try {
             await uploadOrganizationDocument(key, file);
-            if (currentOrgData) renderOrganization(currentOrgData);
+            if (currentOrgData) {
+                overlayPendingOrgEdits();
+                renderOrganization(currentOrgData, activeOrgTab());
+            }
         } catch (err) {
             console.error("[ERROR] org document upload:", err);
             if (statusEl) {
@@ -784,7 +870,7 @@ function wireOrganizationTabs(root, initialTab = "organization") {
     activate(hasInitial ? initialTab : tabs[0].getAttribute("data-org-tab") || "organization");
 }
 
-function renderOrganization(data) {
+function renderOrganization(data, initialTab = "organization") {
     currentOrgData = data || null;
     const statusKey = getOrgVerificationKey(data);
     const statusLabel = getOrgVerificationLabel(data).toUpperCase();
@@ -794,35 +880,88 @@ function renderOrganization(data) {
     const address = data.completeAddress || data.address || "";
     const hasReview = Boolean(String(data.rejectionReason || "").trim());
 
+    const listHint = "Separate more than one with a comma";
     const organizationRows = [
         orgIdentityCardHtml(data, name, statusKey, statusLabel),
-        detailRow("fa-tag", "Organization Type", showText(data.orgType)),
-        detailRow("fa-earth-asia", "Organization Scope", showText(data.orgScope)),
-        detailRow("fa-calendar", "Year Established", showText(data.yearEstablished)),
+        detailRow(
+            "fa-tag",
+            "Organization Type",
+            orgEditing ? editControl("orgType", data.orgType || "") : showText(data.orgType)
+        ),
+        detailRow(
+            "fa-earth-asia",
+            "Organization Scope",
+            orgEditing ? editControl("orgScope", data.orgScope || "") : showText(data.orgScope)
+        ),
+        detailRow(
+            "fa-calendar",
+            "Year Established",
+            orgEditing
+                ? editControl("yearEstablished", data.yearEstablished || "")
+                : showText(data.yearEstablished)
+        ),
         detailRow(
             "fa-link",
             "Website / Social Media",
-            websiteHtml(data.orgWebsite, data.orgWebsites)
+            orgEditing
+                ? editControl("orgWebsite", plainJoined(data.orgWebsite, data.orgWebsites), {
+                      hint: listHint,
+                  })
+                : websiteHtml(data.orgWebsite, data.orgWebsites)
         ),
         detailRow(
             "fa-envelope",
             "Organization Email",
-            joinedList(data.orgEmail, data.orgEmails)
+            orgEditing
+                ? editControl("orgEmail", plainJoined(data.orgEmail, data.orgEmails), {
+                      hint: listHint,
+                  })
+                : joinedList(data.orgEmail, data.orgEmails)
         ),
         detailRow(
             "fa-phone",
             "Contact Number",
-            joinedList(data.orgContactNumber || data.phone, data.orgContactNumbers)
+            orgEditing
+                ? editControl(
+                      "orgContactNumber",
+                      plainJoined(data.orgContactNumber || data.phone, data.orgContactNumbers),
+                      { hint: listHint }
+                  )
+                : joinedList(data.orgContactNumber || data.phone, data.orgContactNumbers)
         ),
-        detailRow("fa-map-marker-alt", "Complete Address", showText(address)),
+        detailRow(
+            "fa-map-marker-alt",
+            "Complete Address",
+            orgEditing
+                ? editControl("completeAddress", address, { multiline: true })
+                : showText(address)
+        ),
         detailRow("fa-clock", "Registered At", formatRegisteredAt(data.createdAt)),
     ].join("");
 
     const representativeRows = [
-        detailRow("fa-user", "Full Name", showText(rep.fullName)),
-        detailRow("fa-id-badge", "Position / Designation", showText(rep.position)),
-        detailRow("fa-envelope", "Email Address", showText(rep.email)),
-        detailRow("fa-phone", "Contact Number", showText(rep.contactNumber)),
+        detailRow(
+            "fa-user",
+            "Full Name",
+            orgEditing ? editControl("repFullName", rep.fullName || "") : showText(rep.fullName)
+        ),
+        detailRow(
+            "fa-id-badge",
+            "Position / Designation",
+            orgEditing ? editControl("repPosition", rep.position || "") : showText(rep.position)
+        ),
+        detailRow(
+            "fa-envelope",
+            "Email Address",
+            orgEditing ? editControl("repEmail", rep.email || "") : showText(rep.email)
+        ),
+        detailRow(
+            "fa-phone",
+            "Contact Number",
+            orgEditing
+                ? editControl("repContactNumber", rep.contactNumber || "")
+                : showText(rep.contactNumber)
+        ),
         detailRow(
             "fa-id-card",
             "Government-issued ID Type",
@@ -960,7 +1099,7 @@ function renderOrganization(data) {
     if (body) {
         body.hidden = false;
         body.innerHTML = `${tabsHtml}${panelsHtml}`;
-        wireOrganizationTabs(body, "organization");
+        wireOrganizationTabs(body, initialTab);
         wireOrganizationDocumentViews(body);
         wireOrganizationDocumentUploads(body);
     }
@@ -968,17 +1107,103 @@ function renderOrganization(data) {
     if (footer) footer.hidden = false;
 
     if (actions) {
-        const verifyBtn =
-            statusKey !== "verified"
-                ? `<button type="button" class="org-action org-action--verify" id="orgVerifyBtn"><i class="fas fa-check"></i> Verify organization</button>`
-                : "";
-        const rejectBtn =
-            statusKey === "pending"
-                ? `<button type="button" class="org-action org-action--reject" id="orgRejectBtn" data-org-action="reject"><i class="fas fa-times"></i> Reject</button>`
-                : "";
-        actions.innerHTML = `${rejectBtn}${verifyBtn}`;
-        document.getElementById("orgVerifyBtn")?.addEventListener("click", () => verifyOrganization(name));
-        document.getElementById("orgRejectBtn")?.addEventListener("click", openRejectModal);
+        if (orgEditing) {
+            actions.innerHTML = `
+                <button type="button" class="org-action org-action--ghost" id="orgCancelEditBtn">Cancel</button>
+                <button type="button" class="org-action org-action--save" id="orgSaveBtn"><i class="fas fa-save"></i> Save changes</button>`;
+            document.getElementById("orgCancelEditBtn")?.addEventListener("click", () => {
+                const tab = activeOrgTab();
+                orgEditing = false;
+                renderOrganization(currentOrgData, tab);
+            });
+            document.getElementById("orgSaveBtn")?.addEventListener("click", () => {
+                void saveOrganizationEdits();
+            });
+        } else {
+            const verifyBtn =
+                statusKey !== "verified"
+                    ? `<button type="button" class="org-action org-action--verify" id="orgVerifyBtn"><i class="fas fa-check"></i> Verify organization</button>`
+                    : "";
+            const rejectBtn =
+                statusKey === "pending"
+                    ? `<button type="button" class="org-action org-action--reject" id="orgRejectBtn" data-org-action="reject"><i class="fas fa-times"></i> Reject</button>`
+                    : "";
+            const editBtn = `<button type="button" class="org-action org-action--edit" id="orgEditBtn"><i class="fas fa-pen"></i> Edit details</button>`;
+            actions.innerHTML = `${editBtn}${rejectBtn}${verifyBtn}`;
+            document.getElementById("orgEditBtn")?.addEventListener("click", () => {
+                orgEditing = true;
+                renderOrganization(currentOrgData, activeOrgTab());
+            });
+            document.getElementById("orgVerifyBtn")?.addEventListener("click", () => verifyOrganization(name));
+            document.getElementById("orgRejectBtn")?.addEventListener("click", openRejectModal);
+        }
+    }
+}
+
+async function reloadOrganization(tab = "organization") {
+    const snap = await getDoc(doc(db, "organizations", orgId));
+    if (!snap.exists()) return;
+    const data = await applyOrgInactivity(orgId, snap.data(), { recordUse: false });
+    renderOrganization(data, tab);
+}
+
+async function saveOrganizationEdits() {
+    const name = readEditValue("name");
+    if (!name) {
+        await adminAlert("Organization name is required.", { title: "Missing name" });
+        return;
+    }
+
+    const websites = splitList(readEditValue("orgWebsite"));
+    const emails = splitList(readEditValue("orgEmail"));
+    const phones = splitList(readEditValue("orgContactNumber"));
+    const address = readEditValue("completeAddress");
+    const previousName = String(
+        currentOrgData?.name || currentOrgData?.orgName || ""
+    ).trim();
+    const payload = {
+        name,
+        orgName: name,
+        orgDescription: readEditValue("orgDescription"),
+        orgType: readEditValue("orgType"),
+        orgScope: readEditValue("orgScope"),
+        yearEstablished: readEditValue("yearEstablished"),
+        orgWebsite: websites[0] || "",
+        orgWebsites: websites,
+        orgEmail: emails[0] || "",
+        orgEmails: emails,
+        orgContactNumber: phones[0] || "",
+        orgContactNumbers: phones,
+        phone: phones[0] || "",
+        completeAddress: address,
+        address,
+        representative: {
+            ...(currentOrgData?.representative || {}),
+            fullName: readEditValue("repFullName"),
+            position: readEditValue("repPosition"),
+            email: readEditValue("repEmail"),
+            contactNumber: readEditValue("repContactNumber"),
+        },
+        updatedAt: serverTimestamp(),
+    };
+
+    const button = document.getElementById("orgSaveBtn");
+    if (button) button.disabled = true;
+    try {
+        await updateDoc(doc(db, "organizations", orgId), payload);
+        if (name !== previousName) {
+            await syncOrganizationNameToSubmissions(orgId, name);
+        }
+        orgEditing = false;
+        await reloadOrganization(activeOrgTab());
+        await adminAlert("Organization details were saved.", { title: "Saved" });
+    } catch (error) {
+        console.error("[ERROR] saveOrganizationEdits:", error);
+        await adminAlert(
+            error?.message || "Could not save organization details.",
+            { title: "Save failed" }
+        );
+        if (button) button.disabled = false;
     }
 }
 
