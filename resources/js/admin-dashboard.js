@@ -24,7 +24,7 @@ import { computeMissionPointsPayload } from "./mission-type-points.js";
 import {
     loadPlatformConfig,
     getMissionTypes,
-    getLevelForPoints,
+    resolveVolunteerLevel,
     computeMissionDurationHours,
 } from "./platform-config.js";
 import {
@@ -1928,10 +1928,12 @@ async function createVolunteerRow(userId, data, globalStats = null) {
         global.totalHours
     );
 
-    const level =
-        data.volunteerLevel ||
-        getLevelForPoints(totalPoints).name ||
-        "—";
+    const levelMeta = resolveVolunteerLevel({
+        totalPoints,
+        levelName: data.volunteerLevel || "",
+    });
+    const level = levelMeta.name || "—";
+    const levelColor = levelMeta.color || "#94a3b8";
     const badgeCount = Array.isArray(data.badges) ? data.badges.length : 0;
 
     return {
@@ -1941,6 +1943,7 @@ async function createVolunteerRow(userId, data, globalStats = null) {
         missionsJoined,
         hoursVolunteered,
         level,
+        levelColor,
         badgeCount,
         totalPoints,
         createdAt: resolveVolunteerCreatedAt(data),
@@ -1978,6 +1981,32 @@ function getVolunteerStatusBadgeClass(status) {
     }
 }
 
+function contrastOnHex(hex) {
+    const raw = String(hex || "").replace("#", "").trim();
+    const full =
+        raw.length === 3
+            ? raw
+                  .split("")
+                  .map((c) => c + c)
+                  .join("")
+            : raw;
+    if (!/^[0-9a-fA-F]{6}$/.test(full)) return "#111827";
+    const r = parseInt(full.slice(0, 2), 16);
+    const g = parseInt(full.slice(2, 4), 16);
+    const b = parseInt(full.slice(4, 6), 16);
+    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return luminance > 0.62 ? "#111827" : "#ffffff";
+}
+
+function getVolunteerLevelBadgeStyle(levelName, totalPoints = 0, fallbackColor = "") {
+    const meta = resolveVolunteerLevel({
+        totalPoints,
+        levelName: levelName || "",
+    });
+    const bg = meta.color || fallbackColor || "#94a3b8";
+    return `background-color: ${bg}; color: ${contrastOnHex(bg)};`;
+}
+
 function renderVolunteersTable(volunteers) {
     const tbody = document.getElementById("volunteersTableBody");
     if (!tbody) return;
@@ -2011,7 +2040,7 @@ function renderVolunteersTable(volunteers) {
             <td>${escapeHtml(volunteer.email)}</td>
             <td>${volunteer.missionsJoined}</td>
             <td>${hoursLabel}</td>
-            <td><span class="badge bg-warning text-dark">${escapeHtml(volunteer.level)}</span></td>
+            <td><span class="badge" style="${getVolunteerLevelBadgeStyle(volunteer.level, volunteer.totalPoints, volunteer.levelColor)}">${escapeHtml(volunteer.level)}</span></td>
             <td><span class="badge ${statusClass}">${escapeHtml(status)}</span></td>
             <td class="text-nowrap">
                 <a class="btn btn-sm btn-outline-info" href="/admin/volunteers/${encodeURIComponent(volunteer.id)}" title="View volunteer">View</a>
@@ -2033,6 +2062,9 @@ async function loadVolunteersData({ force = false } = {}) {
 
     const cached = readAdminCache(ADMIN_CACHE_KEYS.VOLUNTEERS);
     const hasCachedRows = Array.isArray(cached?.payload);
+
+    // Level badge colors come from Rules & Rewards — load config before any paint.
+    await loadPlatformConfig();
 
     // Paint cached rows immediately (even if stale) so the tab opens instantaneously.
     if (hasCachedRows) {

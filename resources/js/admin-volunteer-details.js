@@ -3,7 +3,7 @@ import "./admin-theme.js";
 import { adminAlert } from "./admin-dialog.js";
 import { onAuthStateChanged } from "firebase/auth";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
-import { getLevelForPoints, loadPlatformConfig } from "./platform-config.js";
+import { loadPlatformConfig, resolveVolunteerLevel } from "./platform-config.js";
 import {
   computeGlobalVolunteerStats,
   readStoredProfileStats,
@@ -32,6 +32,23 @@ function isAdminEmail(email) {
 function showText(value) {
   const text = String(value ?? "").trim();
   return text ? escapeHtml(text) : "—";
+}
+
+function contrastOnHex(hex) {
+  const raw = String(hex || "").replace("#", "").trim();
+  const full =
+    raw.length === 3
+      ? raw
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : raw;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return "#ffffff";
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.62 ? "#111827" : "#ffffff";
 }
 
 function editControl(name, value, { multiline = false } = {}) {
@@ -152,13 +169,19 @@ function buildVolunteerFromDoc(userId, data, global = null) {
     globalHours
   );
 
+  const levelMeta = resolveVolunteerLevel({
+    totalPoints,
+    levelName: data.volunteerLevel || "",
+  });
+
   return {
     id: userId,
     name,
     email,
     missionsJoined,
     hoursVolunteered,
-    level: data.volunteerLevel || getLevelForPoints(totalPoints).name || "—",
+    level: levelMeta.name || "—",
+    levelColor: levelMeta.color || "#94a3b8",
     badgeCount: Array.isArray(data.badges) ? data.badges.length : 0,
     totalPoints,
     disabled: data.disabled === true,
@@ -215,6 +238,12 @@ function renderVolunteer(volunteer) {
     detailRow("fa-fingerprint", "User ID:", showText(volunteer.id)),
   ].join("");
 
+  const levelMeta = resolveVolunteerLevel({
+    totalPoints: volunteer.totalPoints,
+    levelName: volunteer.level,
+  });
+  const levelBg = levelMeta.color || volunteer.levelColor || "#94a3b8";
+
   const activityRows = [
     detailRow(
       "fa-bullseye",
@@ -222,7 +251,11 @@ function renderVolunteer(volunteer) {
       escapeHtml(String(volunteer.missionsJoined))
     ),
     detailRow("fa-clock", "Hours volunteered:", escapeHtml(hoursLabel)),
-    detailRow("fa-layer-group", "Level:", showText(volunteer.level)),
+    detailRow(
+      "fa-layer-group",
+      "Level:",
+      `<span class="vol-status-badge" style="background:${escapeHtml(levelBg)};color:${contrastOnHex(levelBg)};">${escapeHtml(levelMeta.name || volunteer.level)}</span>`
+    ),
     detailRow(
       "fa-star",
       "Total points:",

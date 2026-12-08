@@ -1,6 +1,6 @@
 import { auth, db } from "./firebase.js";
 import "./admin-theme.js";
-import { adminAlert } from "./admin-dialog.js";
+import { adminAlert, adminConfirm } from "./admin-dialog.js";
 import { onAuthStateChanged } from "firebase/auth";
 import { doc, getDoc, setDoc, serverTimestamp, deleteField } from "firebase/firestore";
 import { clearPlatformConfigCache, parseDurationBoundsFromSub } from "./platform-config.js";
@@ -376,7 +376,13 @@ function syncTypeBasePts(key, pts) {
     calcPoints();
 }
 
-window.removeType = function (k) {
+window.removeType = async function (k) {
+    const confirmed = await adminConfirm("Are you sure you want to delete this mission type?", {
+        title: "Delete mission type",
+        confirmLabel: "Delete",
+        danger: true,
+    });
+    if (!confirmed) return;
     const e = document.getElementById("mt-" + k);
     if (e) e.remove();
     rebuildCalcTypeOptions();
@@ -433,9 +439,31 @@ function bindBadgeRow(row, key) {
     row.querySelector("[data-remove-badge]")?.addEventListener("click", () => removeBadge(key));
 }
 
+function normalizeStoredLevelColor(color) {
+    const raw = String(color || "").trim();
+    if (!raw) return "#94a3b8";
+    const hex = raw.match(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/);
+    if (hex) {
+        const h = hex[1];
+        if (h.length === 3) {
+            return `#${h[0]}${h[0]}${h[1]}${h[1]}${h[2]}${h[2]}`.toLowerCase();
+        }
+        return `#${h}`.toLowerCase();
+    }
+    const rgb = raw.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+    if (rgb) {
+        const toHex = (n) =>
+            Math.max(0, Math.min(255, Number(n) || 0))
+                .toString(16)
+                .padStart(2, "0");
+        return `#${toHex(rgb[1])}${toHex(rgb[2])}${toHex(rgb[3])}`;
+    }
+    return "#94a3b8";
+}
+
 function createLevelRowElement({ id, name, description, min, max, color }) {
     const key = id || String(name).replace(/\s+/g, "");
-    const col = color || "#9ca3af";
+    const col = normalizeStoredLevelColor(color);
     const minVal = min ?? 0;
     const maxVal = max === null || max === undefined ? "" : String(max);
     const row = document.createElement("div");
@@ -443,7 +471,7 @@ function createLevelRowElement({ id, name, description, min, max, color }) {
     row.id = "lv-" + key;
     row.innerHTML = `
       <div class="level-info">
-        <div class="level-dot" style="background:${escapeHtml(col)};"></div>
+        <div class="level-dot" data-level-color="${escapeHtml(col)}" style="background:${escapeHtml(col)};"></div>
         <div><div class="level-name">${escapeHtml(name)}</div><div class="level-sub">${escapeHtml(description || "Custom level")}</div></div>
       </div>
       <div class="range-row">
@@ -488,7 +516,7 @@ window.addLevel = function () {
     const mx = document.getElementById("nl-max").value || "";
     if (!name) return;
     const key = name.replace(/\s+/g, "");
-    const colors = ["#60a5fa", "#34d399", "#a78bfa", "#fbbf24", "#f87171"];
+    const colors = ["#94a3b8", "#3b82f6", "#10b981", "#8b5cf6", "#f59e0b", "#a78bfa"];
     const col = colors[Math.floor(Math.random() * colors.length)];
     const row = createLevelRowElement({
         id: key,
@@ -540,7 +568,13 @@ window.addBadge = function () {
     persistConfig();
 };
 
-window.removeBadge = function (k) {
+window.removeBadge = async function (k) {
+    const confirmed = await adminConfirm("Are you sure you want to delete this badge?", {
+        title: "Delete badge",
+        confirmLabel: "Delete",
+        danger: true,
+    });
+    if (!confirmed) return;
     const e = document.getElementById("bdg-" + k);
     if (e) e.remove();
     persistConfig();
@@ -595,7 +629,11 @@ function collectConfigFromDom() {
             description: row.querySelector(".level-sub")?.textContent?.trim() || "",
             min: parseFloat(inputs[0]?.value) || 0,
             max: inputs[1]?.value === "" ? null : parseFloat(inputs[1]?.value),
-            color: row.querySelector(".level-dot")?.style.background || "#9ca3af",
+            color: normalizeStoredLevelColor(
+                row.querySelector(".level-dot")?.getAttribute("data-level-color") ||
+                    row.querySelector(".level-dot")?.style.background ||
+                    "#9ca3af"
+            ),
         });
     });
 

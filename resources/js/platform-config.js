@@ -231,6 +231,38 @@ export function resolveMissionPoints(mission) {
     return 0;
 }
 
+export function getLevels() {
+    return Array.isArray(cachedConfig?.levels) ? cachedConfig.levels.slice() : [];
+}
+
+/** Normalize #rgb / #rrggbb / rgb() / rgba() into #rrggbb. */
+export function normalizeLevelColor(color, fallback = "#94a3b8") {
+    const raw = String(color || "").trim();
+    if (!raw) return fallback;
+
+    const hexMatch = raw.match(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/);
+    if (hexMatch) {
+        const h = hexMatch[1];
+        if (h.length === 3) {
+            return `#${h[0]}${h[0]}${h[1]}${h[1]}${h[2]}${h[2]}`.toLowerCase();
+        }
+        return `#${h}`.toLowerCase();
+    }
+
+    const rgbMatch = raw.match(
+        /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i
+    );
+    if (rgbMatch) {
+        const toHex = (n) =>
+            Math.max(0, Math.min(255, Number(n) || 0))
+                .toString(16)
+                .padStart(2, "0");
+        return `#${toHex(rgbMatch[1])}${toHex(rgbMatch[2])}${toHex(rgbMatch[3])}`;
+    }
+
+    return fallback;
+}
+
 export function getLevelForPoints(totalPoints, levels = null) {
     const list = (levels || cachedConfig?.levels || [])
         .slice()
@@ -242,7 +274,11 @@ export function getLevelForPoints(totalPoints, levels = null) {
         const max =
             lv.max == null || lv.max === "" ? Infinity : Number(lv.max);
         if (pts >= min && pts <= max) {
-            return { id: lv.id, name: lv.name || lv.id, color: lv.color };
+            return {
+                id: lv.id,
+                name: lv.name || lv.id,
+                color: normalizeLevelColor(lv.color),
+            };
         }
     }
 
@@ -251,11 +287,48 @@ export function getLevelForPoints(totalPoints, levels = null) {
         return {
             id: first.id,
             name: first.name || first.id,
-            color: first.color,
+            color: normalizeLevelColor(first.color),
         };
     }
 
-    return { id: "", name: "", color: "#9ca3af" };
+    return { id: "", name: "", color: "#94a3b8" };
+}
+
+/** Resolve level label + color from Rules & Rewards config. */
+export function resolveVolunteerLevel({
+    totalPoints = 0,
+    levelName = "",
+    levels = null,
+} = {}) {
+    const list = levels || cachedConfig?.levels || [];
+    const needle = String(levelName || "").trim().toLowerCase();
+    if (needle) {
+        const match = list.find((lv) => {
+            const id = String(lv?.id || "").trim().toLowerCase();
+            const name = String(lv?.name || "").trim().toLowerCase();
+            return id === needle || name === needle;
+        });
+        if (match) {
+            return {
+                id: match.id,
+                name: match.name || match.id || levelName,
+                color: normalizeLevelColor(match.color),
+            };
+        }
+    }
+    const fromPoints = getLevelForPoints(totalPoints, list);
+    if (levelName && !fromPoints.name) {
+        return { id: "", name: levelName, color: "#94a3b8" };
+    }
+    if (levelName) {
+        // Keep the stored label, but use points-based color when name isn't configured.
+        return {
+            ...fromPoints,
+            name: levelName,
+            color: normalizeLevelColor(fromPoints.color),
+        };
+    }
+    return fromPoints;
 }
 
 export function evaluateBadgeUnlocks(userStats, badges = null) {

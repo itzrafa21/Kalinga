@@ -26,11 +26,12 @@ export const SEED_BADGES = [
 ];
 
 export const SEED_LEVELS = [
-    { id: "Newcomer", name: "Newcomer", description: "Starting level", min: 0, max: 50, color: "#9ca3af" },
-    { id: "Helper", name: "Helper", description: "Early volunteer", min: 51, max: 150, color: "#60a5fa" },
-    { id: "Volunteer", name: "Volunteer", description: "Regular contributor", min: 151, max: 500, color: "#34d399" },
-    { id: "Champion", name: "Champion", description: "Dedicated volunteer", min: 501, max: 1200, color: "#a78bfa" },
-    { id: "Guardian", name: "Guardian", description: "Elite volunteer", min: 1201, max: null, color: "#fbbf24" },
+    { id: "Newcomer", name: "Newcomer", description: "Starting level", min: 0, max: 50, color: "#94a3b8" },
+    { id: "Helper", name: "Helper", description: "Early volunteer", min: 51, max: 150, color: "#3b82f6" },
+    { id: "Volunteer", name: "Volunteer", description: "Regular contributor", min: 151, max: 500, color: "#10b981" },
+    { id: "Champion", name: "Champion", description: "Dedicated volunteer", min: 501, max: 1200, color: "#8b5cf6" },
+    { id: "Guardian", name: "Guardian", description: "Elite volunteer", min: 1201, max: 2500, color: "#f59e0b" },
+    { id: "Eternal", name: "Eternal", description: "Above all odds", min: 2501, max: null, color: "#a78bfa" },
 ];
 
 export function buildInitialPlatformConfigSeed() {
