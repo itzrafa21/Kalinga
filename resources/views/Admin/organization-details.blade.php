@@ -592,6 +592,67 @@
       font-size: 0.75rem;
       color: #64748b;
     }
+    .org-edit-select {
+      appearance: auto;
+      cursor: pointer;
+    }
+    .org-identity-logo-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+    .org-multi-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      width: 100%;
+    }
+    .org-multi-field-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+    .org-multi-field-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .org-multi-field-row .org-edit-input {
+      padding-right: 2.6rem;
+    }
+    .org-multi-field-action {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 28px;
+      height: 28px;
+      border: none;
+      border-radius: 8px;
+      background: #ecfdf3;
+      color: #166534;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.05rem;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0;
+    }
+    .org-multi-field-action:hover {
+      background: #16a34a;
+      color: #fff;
+    }
+    .org-multi-field-action.is-remove {
+      background: #fef2f2;
+      color: #b91c1c;
+    }
+    .org-multi-field-action.is-remove:hover {
+      background: #b91c1c;
+      color: #fff;
+    }
     .org-action--back {
       background: #16a34a;
       color: #fff;

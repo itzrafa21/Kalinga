@@ -40,7 +40,32 @@ let orgMissionsLoading = false;
 let currentOrgData = null;
 let orgEditing = false;
 
+const ORG_TYPE_OPTIONS = [
+    "Non-Government Organization",
+    "Foundation",
+    "Government Agency / Office",
+    "Barangay",
+    "Public / Private Hospital",
+    "Medical Clinic",
+    "Cooperative",
+    "University",
+];
+
+const ORG_SCOPE_OPTIONS = ["Local", "Provincial", "Regional", "National"];
+
+const GOV_ID_TYPE_OPTIONS = [
+    "Philippine National ID (PhilID)",
+    "Passport",
+    "Driver's License",
+    "UMID",
+    "PRC ID",
+    "Voter's Certification",
+    "Postal ID",
+    "ePhilID",
+];
+
 const ORG_DOC_FIELDS = [
+    { key: "logo", label: "Organization Logo", publicId: "avatar", imageOnly: true },
     { key: "govIdFront", label: "ID Front Side", publicId: "gov-id-front" },
     { key: "govIdBack", label: "ID Back Side", publicId: "gov-id-back" },
     {
@@ -99,32 +124,157 @@ function joinedList(primary, extras) {
     return values.length ? escapeHtml(values.join(", ")) : "—";
 }
 
-function plainJoined(primary, extras) {
-    return collectList(primary, extras).join(", ");
-}
-
-function splitList(raw) {
-    return String(raw || "")
-        .split(",")
-        .map((part) => part.trim())
-        .filter(Boolean);
-}
-
-function editControl(name, value, { multiline = false, hint = "" } = {}) {
+function editControl(name, value, { multiline = false, type = "text", hint = "" } = {}) {
     const safeName = escapeHtml(name);
     const safeValue = escapeHtml(value ?? "");
     const field = multiline
         ? `<textarea class="org-edit-input" name="${safeName}" rows="4">${safeValue}</textarea>`
-        : `<input class="org-edit-input" type="text" name="${safeName}" value="${safeValue}">`;
+        : `<input class="org-edit-input" type="${escapeHtml(type)}" name="${safeName}" value="${safeValue}"${
+              type === "number" ? ' min="1800" max="2100" inputmode="numeric"' : ""
+          }>`;
     const hintHtml = hint
         ? `<span class="org-edit-hint">${escapeHtml(hint)}</span>`
         : "";
     return `${field}${hintHtml}`;
 }
 
+function editSelect(name, value, options, { placeholder = "Select an option" } = {}) {
+    const current = String(value || "").trim();
+    const opts = options
+        .map((opt) => {
+            const selected = opt === current ? " selected" : "";
+            return `<option value="${escapeHtml(opt)}"${selected}>${escapeHtml(opt)}</option>`;
+        })
+        .join("");
+    const placeholderOpt = current
+        ? ""
+        : `<option value="" disabled selected>${escapeHtml(placeholder)}</option>`;
+    const orphan =
+        current && !options.includes(current)
+            ? `<option value="${escapeHtml(current)}" selected>${escapeHtml(current)}</option>`
+            : "";
+    return `<select class="org-edit-input org-edit-select" name="${escapeHtml(name)}">${placeholderOpt}${orphan}${opts}</select>`;
+}
+
+function editMultiField(fieldKey, values, { type = "text", placeholder = "" } = {}) {
+    const list = (Array.isArray(values) ? values : [values])
+        .map((v) => String(v || "").trim())
+        .filter(Boolean);
+    const rows = (list.length ? list : [""]).map((value, index) => {
+        const isPrimary = index === 0;
+        return `
+          <div class="org-multi-field-row">
+            <input
+              class="org-edit-input"
+              type="${escapeHtml(type)}"
+              name="${escapeHtml(fieldKey)}${isPrimary ? "" : "[]"}"
+              ${isPrimary ? `id="orgEdit-${escapeHtml(fieldKey)}" data-multi-primary` : ""}
+              value="${escapeHtml(value)}"
+              placeholder="${escapeHtml(placeholder)}"
+            >
+            <button
+              type="button"
+              class="org-multi-field-action${isPrimary ? "" : " is-remove"}"
+              data-multi-${isPrimary ? "add" : "remove"}
+              aria-label="${isPrimary ? "Add another" : "Remove this field"}"
+            >${isPrimary ? "+" : "−"}</button>
+          </div>`;
+    });
+    return `
+      <div class="org-multi-field" data-multi-field="${escapeHtml(fieldKey)}">
+        <div class="org-multi-field-list">${rows.join("")}</div>
+      </div>`;
+}
+
 function readEditValue(name) {
-    const el = document.querySelector(`#orgPageBody [name="${CSS.escape(name)}"]`);
-    return el ? String(el.value || "").trim() : "";
+    const el = document.querySelector(
+        `#orgPageBody [name="${CSS.escape(name)}"]:not([name$="[]"])`
+    );
+    if (el) return String(el.value || "").trim();
+    const fallback = document.querySelector(`#orgPageBody [name="${CSS.escape(name)}"]`);
+    return fallback ? String(fallback.value || "").trim() : "";
+}
+
+function readMultiEditValues(fieldKey) {
+    const root = document.querySelector(
+        `#orgPageBody [data-multi-field="${CSS.escape(fieldKey)}"]`
+    );
+    if (!root) {
+        const single = readEditValue(fieldKey);
+        return single ? [single] : [];
+    }
+    return Array.from(root.querySelectorAll(".org-multi-field-row input"))
+        .map((input) => String(input.value || "").trim())
+        .filter(Boolean);
+}
+
+function syncOrgMultiFieldActions(root) {
+    const rows = root.querySelectorAll(".org-multi-field-row");
+    rows.forEach((row, index) => {
+        const btn = row.querySelector(".org-multi-field-action");
+        const input = row.querySelector("input");
+        if (!btn || !input) return;
+        if (index === 0) {
+            btn.classList.remove("is-remove");
+            btn.setAttribute("data-multi-add", "");
+            btn.removeAttribute("data-multi-remove");
+            btn.setAttribute("aria-label", "Add another");
+            btn.textContent = "+";
+            input.setAttribute("data-multi-primary", "");
+            input.name = root.dataset.multiField || input.name.replace(/\[\]$/, "");
+        } else {
+            btn.classList.add("is-remove");
+            btn.setAttribute("data-multi-remove", "");
+            btn.removeAttribute("data-multi-add");
+            btn.setAttribute("aria-label", "Remove this field");
+            btn.textContent = "−";
+            input.removeAttribute("data-multi-primary");
+            input.name = `${root.dataset.multiField || "field"}[]`;
+        }
+    });
+}
+
+function wireOrgMultiFields(root) {
+    if (!root || root.dataset.multiFieldWired === "1") return;
+    root.dataset.multiFieldWired = "1";
+
+    root.addEventListener("click", (event) => {
+        const fieldRoot = event.target.closest("[data-multi-field]");
+        if (!fieldRoot || !root.contains(fieldRoot)) return;
+        const list = fieldRoot.querySelector(".org-multi-field-list");
+        if (!list) return;
+
+        const addBtn = event.target.closest("[data-multi-add]");
+        const removeBtn = event.target.closest("[data-multi-remove]");
+
+        if (addBtn && fieldRoot.contains(addBtn)) {
+            event.preventDefault();
+            const template = fieldRoot.querySelector("[data-multi-primary]") ||
+                fieldRoot.querySelector("input");
+            const row = document.createElement("div");
+            row.className = "org-multi-field-row";
+            row.innerHTML = `
+              <input
+                class="org-edit-input"
+                type="${escapeHtml(template?.type || "text")}"
+                name="${escapeHtml(fieldRoot.dataset.multiField || "field")}[]"
+                placeholder="${escapeHtml(template?.placeholder || "")}"
+              >
+              <button type="button" class="org-multi-field-action is-remove" data-multi-remove aria-label="Remove this field">−</button>`;
+            list.appendChild(row);
+            syncOrgMultiFieldActions(fieldRoot);
+            row.querySelector("input")?.focus();
+            return;
+        }
+
+        if (removeBtn && fieldRoot.contains(removeBtn)) {
+            event.preventDefault();
+            const rows = fieldRoot.querySelectorAll(".org-multi-field-row");
+            if (rows.length <= 1) return;
+            removeBtn.closest(".org-multi-field-row")?.remove();
+            syncOrgMultiFieldActions(fieldRoot);
+        }
+    });
 }
 
 function activeOrgTab() {
@@ -138,9 +288,9 @@ function activeOrgTab() {
 function overlayPendingOrgEdits() {
     if (!orgEditing || !currentOrgData) return;
     const name = readEditValue("name");
-    const websites = splitList(readEditValue("orgWebsite"));
-    const emails = splitList(readEditValue("orgEmail"));
-    const phones = splitList(readEditValue("orgContactNumber"));
+    const websites = readMultiEditValues("orgWebsite");
+    const emails = readMultiEditValues("orgEmail");
+    const phones = readMultiEditValues("orgContactNumber");
     const address = readEditValue("completeAddress");
     currentOrgData = {
         ...currentOrgData,
@@ -165,6 +315,7 @@ function overlayPendingOrgEdits() {
             position: readEditValue("repPosition"),
             email: readEditValue("repEmail"),
             contactNumber: readEditValue("repContactNumber"),
+            govIdType: readEditValue("repGovIdType"),
         },
     };
 }
@@ -380,6 +531,7 @@ function logoHtml(data) {
 
 function orgIdentityCardHtml(data, name, statusKey, statusLabel) {
     const logo = logoHtml(data);
+    const hasLogo = Boolean(logo);
     const mark =
         logo ||
         `<div class="org-identity-fallback" aria-hidden="true"><i class="fas fa-building"></i></div>`;
@@ -391,11 +543,19 @@ function orgIdentityCardHtml(data, name, statusKey, statusLabel) {
     const aboutHtml = orgEditing
         ? editControl("orgDescription", description, { multiline: true })
         : `<p>${description ? escapeHtml(description) : "—"}</p>`;
+    const logoUploadHtml = orgEditing
+        ? documentUploadControlsHtml("logo", { hasFile: hasLogo, imageOnly: true })
+        : !hasLogo
+          ? documentUploadControlsHtml("logo", { hasFile: false, imageOnly: true })
+          : "";
 
     return `
         <div class="org-identity-card org-detail-row--full">
             <div class="org-identity-top">
-                ${mark}
+                <div class="org-identity-logo-wrap">
+                  ${mark}
+                  ${logoUploadHtml}
+                </div>
                 <div class="org-identity-copy">
                     <span class="org-identity-label">Organization</span>
                     ${nameHtml}
@@ -410,15 +570,17 @@ function orgIdentityCardHtml(data, name, statusKey, statusLabel) {
         </div>`;
 }
 
-function documentUploadControlsHtml(docKey, { hasFile = false } = {}) {
+function documentUploadControlsHtml(docKey, { hasFile = false, imageOnly = false } = {}) {
     const key = String(docKey || "").trim();
-    // Only offer upload when the file is missing; no replace control.
-    if (!key || hasFile) return "";
+    // Match registration: allow upload when missing, or replace while editing.
+    if (!key || (hasFile && !orgEditing)) return "";
+    const accept = imageOnly ? "image/*" : "image/*,.pdf,.doc,.docx";
+    const label = hasFile ? "Replace file" : "Upload file";
     return `
         <div class="org-doc-upload">
-          <input type="file" id="orgDocUpload-${escapeHtml(key)}" class="org-doc-upload-input" data-org-doc-key="${escapeHtml(key)}" accept="image/*,.pdf,.doc,.docx">
+          <input type="file" id="orgDocUpload-${escapeHtml(key)}" class="org-doc-upload-input" data-org-doc-key="${escapeHtml(key)}" accept="${accept}">
           <button type="button" class="org-doc-upload-btn" data-org-doc-trigger="${escapeHtml(key)}">
-            <i class="fas fa-upload" aria-hidden="true"></i> Upload file
+            <i class="fas fa-upload" aria-hidden="true"></i> ${label}
           </button>
           <span class="org-doc-upload-status" data-org-doc-status="${escapeHtml(key)}" hidden></span>
         </div>`;
@@ -545,6 +707,10 @@ async function uploadOrganizationDocument(docKey, file) {
         throw new Error("Missing document upload details.");
     }
 
+    if (field.imageOnly && !String(file.type || "").startsWith("image/")) {
+        throw new Error("Please upload an image file for the logo.");
+    }
+
     const record = {
         name: file.name,
         size: file.size,
@@ -584,13 +750,25 @@ async function uploadOrganizationDocument(docKey, file) {
         throw new Error("Upload did not return a viewable file.");
     }
 
-    await updateDoc(doc(db, "organizations", orgId), {
+    const payload = {
         [`documents.${docKey}`]: record,
         updatedAt: serverTimestamp(),
-    });
+    };
+    if (docKey === "logo") {
+        payload.profilePictureURL = record.url || "";
+        payload.profilePictureBase64 = record.base64 || "";
+    }
+
+    await updateDoc(doc(db, "organizations", orgId), payload);
 
     currentOrgData = {
         ...(currentOrgData || {}),
+        ...(docKey === "logo"
+            ? {
+                  profilePictureURL: record.url || "",
+                  profilePictureBase64: record.base64 || "",
+              }
+            : {}),
         documents: {
             ...((currentOrgData && currentOrgData.documents) || {}),
             [docKey]: record,
@@ -880,32 +1058,40 @@ function renderOrganization(data, initialTab = "organization") {
     const address = data.completeAddress || data.address || "";
     const hasReview = Boolean(String(data.rejectionReason || "").trim());
 
-    const listHint = "Separate more than one with a comma";
     const organizationRows = [
         orgIdentityCardHtml(data, name, statusKey, statusLabel),
         detailRow(
             "fa-tag",
             "Organization Type",
-            orgEditing ? editControl("orgType", data.orgType || "") : showText(data.orgType)
+            orgEditing
+                ? editSelect("orgType", data.orgType || "", ORG_TYPE_OPTIONS, {
+                      placeholder: "Select organization type",
+                  })
+                : showText(data.orgType)
         ),
         detailRow(
             "fa-earth-asia",
             "Organization Scope",
-            orgEditing ? editControl("orgScope", data.orgScope || "") : showText(data.orgScope)
+            orgEditing
+                ? editSelect("orgScope", data.orgScope || "", ORG_SCOPE_OPTIONS, {
+                      placeholder: "Select scope",
+                  })
+                : showText(data.orgScope)
         ),
         detailRow(
             "fa-calendar",
             "Year Established",
             orgEditing
-                ? editControl("yearEstablished", data.yearEstablished || "")
+                ? editControl("yearEstablished", data.yearEstablished || "", { type: "number" })
                 : showText(data.yearEstablished)
         ),
         detailRow(
             "fa-link",
             "Website / Social Media",
             orgEditing
-                ? editControl("orgWebsite", plainJoined(data.orgWebsite, data.orgWebsites), {
-                      hint: listHint,
+                ? editMultiField("orgWebsite", collectList(data.orgWebsite, data.orgWebsites), {
+                      type: "url",
+                      placeholder: "https://",
                   })
                 : websiteHtml(data.orgWebsite, data.orgWebsites)
         ),
@@ -913,8 +1099,9 @@ function renderOrganization(data, initialTab = "organization") {
             "fa-envelope",
             "Organization Email",
             orgEditing
-                ? editControl("orgEmail", plainJoined(data.orgEmail, data.orgEmails), {
-                      hint: listHint,
+                ? editMultiField("orgEmail", collectList(data.orgEmail, data.orgEmails), {
+                      type: "email",
+                      placeholder: "organization@email.com",
                   })
                 : joinedList(data.orgEmail, data.orgEmails)
         ),
@@ -922,10 +1109,13 @@ function renderOrganization(data, initialTab = "organization") {
             "fa-phone",
             "Contact Number",
             orgEditing
-                ? editControl(
+                ? editMultiField(
                       "orgContactNumber",
-                      plainJoined(data.orgContactNumber || data.phone, data.orgContactNumbers),
-                      { hint: listHint }
+                      collectList(data.orgContactNumber || data.phone, data.orgContactNumbers),
+                      {
+                          type: "tel",
+                          placeholder: "Official telephone or mobile number",
+                      }
                   )
                 : joinedList(data.orgContactNumber || data.phone, data.orgContactNumbers)
         ),
@@ -953,19 +1143,25 @@ function renderOrganization(data, initialTab = "organization") {
         detailRow(
             "fa-envelope",
             "Email Address",
-            orgEditing ? editControl("repEmail", rep.email || "") : showText(rep.email)
+            orgEditing
+                ? editControl("repEmail", rep.email || "", { type: "email" })
+                : showText(rep.email)
         ),
         detailRow(
             "fa-phone",
             "Contact Number",
             orgEditing
-                ? editControl("repContactNumber", rep.contactNumber || "")
+                ? editControl("repContactNumber", rep.contactNumber || "", { type: "tel" })
                 : showText(rep.contactNumber)
         ),
         detailRow(
             "fa-id-card",
             "Government-issued ID Type",
-            showText(rep.govIdType),
+            orgEditing
+                ? editSelect("repGovIdType", rep.govIdType || "", GOV_ID_TYPE_OPTIONS, {
+                      placeholder: "Select ID type",
+                  })
+                : showText(rep.govIdType),
             { fullWidth: true }
         ),
         detailRow(
@@ -1102,6 +1298,10 @@ function renderOrganization(data, initialTab = "organization") {
         wireOrganizationTabs(body, initialTab);
         wireOrganizationDocumentViews(body);
         wireOrganizationDocumentUploads(body);
+        wireOrgMultiFields(body);
+        body.querySelectorAll("[data-multi-field]").forEach((fieldRoot) => {
+            syncOrgMultiFieldActions(fieldRoot);
+        });
     }
     if (status) status.hidden = true;
     if (footer) footer.hidden = false;
@@ -1154,10 +1354,32 @@ async function saveOrganizationEdits() {
         return;
     }
 
-    const websites = splitList(readEditValue("orgWebsite"));
-    const emails = splitList(readEditValue("orgEmail"));
-    const phones = splitList(readEditValue("orgContactNumber"));
+    const websites = readMultiEditValues("orgWebsite");
+    const emails = readMultiEditValues("orgEmail");
+    const phones = readMultiEditValues("orgContactNumber");
     const address = readEditValue("completeAddress");
+    const orgType = readEditValue("orgType");
+    const orgScope = readEditValue("orgScope");
+    const yearEstablished = readEditValue("yearEstablished");
+    const govIdType = readEditValue("repGovIdType");
+
+    if (!orgType) {
+        await adminAlert("Select an organization type.", { title: "Missing type" });
+        return;
+    }
+    if (!orgScope) {
+        await adminAlert("Select an organization scope.", { title: "Missing scope" });
+        return;
+    }
+    if (!yearEstablished) {
+        await adminAlert("Enter the year established.", { title: "Missing year" });
+        return;
+    }
+    if (!govIdType) {
+        await adminAlert("Select a government-issued ID type.", { title: "Missing ID type" });
+        return;
+    }
+
     const previousName = String(
         currentOrgData?.name || currentOrgData?.orgName || ""
     ).trim();
@@ -1165,9 +1387,9 @@ async function saveOrganizationEdits() {
         name,
         orgName: name,
         orgDescription: readEditValue("orgDescription"),
-        orgType: readEditValue("orgType"),
-        orgScope: readEditValue("orgScope"),
-        yearEstablished: readEditValue("yearEstablished"),
+        orgType,
+        orgScope,
+        yearEstablished,
         orgWebsite: websites[0] || "",
         orgWebsites: websites,
         orgEmail: emails[0] || "",
@@ -1183,6 +1405,7 @@ async function saveOrganizationEdits() {
             position: readEditValue("repPosition"),
             email: readEditValue("repEmail"),
             contactNumber: readEditValue("repContactNumber"),
+            govIdType,
         },
         updatedAt: serverTimestamp(),
     };
