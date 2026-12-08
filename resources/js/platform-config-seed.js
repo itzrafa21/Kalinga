@@ -17,14 +17,6 @@ export const SEED_DURATION_MULTIPLIERS = [
     { id: "full", label: "Full day", sub: "7+ hours", minHours: 7, maxHours: null, multiplier: 3 },
 ];
 
-export const SEED_BADGES = [
-    { id: "FirstMission", name: "First mission", description: "Complete your first mission", type: "Milestone", active: true },
-    { id: "Helper", name: "Helper badge", description: "Reach Helper level", type: "Level up", active: true },
-    { id: "Champion", name: "Champion badge", description: "Reach Champion level", type: "Level up", active: true },
-    { id: "10Missions", name: "Dedicated", description: "Complete 10 missions", type: "Achievement", requiredMissions: 10, active: true },
-    { id: "Guardian", name: "Guardian badge", description: "Reach Guardian level", type: "Level up", active: true },
-];
-
 export const SEED_LEVELS = [
     { id: "Newcomer", name: "Newcomer", description: "Starting level", min: 0, max: 50, color: "#94a3b8" },
     { id: "Helper", name: "Helper", description: "Early volunteer", min: 51, max: 150, color: "#3b82f6" },
@@ -34,11 +26,27 @@ export const SEED_LEVELS = [
     { id: "Eternal", name: "Eternal", description: "Above all odds", min: 2501, max: null, color: "#a78bfa" },
 ];
 
+/** Levels double as badges — keep badges array in sync for unlock evaluation. */
+export function badgesFromLevels(levels = SEED_LEVELS) {
+    return (levels || []).map((lv) => ({
+        id: lv.id,
+        name: lv.name,
+        description: lv.description || `Reach ${lv.name}`,
+        type: "Level up",
+        requiredPoints: Number(lv.min) || 0,
+        color: lv.color || "#94a3b8",
+        active: true,
+    }));
+}
+
+export const SEED_BADGES = badgesFromLevels(SEED_LEVELS);
+
 export function buildInitialPlatformConfigSeed() {
+    const levels = [...SEED_LEVELS];
     return {
         missionTypes: [...SEED_MISSION_TYPES],
         durationMultipliers: [...SEED_DURATION_MULTIPLIERS],
-        badges: [...SEED_BADGES],
-        levels: [...SEED_LEVELS],
+        levels,
+        badges: badgesFromLevels(levels),
     };
 }

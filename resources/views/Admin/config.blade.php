@@ -92,6 +92,10 @@
       display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
       flex: 1; min-height: 0;
     }
+    .stack-layout {
+      display: flex; flex-direction: column; gap: 16px;
+      flex: 1; min-height: 0; overflow-y: auto;
+    }
     @media (max-width: 960px) {
       .split-layout { grid-template-columns: 1fr; overflow-y: auto; }
       .tab-panel.active { overflow-y: auto; }
@@ -184,6 +188,11 @@
       margin: 12px 0 8px;
     }
     .block-label:first-child { margin-top: 0; }
+    .block-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin: 0 0 8px;
+    }
+    .block-head .block-label { margin: 0; }
 
     .calc-box {
       margin-top: 12px; padding: 12px; background: var(--color-accent-soft);
@@ -402,48 +411,16 @@
         </div>
       </div>
 
-      <!-- Recognition: badges | levels -->
+      <!-- Recognition: levels are badges -->
       <div class="tab-panel" id="tab-recognition">
-        <div class="split-layout">
-          <section class="section-panel" aria-labelledby="badges-heading">
+        <div class="stack-layout">
+          <section class="section-panel" aria-labelledby="recognition-heading">
             <div class="section-head">
               <div>
-                <div class="section-title" id="badges-heading">
-                  <i class="ti ti-award" aria-hidden="true"></i> Badges
+                <div class="section-title" id="recognition-heading">
+                  <i class="ti ti-award" aria-hidden="true"></i> Volunteer levels
                 </div>
-                <p class="section-desc">Achievements and milestones</p>
-              </div>
-              <button type="button" class="btn btn-g btn-sm" onclick="showAddBadge()">
-                <i class="ti ti-plus" style="font-size:12px"></i> Add
-              </button>
-            </div>
-            <div class="section-body">
-              <div id="badge-list">
-                <div id="add-badge-form" style="display:none;">
-                  <div class="add-row">
-                    <input id="nb-name" placeholder="Badge name" />
-                    <input id="nb-desc" placeholder="Condition" />
-                    <select id="nb-type">
-                      <option>Milestone</option>
-                      <option>Level up</option>
-                      <option>Achievement</option>
-                    </select>
-                    <button type="button" class="btn btn-g btn-sm" onclick="addBadge()">Add</button>
-                    <button type="button" class="btn btn-sm" onclick="document.getElementById('add-badge-form').style.display='none'">Cancel</button>
-                  </div>
-                </div>
-              </div>
-              <p class="info-hint"><i class="ti ti-info-circle"></i> Awarded automatically when conditions are met.</p>
-            </div>
-          </section>
-
-          <section class="section-panel" aria-labelledby="levels-heading">
-            <div class="section-head">
-              <div>
-                <div class="section-title" id="levels-heading">
-                  <i class="ti ti-trophy" aria-hidden="true"></i> Volunteer levels
-                </div>
-                <p class="section-desc">Rankings by total points</p>
+                <p class="section-desc">Each level is a badge, ranked by total points</p>
               </div>
               <button type="button" class="btn btn-g btn-sm" onclick="showAddLevel()">
                 <i class="ti ti-plus" style="font-size:12px"></i> Add
@@ -462,7 +439,7 @@
                   </div>
                 </div>
               </div>
-              <p class="info-hint"><i class="ti ti-info-circle"></i> Ranges should not overlap between levels.</p>
+              <p class="info-hint"><i class="ti ti-info-circle"></i> Ranges should not overlap. Reaching a level awards that badge automatically.</p>
             </div>
           </section>
         </div>

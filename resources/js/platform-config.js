@@ -332,13 +332,25 @@ export function resolveVolunteerLevel({
 }
 
 export function evaluateBadgeUnlocks(userStats, badges = null) {
-    const list = badges || cachedConfig?.badges || [];
+    // Prefer levels (single recognition source); fall back to stored badges.
+    const levels = Array.isArray(cachedConfig?.levels) ? cachedConfig.levels : [];
+    const list =
+        badges ||
+        (levels.length
+            ? levels.map((lv) => ({
+                  id: lv.id,
+                  name: lv.name,
+                  requiredPoints: Number(lv.min) || 0,
+                  active: true,
+              }))
+            : cachedConfig?.badges || []);
+
     const existing = new Set(
         (Array.isArray(userStats?.badges) ? userStats.badges : []).map((b) =>
             typeof b === "string" ? b : b.id || b.name
         )
     );
-    const missionsCompleted = Number(userStats?.missionsCompleted) || 0;
+    const totalPoints = Number(userStats?.totalPoints) || 0;
     const levelName = (userStats?.volunteerLevel || "").toLowerCase();
 
     const unlocked = [...existing];
@@ -353,30 +365,22 @@ export function evaluateBadgeUnlocks(userStats, badges = null) {
         const id = badge.id || badge.name;
         const type = (badge.type || "").toLowerCase();
         const name = (badge.name || "").toLowerCase();
-        const requiredMissions = Number(badge.requiredMissions);
-        const requiredPoints = Number(badge.requiredPoints);
+        const requiredPoints = Number(
+            badge.requiredPoints ?? badge.min
+        );
 
-        if (
-            Number.isFinite(requiredMissions) &&
-            missionsCompleted >= requiredMissions
-        ) {
-            add(id);
-        }
-        if (
-            Number.isFinite(requiredPoints) &&
-            (Number(userStats?.totalPoints) || 0) >= requiredPoints
-        ) {
-            add(id);
-        }
-        if (type === "milestone" && missionsCompleted >= 1 && /first/i.test(name)) {
-            add(id);
-        }
-        if (type === "achievement" && missionsCompleted >= 10 && !Number.isFinite(requiredMissions)) {
+        if (Number.isFinite(requiredPoints) && totalPoints >= requiredPoints) {
             add(id);
         }
         if (type === "level up" && levelName && name.includes(levelName)) {
             add(id);
         }
+    });
+
+    // Also unlock every level whose min the volunteer has reached.
+    levels.forEach((lv) => {
+        const min = Number(lv.min) || 0;
+        if (totalPoints >= min) add(lv.id || lv.name);
     });
 
     return unlocked;

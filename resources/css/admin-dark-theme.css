@@ -370,6 +370,7 @@ html[data-theme="dark"] body.admin-app .toggle.on {
 }
 /* Config panels */
 html[data-theme="dark"] body.admin-app .split-layout .section-panel,
+html[data-theme="dark"] body.admin-app .stack-layout .section-panel,
 html[data-theme="dark"] body.admin-app .cfg-row,
 html[data-theme="dark"] body.admin-app .type-row,
 html[data-theme="dark"] body.admin-app .level-row,

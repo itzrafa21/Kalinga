@@ -4,7 +4,10 @@ import { adminAlert, adminConfirm } from "./admin-dialog.js";
 import { onAuthStateChanged } from "firebase/auth";
 import { doc, getDoc, setDoc, serverTimestamp, deleteField } from "firebase/firestore";
 import { clearPlatformConfigCache, parseDurationBoundsFromSub } from "./platform-config.js";
-import { buildInitialPlatformConfigSeed } from "./platform-config-seed.js";
+import {
+    badgesFromLevels,
+    buildInitialPlatformConfigSeed,
+} from "./platform-config-seed.js";
 
 const CONFIG_DOC = ["platform_config", "settings"];
 
@@ -389,56 +392,6 @@ window.removeType = async function (k) {
     persistConfig();
 };
 
-const badgeTypeStyles = {
-    Milestone: "background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;",
-    "Level up": "background:#f0fdf4;color:#15803d;border-color:#bbf7d0;",
-    Achievement: "background:#fff7ed;color:#c2410c;border-color:#fed7aa;",
-};
-
-function createBadgeRowElement({ id, name, description, type, active }) {
-    const key = id || String(name).replace(/\s+/g, "");
-    const badgeType = type || "Milestone";
-    const isActive = active !== false;
-    const row = document.createElement("div");
-    row.className = "badge-row";
-    row.id = "bdg-" + key;
-    row.innerHTML = `
-      <div class="badge-icon" style="background:#f3f4f6;"><i class="ti ti-award" style="color:#6b7280;font-size:16px;" aria-hidden="true"></i></div>
-      <div class="badge-info">
-        <div class="badge-name">${escapeHtml(name)}</div>
-        <div class="badge-desc">${escapeHtml(description || "Custom badge")}</div>
-      </div>
-      <div class="cfg-right">
-        <span class="preview-chip" style="${badgeTypeStyles[badgeType] || badgeTypeStyles.Milestone}">${escapeHtml(badgeType)}</span>
-        <div class="toggle ${isActive ? "on" : ""}" role="switch" aria-checked="${isActive}"></div>
-        <button type="button" class="btn btn-r btn-sm" data-remove-badge="${escapeHtml(key)}"><i class="ti ti-trash" style="font-size:12px"></i></button>
-      </div>`;
-    return row;
-}
-
-function renderBadgesList(badges) {
-    const list = document.getElementById("badge-list");
-    const form = document.getElementById("add-badge-form");
-    if (!list || !form) return;
-
-    list.querySelectorAll(".badge-row[id^='bdg-']").forEach((row) => row.remove());
-
-    (badges || []).forEach((b) => {
-        const row = createBadgeRowElement(b);
-        list.insertBefore(row, form);
-    });
-}
-
-function bindBadgeRow(row, key) {
-    const toggle = row.querySelector(".toggle");
-    toggle?.addEventListener("click", () => {
-        toggle.classList.toggle("on");
-        toggle.setAttribute("aria-checked", toggle.classList.contains("on") ? "true" : "false");
-        persistConfig();
-    });
-    row.querySelector("[data-remove-badge]")?.addEventListener("click", () => removeBadge(key));
-}
-
 function normalizeStoredLevelColor(color) {
     const raw = String(color || "").trim();
     if (!raw) return "#94a3b8";
@@ -536,46 +489,14 @@ window.addLevel = function () {
     persistConfig();
 };
 
-window.removeLevel = function (k) {
-    const e = document.getElementById("lv-" + k);
-    if (e) e.remove();
-    persistConfig();
-};
-
-window.showAddBadge = function () {
-    document.getElementById("add-badge-form").style.display = "block";
-    document.getElementById("nb-name").focus();
-};
-
-window.addBadge = function () {
-    const name = document.getElementById("nb-name").value.trim();
-    const desc = document.getElementById("nb-desc").value.trim();
-    const type = document.getElementById("nb-type").value;
-    if (!name) return;
-    const key = name.replace(/\s+/g, "");
-    const row = createBadgeRowElement({
-        id: key,
-        name,
-        description: desc || "Custom badge",
-        type,
-        active: true,
-    });
-    bindBadgeRow(row, key);
-    document.getElementById("badge-list").insertBefore(row, document.getElementById("add-badge-form"));
-    document.getElementById("nb-name").value = "";
-    document.getElementById("nb-desc").value = "";
-    document.getElementById("add-badge-form").style.display = "none";
-    persistConfig();
-};
-
-window.removeBadge = async function (k) {
-    const confirmed = await adminConfirm("Are you sure you want to delete this badge?", {
-        title: "Delete badge",
+window.removeLevel = async function (k) {
+    const confirmed = await adminConfirm("Are you sure you want to delete this level?", {
+        title: "Delete level",
         confirmLabel: "Delete",
         danger: true,
     });
     if (!confirmed) return;
-    const e = document.getElementById("bdg-" + k);
+    const e = document.getElementById("lv-" + k);
     if (e) e.remove();
     persistConfig();
 };
@@ -632,23 +553,18 @@ function collectConfigFromDom() {
             color: normalizeStoredLevelColor(
                 row.querySelector(".level-dot")?.getAttribute("data-level-color") ||
                     row.querySelector(".level-dot")?.style.background ||
-                    "#9ca3af"
+                    "#94a3b8"
             ),
         });
     });
 
-    const badges = [];
-    document.querySelectorAll("#badge-list .badge-row[id^='bdg-']").forEach((row) => {
-        badges.push({
-            id: row.id.replace(/^bdg-/, ""),
-            name: row.querySelector(".badge-name")?.textContent?.trim() || "",
-            description: row.querySelector(".badge-desc")?.textContent?.trim() || "",
-            type: row.querySelector(".preview-chip")?.textContent?.trim() || "Milestone",
-            active: row.querySelector(".toggle")?.classList.contains("on") ?? true,
-        });
-    });
-
-    return { missionTypes, durationMultipliers, levels, badges };
+    // Levels are the single recognition source; badges stay in sync for unlocks.
+    return {
+        missionTypes,
+        durationMultipliers,
+        levels,
+        badges: badgesFromLevels(levels),
+    };
 }
 
 async function saveConfigToFirestore(options = {}) {
@@ -701,11 +617,9 @@ async function loadConfigFromFirestore() {
             data.durationMultipliers.length > 0
                 ? data.durationMultipliers
                 : null;
-        let badges = Array.isArray(data.badges) && data.badges.length > 0 ? data.badges : null;
         let levels = Array.isArray(data.levels) && data.levels.length > 0 ? data.levels : null;
 
-        const needsSeed =
-            !missionTypes || !durationMultipliers || !badges || !levels;
+        const needsSeed = !missionTypes || !durationMultipliers || !levels;
         if (needsSeed) {
             const initial = buildInitialPlatformConfigSeed();
             const seedPayload = {
@@ -720,13 +634,10 @@ async function loadConfigFromFirestore() {
                 durationMultipliers = initial.durationMultipliers;
                 seedPayload.durationMultipliers = durationMultipliers;
             }
-            if (!badges) {
-                badges = initial.badges;
-                seedPayload.badges = badges;
-            }
             if (!levels) {
                 levels = initial.levels;
                 seedPayload.levels = levels;
+                seedPayload.badges = badgesFromLevels(levels);
             }
             await setDoc(ref, seedPayload, { merge: true });
             clearPlatformConfigCache();
@@ -734,13 +645,11 @@ async function loadConfigFromFirestore() {
 
         renderMissionTypesList(missionTypes || []);
         renderDurationMultipliers(durationMultipliers || []);
-        renderBadgesList(badges || []);
         renderLevelsList(levels || []);
     } catch (err) {
         console.warn("[WARN] load config:", err);
         renderMissionTypesList([]);
         renderDurationMultipliers([]);
-        renderBadgesList([]);
         renderLevelsList([]);
     }
     bindAllConfigRows();
@@ -752,11 +661,6 @@ function bindAllConfigRows() {
         bindTypeRow(row, key);
     });
     rebuildCalcTypeOptions();
-
-    document.querySelectorAll("#badge-list .badge-row[id^='bdg-']").forEach((row) => {
-        const key = row.id.replace(/^bdg-/, "");
-        bindBadgeRow(row, key);
-    });
 
     document.querySelectorAll("#level-list .level-row[id^='lv-']").forEach((row) => {
         const key = row.id.replace(/^lv-/, "");
