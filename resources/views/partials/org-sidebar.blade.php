@@ -26,6 +26,9 @@
     <a href="/organization/dashboard" class="org-sidebar-logo-link" aria-label="Kalinga — dashboard">
       @include('partials.sidebar-logo-mark')
     </a>
+    <p class="org-sidebar-welcome page-welcome">
+      Welcome, <span id="orgNameWelcome">Organization</span>!
+    </p>
   </div>
 
   <nav class="org-sidebar-nav sidebar-nav">

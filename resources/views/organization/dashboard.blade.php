@@ -27,20 +27,6 @@
     .page-header {
   margin-bottom: 0.25rem;
 }
-.page-header-text {
-  min-width: 0;
-}
-.page-welcome {
-  margin: 0 0 0.25rem;
-  font-size: 0.95rem;
-  color: #1e3a2f;
-}
-.page-inactivity {
-  margin: 0;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #b45309;
-}
 .page-header .page-title {
   margin-bottom: 1.25rem;
 }
@@ -426,15 +412,6 @@
 @include('partials.org-topbar', ['pageTitle' => 'Mission Management'])
 
 <main class="org-main-content main-content">
-<div class="page-header">
-  <div class="page-header-text">
-    <p class="page-welcome">
-      Welcome, <span id="orgNameWelcome">Organization</span>!
-    </p>
-    <p class="page-inactivity" id="orgInactivityNote" hidden></p>
-  </div>
-</div>
-
     <div class="stats">
       <div class="stat-card">
         <div class="stat-card-header card-purple">

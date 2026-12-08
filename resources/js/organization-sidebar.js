@@ -1,6 +1,6 @@
 import { auth } from "./firebase";
 import { onAuthStateChanged } from "firebase/auth";
-import { getOrgProfileOnce, orgDeactivationCountdownLabel } from "./org-verification.js";
+import { getOrgProfileOnce } from "./org-verification.js";
 import {
     readCachedOrgSession,
     resolveOrgSession,
@@ -215,14 +215,6 @@ function setOrgWelcomeName(displayName) {
     if (welcomeNameEl) welcomeNameEl.textContent = displayName;
 }
 
-function setOrgInactivityNote(data) {
-    const note = document.getElementById("orgInactivityNote");
-    if (!note) return;
-    const label = orgDeactivationCountdownLabel(data);
-    note.hidden = !label;
-    note.textContent = label || "";
-}
-
 function setUsersNavVisible(visible) {
     const usersLink = document.getElementById("orgNavUsers");
     if (!usersLink) return;
@@ -330,7 +322,6 @@ onAuthStateChanged(auth, async (user) => {
         }
 
         setOrgWelcomeName(displayName);
-        setOrgInactivityNote(orgData);
 
         if (!session.isOwner && session.status === "disabled") {
             window.location.href = "/organization/login";

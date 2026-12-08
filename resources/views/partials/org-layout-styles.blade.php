@@ -33,6 +33,14 @@
     text-decoration: none;
     color: inherit;
   }
+  .org-sidebar-welcome {
+    margin: 12px 0 0;
+    font-size: 0.85rem;
+    font-weight: 500;
+    line-height: 1.35;
+    color: #1e3a2f;
+    word-break: break-word;
+  }
   @include('partials.sidebar-logo-mark-styles')
   .org-sidebar-nav {
     padding: 12px 10px;
