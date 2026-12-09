@@ -439,3 +439,27 @@ html[data-theme="dark"] body.admin-app a.btn-outline-info:focus {
   background: #16a34a !important;
   border-color: #4ade80 !important;
 }
+
+/* Same padding and centered text for every admin status label */
+body.admin-app .org-status-badge,
+body.admin-app .vol-status-badge,
+body.admin-app .badge.bg-success,
+body.admin-app .badge.bg-warning,
+body.admin-app .badge.bg-danger,
+body.admin-app .badge.bg-secondary,
+body.admin-app .badge.bg-primary,
+body.admin-app .badge.bg-info,
+body.admin-app .badge.bg-dark,
+body.admin-app .badge-pill.status-pill,
+body.admin-app .num-status-pill,
+body.admin-app .cat-status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 6rem;
+  padding: 0.35rem 0.85rem;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+}
