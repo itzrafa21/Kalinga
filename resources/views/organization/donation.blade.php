@@ -65,7 +65,9 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
+      justify-content: flex-end;
       gap: 0.65rem;
+      margin-bottom: 1.15rem;
     }
     .btn-primary, .btn-secondary, .btn-ghost, .btn-table {
       display: inline-flex;
@@ -386,17 +388,9 @@
   <main class="org-main-content main-content donation-page" id="mainContent">
     <div class="donation-page__body">
       <div class="page-top">
-        <div>
+        <!-- <div>
           <p>Run fundraising campaigns for your organization.</p>
-        </div>
-        <div class="page-top-actions">
-          <a class="btn-secondary" href="/donation/campaigns/history">
-            <i class="bi bi-clock-history"></i> Campaign history
-          </a>
-          <a class="btn-primary" href="/donation/campaigns/create">
-            <i class="bi bi-plus-lg"></i> Create campaign
-          </a>
-        </div>
+        </div> -->
       </div>
 
       <section class="stats">
@@ -421,6 +415,15 @@
           <p class="hint" id="activeHint">0 published</p>
         </article>
       </section>
+
+      <div class="page-top-actions">
+        <a class="btn-secondary" href="/donation/campaigns/history">
+          <i class="bi bi-clock-history"></i> Campaign history
+        </a>
+        <a class="btn-primary" href="/donation/campaigns/create">
+          <i class="bi bi-plus-lg"></i> Create campaign
+        </a>
+      </div>
 
       <section class="campaigns-panel">
         <div class="campaigns-panel__head">

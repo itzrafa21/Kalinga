@@ -29,6 +29,21 @@
     <p class="org-sidebar-welcome page-welcome">
       Welcome, <span id="orgNameWelcome">Organization</span>!
     </p>
+    <script>
+      (function () {
+        try {
+          var uid = sessionStorage.getItem("kalinga-org:lastUid");
+          if (!uid) return;
+          var raw = sessionStorage.getItem("kalinga-org:" + uid + ":sidebar");
+          if (!raw) return;
+          var entry = JSON.parse(raw);
+          var name = entry && entry.payload && entry.payload.displayName;
+          if (!name) return;
+          var el = document.getElementById("orgNameWelcome");
+          if (el) el.textContent = name;
+        } catch (e) {}
+      })();
+    </script>
   </div>
 
   <nav class="org-sidebar-nav sidebar-nav">

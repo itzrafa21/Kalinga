@@ -3,10 +3,8 @@ import { onAuthStateChanged } from "firebase/auth";
 import { getOrgProfileOnce } from "./org-verification.js";
 import {
     ORG_CACHE_KEYS,
-    NAV_FRESH_MS,
     readOrgCache,
     writeOrgCache,
-    isOrgCacheFresh,
 } from "./org-data-cache.js";
 
 function updateSidebarAvatar(data) {
@@ -52,11 +50,9 @@ onAuthStateChanged(auth, async (user) => {
       };
 
       const cached = readOrgCache(user.uid, ORG_CACHE_KEYS.SIDEBAR);
-      if (cached?.payload) {
+      if (cached?.payload?.displayName) {
         applySidebar(cached.payload.displayName, cached.payload.orgData);
-        if (isOrgCacheFresh(user.uid, ORG_CACHE_KEYS.SIDEBAR, NAV_FRESH_MS)) {
-          return;
-        }
+        return;
       }
 
       const orgData = await getOrgProfileOnce(user.uid);

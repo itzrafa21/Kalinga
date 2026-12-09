@@ -303,25 +303,26 @@ onAuthStateChanged(auth, async (user) => {
 
         const profileUid = session.orgId;
         const sidebarCache = readOrgCache(profileUid, ORG_CACHE_KEYS.SIDEBAR);
-        if (sidebarCache?.payload?.displayName) {
-            setOrgWelcomeName(sidebarCache.payload.displayName);
-        }
-
-        const orgData = await getOrgProfileOnce(profileUid);
-        let displayName;
-        if (orgData) {
-            displayName =
-                (orgData.name && String(orgData.name).trim()) ||
-                (orgData.orgName && String(orgData.orgName).trim()) ||
-                session.member?.name ||
-                user.displayName ||
-                user.email;
+        const cachedName = sidebarCache?.payload?.displayName;
+        if (cachedName) {
+            setOrgWelcomeName(cachedName);
         } else {
-            displayName =
-                session.member?.name || user.displayName || user.email;
-        }
+            const orgData = await getOrgProfileOnce(profileUid);
+            let displayName;
+            if (orgData) {
+                displayName =
+                    (orgData.name && String(orgData.name).trim()) ||
+                    (orgData.orgName && String(orgData.orgName).trim()) ||
+                    session.member?.name ||
+                    user.displayName ||
+                    user.email;
+            } else {
+                displayName =
+                    session.member?.name || user.displayName || user.email;
+            }
 
-        setOrgWelcomeName(displayName);
+            setOrgWelcomeName(displayName);
+        }
 
         if (!session.isOwner && session.status === "disabled") {
             window.location.href = "/organization/login";

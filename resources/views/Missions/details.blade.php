@@ -521,10 +521,10 @@
       padding: 0.95rem 1.15rem;
       flex-wrap: wrap;
       gap: 10px;
-      background: #fff;
+      /* background: #fff;
       border: 1px solid #e8ecef;
       border-radius: 16px;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); */
     }
     .md-foot-meta { font-size: 0.85rem; color: #94a3b8; }
     .md-foot-actions { display: flex; gap: 8px; flex-wrap: wrap; }
