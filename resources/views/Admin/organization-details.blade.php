@@ -404,6 +404,163 @@
       font-weight: 700;
       color: #14532d;
     }
+    .org-rep-layout {
+      display: grid;
+      grid-template-columns: minmax(300px, 420px) minmax(0, 1fr);
+      gap: 1.25rem;
+      padding: 1.25rem 1.5rem 1.75rem;
+      align-items: start;
+    }
+    .org-rep-left {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      min-width: 0;
+    }
+    .org-rep-card--auth {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+    .org-rep-card {
+      background: #fff;
+      border: 1px solid #e5ebe7;
+      border-radius: 16px;
+      box-shadow: 0 1px 4px rgba(56, 107, 87, 0.05);
+      padding: 1.5rem 1.45rem 1.6rem;
+      min-width: 0;
+    }
+    .org-rep-card--profile {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.85rem;
+    }
+    .org-rep-name {
+      margin: 0;
+      color: #0f172a;
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+    .org-rep-role {
+      margin: -0.35rem 0 0.15rem;
+      color: #64748b;
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.35;
+    }
+    .org-rep-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+      min-width: 0;
+    }
+    .org-rep-field__label {
+      color: #64748b;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.3;
+    }
+    .org-rep-field__value {
+      color: #0f172a;
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+    .org-rep-card--id {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .org-rep-id-title {
+      margin: 0;
+      color: #0f172a;
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+    .org-rep-id-sides {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      align-items: start;
+    }
+    .org-rep-id-side {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      min-width: 0;
+    }
+    .org-rep-id-preview {
+      width: 100%;
+      max-width: none;
+      min-height: 150px;
+      max-height: 210px;
+      border-radius: 12px;
+      background: #eef5f1;
+      border: 1px solid #d8e8df;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 0.5rem;
+    }
+    .org-rep-id-placeholder {
+      color: #64748b;
+      font-size: 13px;
+      font-weight: 500;
+      text-align: center;
+      padding: 0.75rem;
+    }
+    .org-rep-id-preview .org-identity-logo,
+    .org-rep-id-preview .org-doc-view--image {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      max-height: 196px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      padding: 0;
+      box-shadow: none;
+    }
+    .org-rep-id-preview .org-logo-preview {
+      width: 100%;
+      height: 100%;
+      max-height: 196px;
+      object-fit: contain;
+      border-radius: 6px;
+      background: transparent;
+    }
+    .org-rep-id-file {
+      border: none;
+      background: transparent;
+      color: #166534;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+      padding: 0.75rem;
+    }
+    .org-rep-card--profile .org-edit-input,
+    .org-rep-card--profile .org-edit-select {
+      width: 100%;
+    }
+    @media (max-width: 900px) {
+      .org-rep-layout {
+        grid-template-columns: 1fr;
+        padding: 1rem;
+      }
+    }
+    @media (max-width: 560px) {
+      .org-rep-id-sides {
+        grid-template-columns: 1fr;
+      }
+    }
     .org-fields--missions {
       display: block;
       padding: 0 1.5rem 1.25rem;

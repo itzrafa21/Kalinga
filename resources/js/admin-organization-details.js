@@ -729,8 +729,7 @@ function documentMetaHtml(docItem, docKey = "") {
     const titleHtml = href
         ? `<button type="button" class="org-doc-view" data-doc-url="${escapeHtml(sourceUrl)}" data-doc-name="${escapeHtml(title)}" data-doc-href="${escapeHtml(href)}" data-view-name="${escapeHtml(title)}">${escapeHtml(title)}</button>`
         : `<span class="org-doc-meta__name">${escapeHtml(title)}</span>`;
-    if (href) subParts.push("Tap to view");
-    else if (name) subParts.push("File unavailable — upload it below");
+    if (!href && name) subParts.push("File unavailable — upload it below");
 
     return `
         <span class="org-doc-meta">
@@ -916,6 +915,102 @@ function fieldsPanel(title, rowsHtml) {
         <h3 class="org-detail-panel__title">${escapeHtml(title)}</h3>
         <div class="org-fields">
             ${rowsHtml}
+        </div>`;
+}
+
+function repFieldHtml(label, valueHtml) {
+    return `
+        <div class="org-rep-field">
+            <span class="org-rep-field__label">${escapeHtml(label)}</span>
+            <div class="org-rep-field__value">${valueHtml}</div>
+        </div>`;
+}
+
+function repIdSideHtml(docItem, docKey, placeholder) {
+    const key = String(docKey || "").trim();
+    const mediaSrc = resolveDocMediaSrc(docItem);
+    const url = viewableDocUrl(mediaSrc);
+    const name = String(docItem?.name || "").trim();
+    const looksLikeImage = isImageDoc(docItem, url || mediaSrc || name);
+    const hasFile = Boolean(url || mediaSrc);
+    let previewInner = `<span class="org-rep-id-placeholder">${escapeHtml(placeholder)}</span>`;
+
+    if (hasFile && looksLikeImage) {
+        let previewSrc = mediaSrc || url;
+        if (/res\.cloudinary\.com/i.test(previewSrc) && !previewSrc.startsWith("data:")) {
+            previewSrc = cloudinaryUrlWithTransform(
+                previewSrc,
+                "w_480,h_300,c_limit,q_auto,f_auto"
+            );
+        }
+        previewInner = clickableImageHtml(previewSrc, name || placeholder, url || mediaSrc);
+    } else if (hasFile) {
+        const sourceUrl = url ? preferredDocumentViewUrl(url) : "";
+        const href = sourceUrl ? buildDocumentViewHref(sourceUrl, name || placeholder) : "";
+        const title = name || "Document";
+        previewInner = href
+            ? `<button type="button" class="org-doc-view org-rep-id-file" data-doc-url="${escapeHtml(sourceUrl)}" data-doc-name="${escapeHtml(title)}" data-doc-href="${escapeHtml(href)}" data-view-name="${escapeHtml(title)}">${escapeHtml(title)}</button>`
+            : `<span class="org-rep-id-placeholder">${escapeHtml(title)}</span>`;
+    }
+
+    return `
+        <div class="org-rep-id-side">
+            <span class="org-rep-field__label">${escapeHtml(
+                key === "govIdBack" ? "ID back side" : "ID front side"
+            )}</span>
+            <div class="org-rep-id-preview">${previewInner}</div>
+            ${documentUploadControlsHtml(key, { hasFile })}
+        </div>`;
+}
+
+function representativePanelHtml(rep, docs) {
+    const fullName = String(rep.fullName || "").trim();
+    const position = String(rep.position || "").trim();
+    const email = String(rep.email || "").trim();
+    const contact = String(rep.contactNumber || "").trim();
+    const govIdType = String(rep.govIdType || "").trim();
+    const idTitle = govIdType || "Government-issued ID";
+
+    const nameHtml = orgEditing
+        ? editControl("repFullName", fullName)
+        : escapeHtml(fullName || "—");
+    const roleHtml = orgEditing
+        ? editControl("repPosition", position)
+        : escapeHtml(position || "—");
+    const emailHtml = orgEditing
+        ? editControl("repEmail", email, { type: "email" })
+        : escapeHtml(email || "—");
+    const contactHtml = orgEditing
+        ? editControl("repContactNumber", contact, { type: "tel" })
+        : escapeHtml(contact || "—");
+    const govIdHtml = orgEditing
+        ? editSelect("repGovIdType", govIdType, GOV_ID_TYPE_OPTIONS, {
+              placeholder: "Select ID type",
+          })
+        : escapeHtml(govIdType || "—");
+
+    return `
+        <div class="org-rep-layout">
+            <div class="org-rep-left">
+                <aside class="org-rep-card org-rep-card--profile">
+                    <div class="org-rep-name">${nameHtml}</div>
+                    <div class="org-rep-role">${roleHtml}</div>
+                    ${repFieldHtml("Email address", emailHtml)}
+                    ${repFieldHtml("Contact number", contactHtml)}
+                    ${repFieldHtml("Government-issued ID", govIdHtml)}
+                </aside>
+                <section class="org-rep-card org-rep-card--auth">
+                    <h3 class="org-rep-id-title">Proof of Authorization</h3>
+                    ${documentMetaHtml(docs.authorization, "authorization")}
+                </section>
+            </div>
+            <section class="org-rep-card org-rep-card--id">
+                <h3 class="org-rep-id-title">${escapeHtml(idTitle)}</h3>
+                <div class="org-rep-id-sides">
+                    ${repIdSideHtml(docs.govIdFront, "govIdFront", "ID front side image")}
+                    ${repIdSideHtml(docs.govIdBack, "govIdBack", "ID back side image")}
+                </div>
+            </section>
         </div>`;
 }
 
@@ -1213,59 +1308,6 @@ function renderOrganization(data, initialTab = "organization") {
         detailRow("fa-clock", "Registered At", formatRegisteredAt(data.createdAt)),
     ].join("");
 
-    const representativeRows = [
-        detailRow(
-            "fa-user",
-            "Full Name",
-            orgEditing ? editControl("repFullName", rep.fullName || "") : showText(rep.fullName)
-        ),
-        detailRow(
-            "fa-id-badge",
-            "Position / Designation",
-            orgEditing ? editControl("repPosition", rep.position || "") : showText(rep.position)
-        ),
-        detailRow(
-            "fa-envelope",
-            "Email Address",
-            orgEditing
-                ? editControl("repEmail", rep.email || "", { type: "email" })
-                : showText(rep.email)
-        ),
-        detailRow(
-            "fa-phone",
-            "Contact Number",
-            orgEditing
-                ? editControl("repContactNumber", rep.contactNumber || "", { type: "tel" })
-                : showText(rep.contactNumber)
-        ),
-        detailRow(
-            "fa-id-card",
-            "Government-issued ID Type",
-            orgEditing
-                ? editSelect("repGovIdType", rep.govIdType || "", GOV_ID_TYPE_OPTIONS, {
-                      placeholder: "Select ID type",
-                  })
-                : showText(rep.govIdType),
-            { fullWidth: true }
-        ),
-        detailRow(
-            "fa-id-card",
-            "ID Front Side",
-            documentMetaHtml(docs.govIdFront, "govIdFront")
-        ),
-        detailRow(
-            "fa-id-card",
-            "ID Back Side",
-            documentMetaHtml(docs.govIdBack, "govIdBack")
-        ),
-        detailRow(
-            "fa-file-signature",
-            "Proof of Authorization",
-            documentMetaHtml(docs.authorization, "authorization"),
-            { fullWidth: true }
-        ),
-    ].join("");
-
     const documentsRows = [
         detailRow(
             "fa-file-contract",
@@ -1353,7 +1395,7 @@ function renderOrganization(data, initialTab = "organization") {
             ${fieldsPanel("Organization", organizationRows)}
         </section>
         <section class="org-detail-panel" data-org-panel="representative" role="tabpanel" hidden>
-            ${fieldsPanel("Representative", representativeRows)}
+            ${representativePanelHtml(rep, docs)}
         </section>
         ${missionsPanelHtml}
         <section class="org-detail-panel" data-org-panel="documents" role="tabpanel" hidden>
@@ -1523,7 +1565,21 @@ async function loadOrganization() {
         return;
     }
     const cached = readAdminCache(orgDetailKey())?.payload;
-    if (cached?.record && detailBodyReady("orgPageBody")) {
+    const bodyHtml = document.getElementById("orgPageBody")?.innerHTML || "";
+    const hasRepLayout = bodyHtml.includes("org-rep-layout");
+    const hasStaleRepAvatar = bodyHtml.includes("org-rep-avatar");
+    const hasRepAuthUnderProfile =
+        bodyHtml.includes("org-rep-left") &&
+        bodyHtml.includes("org-rep-card--auth");
+    const hasRepIdSidesRow = bodyHtml.includes("org-rep-id-sides");
+    if (
+        cached?.record &&
+        detailBodyReady("orgPageBody") &&
+        hasRepLayout &&
+        !hasStaleRepAvatar &&
+        hasRepAuthUnderProfile &&
+        hasRepIdSidesRow
+    ) {
         restoreOrganizationPage(cached.record);
         return;
     }

@@ -433,7 +433,7 @@ function renderMission(mission, orgDisplayName) {
                       return `
                         <span class="org-doc-meta">
                           <button type="button" class="mission-doc-link org-doc-view" data-doc-url="${escapeHtml(sourceUrl)}" data-doc-name="${escapeHtml(name)}" data-doc-href="${escapeHtml(href)}" data-doc-index="${index}">${escapeHtml(name)}</button>
-                          ${meta ? `<span class="org-doc-meta__sub">${escapeHtml(meta)} · Tap to view</span>` : `<span class="org-doc-meta__sub">Tap to view</span>`}
+                          ${meta ? `<span class="org-doc-meta__sub">${escapeHtml(meta)}</span>` : ""}
                         </span>`;
                   })
                   .join("")}</div>`,

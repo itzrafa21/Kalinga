@@ -285,6 +285,24 @@ html[data-theme="dark"] body.admin-app .org-detail-row__icon {
   border-color: #334155 !important;
   color: #e2e8f0 !important;
 }
+html[data-theme="dark"] body.admin-app .org-rep-card {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+}
+html[data-theme="dark"] body.admin-app .org-rep-name,
+html[data-theme="dark"] body.admin-app .org-rep-id-title,
+html[data-theme="dark"] body.admin-app .org-rep-field__value {
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] body.admin-app .org-rep-role,
+html[data-theme="dark"] body.admin-app .org-rep-field__label,
+html[data-theme="dark"] body.admin-app .org-rep-id-placeholder {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] body.admin-app .org-rep-id-preview {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+}
 html[data-theme="dark"] body.admin-app .org-page__header {
   background: #166534 !important;
   color: #ecfdf5 !important;
