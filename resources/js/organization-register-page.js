@@ -12,6 +12,7 @@ import {
   uploadFileToCloudinary,
 } from "./cloudinary-upload.js";
 import { orgAlert } from "./org-dialog.js";
+import { sanitizeUsername } from "./org-team.js";
 
 const STEP_LABELS = [
   "Step 1 of 4 — Organization Information",
@@ -427,7 +428,15 @@ function validateStep(step) {
   }
 
   if (step === 3) {
+    const usernameEl = document.getElementById("username");
+    if (usernameEl) usernameEl.value = sanitizeUsername(usernameEl.value);
     if (!requireFilled("username", "Enter a username")) return false;
+    if (!readValue("username")) {
+      return showFieldError(
+        "username",
+        "Username must use lowercase letters, numbers, dots, underscores, or hyphens"
+      );
+    }
     if (!requireFilled("email", "Enter an email address")) return false;
     const password = document.getElementById("password")?.value || "";
     const confirmPassword = document.getElementById("confirmPassword")?.value || "";
@@ -545,6 +554,20 @@ document.addEventListener("DOMContentLoaded", () => {
   initLabelInfoTips();
   initStepNavigation();
 
+  const usernameInput = document.getElementById("username");
+  if (usernameInput) {
+    usernameInput.addEventListener("input", () => {
+      const start = usernameInput.selectionStart;
+      const end = usernameInput.selectionEnd;
+      const next = sanitizeUsername(usernameInput.value);
+      if (usernameInput.value !== next) {
+        usernameInput.value = next;
+        const caret = Math.min(next.length, start ?? next.length);
+        usernameInput.setSelectionRange(caret, Math.min(next.length, end ?? caret));
+      }
+    });
+  }
+
   const form = document.getElementById("registerForm");
   if (!form) return;
 
@@ -643,7 +666,7 @@ document.addEventListener("DOMContentLoaded", () => {
         orgName,
         name: orgName,
         email,
-        username: readValue("username"),
+        username: sanitizeUsername(readValue("username")),
         orgType: readValue("orgType"),
         orgDescription: readValue("orgDescription"),
         yearEstablished: readValue("yearEstablished"),

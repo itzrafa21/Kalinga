@@ -607,8 +607,8 @@
           </div>
           <div class="users-form-group">
             <label for="userUsername">Username</label>
-            <input id="userUsername" name="username" type="text" required minlength="3" maxlength="32" placeholder="e.g. maria.coord" autocomplete="off">
-            <span class="users-form-hint">Letters, numbers, dots, dashes, and underscores only.</span>
+            <input id="userUsername" name="username" type="text" required minlength="3" maxlength="32" placeholder="e.g. maria.coord" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <span class="users-form-hint">Lowercase letters, numbers, dots, dashes, and underscores only.</span>
           </div>
           <div class="users-form-group">
             <label for="userPassword">Password</label>

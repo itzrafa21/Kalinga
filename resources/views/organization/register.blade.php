@@ -833,7 +833,8 @@
             <h3 id="section-account">C. Account Credentials</h3>
 
             <label class="form-label" for="username">Username</label>
-            <input type="text" id="username" class="form-control" placeholder="Unique username">
+            <input type="text" id="username" class="form-control" placeholder="unique username" autocomplete="username" autocapitalize="off" spellcheck="false">
+            <span class="field-hint" style="display:block;margin:-0.35rem 0 0.85rem;font-size:0.78rem;color:#9ca3af;">Lowercase only. This cannot be changed later.</span>
 
             <label class="form-label" for="email">Email Address (sign-in)</label>
             <input type="email" id="email" class="form-control" placeholder="Used to sign in and receive notifications">

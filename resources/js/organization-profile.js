@@ -34,10 +34,15 @@ import { initLocationMap } from "./mission-map.js";
 
 const PROFILE_STATS_VERSION = 2;
 let emergencyMapApi = null;
-let accountUsernameBaseline = "";
 
 function readValue(id) {
   return document.getElementById(id)?.value?.trim() || "";
+}
+
+function normalizeUsername(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase();
 }
 
 function setValue(id, value) {
@@ -204,8 +209,7 @@ function fillProfileForm(data, user) {
   setValue("yearEstablished", data.yearEstablished || "");
   setValue("completeAddress", data.completeAddress || data.address || "");
   setSelectValue("orgScope", data.orgScope || "");
-  setValue("username", data.username || "");
-  accountUsernameBaseline = readValue("username");
+  setValue("username", normalizeUsername(data.username));
   setValue("email", user.email || data.email || "");
 
   const websites =
@@ -713,7 +717,6 @@ let profileFormBaseline = "";
 
 function markProfileBaseline() {
   profileFormBaseline = snapshotProfileForm();
-  accountUsernameBaseline = readValue("username");
   setProfileDirty(false);
 }
 
@@ -898,97 +901,66 @@ function initializeFormHandlers() {
   }
   bindPasswordToggles();
 
-  const usernameInput = document.getElementById("username");
-  if (usernameInput) {
-    // Keep sticky-bar dirty tracking in sync when username changes.
-    usernameInput.addEventListener("input", refreshProfileDirtyState);
-  }
-
   const accountForm = document.getElementById("accountForm");
   if (accountForm) {
     accountForm.addEventListener("submit", async (e) => {
       e.preventDefault();
 
-      const username = readValue("username");
       const currentPassword = document.getElementById("currentPassword")?.value || "";
       const newPassword = document.getElementById("newPassword")?.value || "";
       const confirmPassword = document.getElementById("confirmPassword")?.value || "";
       const saveBtn = document.getElementById("accountSaveBtn");
-      const usernameChanged = username !== accountUsernameBaseline;
       const wantsPasswordChange = Boolean(
         currentPassword || newPassword || confirmPassword
       );
 
-      if (!usernameChanged && !wantsPasswordChange) {
+      if (!wantsPasswordChange) {
         await orgAlert("No account changes to save.", { title: "Nothing to save" });
         return;
       }
 
-      if (wantsPasswordChange) {
-        const r = passwordRulesMet(newPassword);
-        if (!currentPassword || !newPassword) {
-          await orgAlert(
-            "To change your password, enter your current password and a new password.",
-            { title: "Password required" }
-          );
-          return;
-        }
-        if (newPassword !== confirmPassword) {
-          await orgAlert("New password and confirmation do not match.", {
-            title: "Password mismatch",
-          });
-          return;
-        }
-        if (!r.len || !r.mix || !r.num || !r.spec) {
-          await orgAlert("New password must meet all requirements listed below.", {
-            title: "Weak password",
-          });
-          return;
-        }
+      const r = passwordRulesMet(newPassword);
+      if (!currentPassword || !newPassword) {
+        await orgAlert(
+          "To change your password, enter your current password and a new password.",
+          { title: "Password required" }
+        );
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        await orgAlert("New password and confirmation do not match.", {
+          title: "Password mismatch",
+        });
+        return;
+      }
+      if (!r.len || !r.mix || !r.num || !r.spec) {
+        await orgAlert("New password must meet all requirements listed below.", {
+          title: "Weak password",
+        });
+        return;
       }
 
-      const saved = [];
       try {
         if (saveBtn) {
           saveBtn.disabled = true;
           saveBtn.textContent = "Saving...";
         }
 
-        if (usernameChanged) {
-          await updateDoc(orgRef, {
-            username,
-            updatedAt: new Date(),
-          });
-          accountUsernameBaseline = username;
-          markProfileBaseline();
-          saved.push("username");
-        }
-
-        if (wantsPasswordChange) {
-          const cred = EmailAuthProvider.credential(
-            currentUser.email,
-            currentPassword
-          );
-          await reauthenticateWithCredential(currentUser, cred);
-          await updatePassword(currentUser, newPassword);
-          document.getElementById("currentPassword").value = "";
-          document.getElementById("newPassword").value = "";
-          document.getElementById("confirmPassword").value = "";
-          updatePasswordRulesUi();
-          saved.push("password");
-        }
+        const cred = EmailAuthProvider.credential(
+          currentUser.email,
+          currentPassword
+        );
+        await reauthenticateWithCredential(currentUser, cred);
+        await updatePassword(currentUser, newPassword);
+        document.getElementById("currentPassword").value = "";
+        document.getElementById("newPassword").value = "";
+        document.getElementById("confirmPassword").value = "";
+        updatePasswordRulesUi();
 
         invalidateOrgCache(currentUser.uid, ORG_CACHE_KEYS.PROFILE);
         setLastUpdatedFooter({ updatedAt: new Date() });
 
-        const parts = [];
-        if (saved.includes("username")) parts.push("username");
-        if (saved.includes("password")) parts.push("password");
-        openProfileSaveSuccessModal(
-          parts.length
-            ? `Your ${parts.join(" and ")} ${parts.length === 1 ? "was" : "were"} saved successfully.`
-            : "Your account changes were saved successfully."
-        );
+        openProfileSaveSuccessModal("Your password was saved successfully.");
       } catch (err) {
         console.error("[ERROR] Account save failed:", err);
         let msg = err.message || "Could not save account changes.";
@@ -1038,7 +1010,6 @@ function initializeFormHandlers() {
       await updateDoc(orgRef, {
         name: orgName,
         orgName: orgName,
-        username: readValue("username"),
         orgType: readValue("orgType"),
         orgDescription: readValue("orgDescription"),
         yearEstablished: readValue("yearEstablished"),

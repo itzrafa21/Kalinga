@@ -830,7 +830,11 @@
                 <div class="form-grid">
                   <div class="form-group">
                     <label class="form-label" for="username">Username</label>
-                    <input type="text" id="username" name="username" form="profileForm" class="form-control" placeholder="Unique username">
+                    <div class="input-lock-wrap">
+                      <input type="text" id="username" name="username" form="profileForm" class="form-control locked-input" readonly autocomplete="username" autocapitalize="off" spellcheck="false">
+                      <i class="bi bi-lock-fill" aria-hidden="true"></i>
+                    </div>
+                    <span class="field-hint">Username is set at registration and cannot be changed.</span>
                   </div>
                   <div class="form-group">
                     <label class="form-label" for="email">Sign-in email</label>

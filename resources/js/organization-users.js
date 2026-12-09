@@ -17,6 +17,7 @@ import {
     listOrgTeam,
     normalizeAccessRights,
     roleLabel,
+    sanitizeUsername,
     setOrgTeamMemberStatus,
     updateOrgTeamAccessRights,
 } from "./org-team.js";
@@ -396,6 +397,12 @@ function wireUi() {
         }
     });
 
+    const userUsernameInput = document.getElementById("userUsername");
+    userUsernameInput?.addEventListener("input", () => {
+        const next = sanitizeUsername(userUsernameInput.value);
+        if (userUsernameInput.value !== next) userUsernameInput.value = next;
+    });
+
     document.getElementById("addUserForm")?.addEventListener("submit", async (event) => {
         event.preventDefault();
         if (!orgId) return;
@@ -405,7 +412,10 @@ function wireUi() {
         try {
             const role = document.getElementById("userRole")?.value || "";
             const name = document.getElementById("userName")?.value || "";
-            const username = document.getElementById("userUsername")?.value || "";
+            const username = sanitizeUsername(
+                document.getElementById("userUsername")?.value || ""
+            );
+            if (userUsernameInput) userUsernameInput.value = username;
             await createOrgTeamMember(orgId, {
                 name,
                 emailAddress: document.getElementById("userEmail")?.value,
