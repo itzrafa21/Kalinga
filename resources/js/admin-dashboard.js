@@ -2077,7 +2077,7 @@ function renderVolunteersTable(volunteers) {
 
     if (!volunteers.length) {
         tbody.innerHTML =
-            '<tr><td colspan="8" class="text-center text-muted">No volunteers found</td></tr>';
+            '<tr><td colspan="7" class="text-center text-muted">No volunteers found</td></tr>';
         persistAdminListTable(
             ADMIN_CACHE_KEYS.VOLUNTEERS,
             "volunteersTableBody",
@@ -2104,6 +2104,8 @@ function renderVolunteersTable(volunteers) {
                     ? `${volunteer.hoursVolunteered}h`
                     : "0h";
 
+            // Volunteer levels column is commented out.
+            // <td><span class="badge" style="${getVolunteerLevelBadgeStyle(volunteer.level, volunteer.totalPoints, volunteer.levelColor)}">${escapeHtml(volunteer.level)}</span></td>
             return `
         <tr data-volunteer-id="${escapeHtml(volunteer.id)}" data-status="${escapeHtml(statusString(status))}">
             <td class="text-nowrap">${renderAdminCreatedAtCell(volunteer.createdAt || volunteer.registeredAt || volunteer.joinedAt)}</td>
@@ -2111,7 +2113,6 @@ function renderVolunteersTable(volunteers) {
             <td>${escapeHtml(volunteer.email)}</td>
             <td>${volunteer.missionsJoined}</td>
             <td>${hoursLabel}</td>
-            <td><span class="badge" style="${getVolunteerLevelBadgeStyle(volunteer.level, volunteer.totalPoints, volunteer.levelColor)}">${escapeHtml(volunteer.level)}</span></td>
             <td><span class="badge ${statusClass}">${escapeHtml(status)}</span></td>
             <td class="text-nowrap">
                 <a class="btn btn-sm btn-outline-info" href="/admin/volunteers/${encodeURIComponent(volunteer.id)}" title="View volunteer">View</a>
@@ -2146,7 +2147,9 @@ async function loadVolunteersData({ force = false } = {}) {
 
     if (!force && hasCachedRows) {
         allAdminVolunteers = cached.payload;
-        if (!adminTableAlreadyPainted("volunteersTableBody")) {
+        const paintedCells = document.querySelector("#volunteersTableBody tr")?.children.length || 0;
+        const headerCells = document.querySelectorAll("#volunteers-tab thead th").length;
+        if (!adminTableAlreadyPainted("volunteersTableBody") || paintedCells > headerCells) {
             filterVolunteers();
         }
         return;
@@ -2154,7 +2157,7 @@ async function loadVolunteersData({ force = false } = {}) {
 
     if (!hasCachedRows) {
         tbody.innerHTML =
-            '<tr><td colspan="8" class="text-center text-muted">Loading volunteers…</td></tr>';
+            '<tr><td colspan="7" class="text-center text-muted">Loading volunteers…</td></tr>';
     }
 
     if (volunteersRefreshInFlight) {
@@ -2219,7 +2222,7 @@ async function loadVolunteersData({ force = false } = {}) {
             console.error("[ERROR] Error loading volunteers:", error);
             if (!hasCachedRows) {
                 tbody.innerHTML =
-                    '<tr><td colspan="8" class="text-center text-danger">Failed to load volunteers. Please try again.</td></tr>';
+                    '<tr><td colspan="7" class="text-center text-danger">Failed to load volunteers. Please try again.</td></tr>';
             }
         } finally {
             volunteersRefreshInFlight = null;

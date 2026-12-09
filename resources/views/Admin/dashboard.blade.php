@@ -893,7 +893,7 @@
                   <th>Email</th>
                   <th>Missions Joined</th>
                   <th>Hours Volunteered</th>
-                  <th>Levels</th>
+                  {{-- <th>Levels</th> --}}
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>
