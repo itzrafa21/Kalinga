@@ -141,7 +141,8 @@ html[data-theme="dark"] body.admin-app .content {
 html[data-theme="dark"] body.admin-app .stat-card,
 html[data-theme="dark"] body.admin-app .card,
 html[data-theme="dark"] body.admin-app .section-panel,
-html[data-theme="dark"] body.admin-app .hotline-category,
+html[data-theme="dark"] body.admin-app .hotline-table-wrap,
+html[data-theme="dark"] body.admin-app .hotline-detail,
 html[data-theme="dark"] body.admin-app .org-page,
 html[data-theme="dark"] body.admin-app .table-responsive,
 html[data-theme="dark"] body.admin-app .dashboard-chart-card,
@@ -285,9 +286,80 @@ html[data-theme="dark"] body.admin-app .org-detail-row__icon {
   border-color: #334155 !important;
   color: #e2e8f0 !important;
 }
-html[data-theme="dark"] body.admin-app .org-rep-card {
+html[data-theme="dark"] body.admin-app .org-rep-card,
+html[data-theme="dark"] body.admin-app .org-info-card,
+html[data-theme="dark"] body.admin-app .org-identity-card,
+html[data-theme="dark"] body.admin-app .vol-hero-card,
+html[data-theme="dark"] body.admin-app .vol-stat-card,
+html[data-theme="dark"] body.admin-app .vol-profile-card,
+html[data-theme="dark"] body.admin-app .vol-activity-card,
+html[data-theme="dark"] body.admin-app .camp-hero,
+html[data-theme="dark"] body.admin-app .camp-card {
   background: #0f172a !important;
   border-color: #334155 !important;
+}
+html[data-theme="dark"] body.admin-app .camp-hero__title,
+html[data-theme="dark"] body.admin-app .camp-card__title,
+html[data-theme="dark"] body.admin-app .camp-info-row__value {
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] body.admin-app .camp-money-meta,
+html[data-theme="dark"] body.admin-app .camp-info-row__label,
+html[data-theme="dark"] body.admin-app .camp-card__empty,
+html[data-theme="dark"] body.admin-app .camp-datetime__time,
+html[data-theme="dark"] body.admin-app .camp-schedule__sep {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] body.admin-app .camp-money-raised {
+  color: #86efac !important;
+}
+html[data-theme="dark"] body.admin-app .camp-money-bar {
+  background: #334155 !important;
+}
+html[data-theme="dark"] body.admin-app .camp-info-row {
+  border-top-color: #334155 !important;
+}
+html[data-theme="dark"] body.admin-app .camp-cover {
+  border-color: #334155 !important;
+  background: #1e293b !important;
+}
+html[data-theme="dark"] body.admin-app .vol-hero-name,
+html[data-theme="dark"] body.admin-app .vol-section-title,
+html[data-theme="dark"] body.admin-app .vol-profile-field__value,
+html[data-theme="dark"] body.admin-app .vol-activity-table td {
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] body.admin-app .vol-stat-card__label,
+html[data-theme="dark"] body.admin-app .vol-profile-field__label,
+html[data-theme="dark"] body.admin-app .vol-activity-table th,
+html[data-theme="dark"] body.admin-app .vol-activity-empty {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] body.admin-app .vol-stat-card__value {
+  color: #86efac !important;
+}
+html[data-theme="dark"] body.admin-app .vol-hero-avatar {
+  background: #14532d !important;
+  color: #bbf7d0 !important;
+}
+html[data-theme="dark"] body.admin-app .vol-activity-table th,
+html[data-theme="dark"] body.admin-app .vol-activity-table td {
+  border-bottom-color: #334155 !important;
+}
+html[data-theme="dark"] body.admin-app .vol-activity-filter:not(.active) {
+  background: #334155 !important;
+  border-color: #475569 !important;
+  color: #e2e8f0 !important;
+}
+html[data-theme="dark"] body.admin-app .org-info-card__title,
+html[data-theme="dark"] body.admin-app .org-info-row__value {
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] body.admin-app .org-info-row__label {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] body.admin-app .org-info-row {
+  border-top-color: #334155 !important;
 }
 html[data-theme="dark"] body.admin-app .org-rep-name,
 html[data-theme="dark"] body.admin-app .org-rep-id-title,

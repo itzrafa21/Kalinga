@@ -629,22 +629,123 @@ function orgIdentityCardHtml(data, name, statusKey, statusLabel) {
           : "";
 
     return `
-        <div class="org-identity-card org-detail-row--full">
+        <div class="org-identity-card">
             <div class="org-identity-top">
                 <div class="org-identity-logo-wrap">
                   ${mark}
                   ${logoUploadHtml}
                 </div>
                 <div class="org-identity-copy">
-                    <span class="org-identity-label">Organization</span>
                     ${nameHtml}
-                    <span class="org-status-badge ${escapeHtml(statusKey)}">${escapeHtml(statusLabel)}</span>
-                    ${countdown ? `<div class="org-inactivity-note">${escapeHtml(countdown)}</div>` : ""}
+                    <div class="org-identity-status-row">
+                      <span class="org-status-badge ${escapeHtml(statusKey)}">${escapeHtml(statusLabel)}</span>
+                      ${countdown ? `<span class="org-inactivity-note">${escapeHtml(countdown)}</span>` : ""}
+                    </div>
                 </div>
             </div>
             <div class="org-identity-description">
                 <span class="org-identity-label">About</span>
                 ${aboutHtml}
+            </div>
+        </div>`;
+}
+
+function orgInfoRow(label, valueHtml) {
+    return `
+        <div class="org-info-row">
+            <span class="org-info-row__label">${escapeHtml(label)}</span>
+            <div class="org-info-row__value">${valueHtml}</div>
+        </div>`;
+}
+
+function orgInfoCard(title, rowsHtml) {
+    return `
+        <section class="org-info-card">
+            <h3 class="org-info-card__title">${escapeHtml(title)}</h3>
+            <div class="org-info-card__body">${rowsHtml}</div>
+        </section>`;
+}
+
+function organizationPanelHtml(data, name, address, statusKey, statusLabel) {
+    const profileRows = [
+        orgInfoRow(
+            "Type",
+            orgEditing
+                ? editSelect("orgType", data.orgType || "", ORG_TYPE_OPTIONS, {
+                      placeholder: "Select organization type",
+                  })
+                : showText(data.orgType)
+        ),
+        orgInfoRow(
+            "Scope",
+            orgEditing
+                ? editSelect("orgScope", data.orgScope || "", ORG_SCOPE_OPTIONS, {
+                      placeholder: "Select scope",
+                  })
+                : showText(data.orgScope)
+        ),
+        orgInfoRow(
+            "Year established",
+            orgEditing
+                ? editControl("yearEstablished", data.yearEstablished || "", { type: "number" })
+                : showText(data.yearEstablished)
+        ),
+        orgInfoRow("Registered at", formatRegisteredAt(data.createdAt)),
+    ].join("");
+
+    const contactRows = [
+        orgInfoRow(
+            "Website / social media",
+            orgEditing
+                ? editMultiField("orgWebsite", collectList(data.orgWebsite, data.orgWebsites), {
+                      type: "url",
+                      placeholder: "https://",
+                  })
+                : websiteHtml(data.orgWebsite, data.orgWebsites)
+        ),
+        orgInfoRow(
+            "Email",
+            orgEditing
+                ? editMultiField("orgEmail", collectList(data.orgEmail, data.orgEmails), {
+                      type: "email",
+                      placeholder: "organization@email.com",
+                  })
+                : joinedList(data.orgEmail, data.orgEmails)
+        ),
+        orgInfoRow(
+            "Contact number",
+            orgEditing
+                ? editMultiField(
+                      "orgContactNumber",
+                      collectList(data.orgContactNumber || data.phone, data.orgContactNumbers),
+                      {
+                          type: "tel",
+                          placeholder: "Official telephone or mobile number",
+                      }
+                  )
+                : joinedList(data.orgContactNumber || data.phone, data.orgContactNumbers)
+        ),
+        orgInfoRow(
+            "Address",
+            orgEditing
+                ? editControl("completeAddress", address, { multiline: true })
+                : showText(address)
+        ),
+    ].join("");
+
+    const accountRows = [
+        orgInfoRow("Username", showText(data.username)),
+        orgInfoRow("Sign-in email", showText(data.email)),
+        orgInfoRow("Terms accepted", showText(yesNo(data.acceptedTerms))),
+    ].join("");
+
+    return `
+        <div class="org-overview-layout">
+            ${orgIdentityCardHtml(data, name, statusKey, statusLabel)}
+            <div class="org-overview-grid">
+                ${orgInfoCard("Profile", profileRows)}
+                ${orgInfoCard("Contact and location", contactRows)}
+                ${orgInfoCard("Account", accountRows)}
             </div>
         </div>`;
 }
@@ -1237,77 +1338,6 @@ function renderOrganization(data, initialTab = "organization") {
     const address = data.completeAddress || data.address || "";
     const hasReview = Boolean(String(data.rejectionReason || "").trim());
 
-    const organizationRows = [
-        orgIdentityCardHtml(data, name, statusKey, statusLabel),
-        detailRow(
-            "fa-tag",
-            "Organization Type",
-            orgEditing
-                ? editSelect("orgType", data.orgType || "", ORG_TYPE_OPTIONS, {
-                      placeholder: "Select organization type",
-                  })
-                : showText(data.orgType)
-        ),
-        detailRow(
-            "fa-earth-asia",
-            "Organization Scope",
-            orgEditing
-                ? editSelect("orgScope", data.orgScope || "", ORG_SCOPE_OPTIONS, {
-                      placeholder: "Select scope",
-                  })
-                : showText(data.orgScope)
-        ),
-        detailRow(
-            "fa-calendar",
-            "Year Established",
-            orgEditing
-                ? editControl("yearEstablished", data.yearEstablished || "", { type: "number" })
-                : showText(data.yearEstablished)
-        ),
-        detailRow(
-            "fa-link",
-            "Website / Social Media",
-            orgEditing
-                ? editMultiField("orgWebsite", collectList(data.orgWebsite, data.orgWebsites), {
-                      type: "url",
-                      placeholder: "https://",
-                  })
-                : websiteHtml(data.orgWebsite, data.orgWebsites)
-        ),
-        detailRow(
-            "fa-envelope",
-            "Organization Email",
-            orgEditing
-                ? editMultiField("orgEmail", collectList(data.orgEmail, data.orgEmails), {
-                      type: "email",
-                      placeholder: "organization@email.com",
-                  })
-                : joinedList(data.orgEmail, data.orgEmails)
-        ),
-        detailRow(
-            "fa-phone",
-            "Contact Number",
-            orgEditing
-                ? editMultiField(
-                      "orgContactNumber",
-                      collectList(data.orgContactNumber || data.phone, data.orgContactNumbers),
-                      {
-                          type: "tel",
-                          placeholder: "Official telephone or mobile number",
-                      }
-                  )
-                : joinedList(data.orgContactNumber || data.phone, data.orgContactNumbers)
-        ),
-        detailRow(
-            "fa-map-marker-alt",
-            "Complete Address",
-            orgEditing
-                ? editControl("completeAddress", address, { multiline: true })
-                : showText(address)
-        ),
-        detailRow("fa-clock", "Registered At", formatRegisteredAt(data.createdAt)),
-    ].join("");
-
     const documentsRows = [
         detailRow(
             "fa-file-contract",
@@ -1329,17 +1359,6 @@ function renderOrganization(data, initialTab = "organization") {
         ),
     ].join("");
 
-    const accountRows = [
-        detailRow("fa-user-tag", "Username", showText(data.username)),
-        detailRow("fa-envelope", "Sign-in Email", showText(data.email)),
-        detailRow(
-            "fa-check-double",
-            "Terms Accepted",
-            showText(yesNo(data.acceptedTerms)),
-            { fullWidth: true }
-        ),
-    ].join("");
-
     const reviewReasonLabel =
         statusKey === "deactivated" ? "Deactivation reason" : "Rejection reason";
     const reviewRows = hasReview
@@ -1357,7 +1376,6 @@ function renderOrganization(data, initialTab = "organization") {
             <button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="representative">Representative</button>
             <button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="missions">Missions</button>
             <button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="documents">Documents</button>
-            <button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="account">Account</button>
             ${
                 hasReview
                     ? `<button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="review">Review</button>`
@@ -1390,9 +1408,11 @@ function renderOrganization(data, initialTab = "organization") {
             </div>
         </section>`;
 
+    const startTab = initialTab === "account" ? "organization" : initialTab;
+
     const panelsHtml = `
         <section class="org-detail-panel" data-org-panel="organization" role="tabpanel">
-            ${fieldsPanel("Organization", organizationRows)}
+            ${organizationPanelHtml(data, name, address, statusKey, statusLabel)}
         </section>
         <section class="org-detail-panel" data-org-panel="representative" role="tabpanel" hidden>
             ${representativePanelHtml(rep, docs)}
@@ -1400,9 +1420,6 @@ function renderOrganization(data, initialTab = "organization") {
         ${missionsPanelHtml}
         <section class="org-detail-panel" data-org-panel="documents" role="tabpanel" hidden>
             ${fieldsPanel("Documents", documentsRows)}
-        </section>
-        <section class="org-detail-panel" data-org-panel="account" role="tabpanel" hidden>
-            ${fieldsPanel("Account", accountRows)}
         </section>
         ${
             hasReview
@@ -1421,7 +1438,7 @@ function renderOrganization(data, initialTab = "organization") {
     if (body) {
         body.hidden = false;
         body.innerHTML = `${tabsHtml}${panelsHtml}`;
-        wireOrganizationTabs(body, initialTab);
+        wireOrganizationTabs(body, startTab);
         wireOrganizationDocumentViews(body);
         wireOrganizationDocumentUploads(body);
         wireOrgMultiFields(body);
@@ -1572,13 +1589,15 @@ async function loadOrganization() {
         bodyHtml.includes("org-rep-left") &&
         bodyHtml.includes("org-rep-card--auth");
     const hasRepIdSidesRow = bodyHtml.includes("org-rep-id-sides");
+    const hasOrgOverview = bodyHtml.includes("org-overview-layout");
     if (
         cached?.record &&
         detailBodyReady("orgPageBody") &&
         hasRepLayout &&
         !hasStaleRepAvatar &&
         hasRepAuthUnderProfile &&
-        hasRepIdSidesRow
+        hasRepIdSidesRow &&
+        hasOrgOverview
     ) {
         restoreOrganizationPage(cached.record);
         return;

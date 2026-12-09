@@ -90,29 +90,12 @@
       letter-spacing: 0.02em;
     }
     .org-page__body {
-      padding: 1.5rem;
+      padding: 0;
       overflow-y: auto;
       flex: 1;
       min-height: 0;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      gap: 1.5rem 2rem;
-      align-content: start;
-      align-items: start;
-    }
-    @media (max-width: 900px) {
-      .org-page__body { grid-template-columns: 1fr; }
-    }
-    .org-page__col { min-width: 0; }
-    .org-page__section-title {
-      font-size: 14px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: #166534;
-      margin: 0 0 0.75rem;
-      padding-bottom: 0.45rem;
-      border-bottom: 1px solid #e5e7eb;
+      background: #f5f6f8;
+      display: block;
     }
     .org-page__status[hidden],
     .org-page__body[hidden],
@@ -125,52 +108,204 @@
       flex: 1;
     }
     .org-page__status.is-error { color: #b91c1c; }
-    .org-detail-row {
+    .camp-overview {
       display: flex;
-      align-items: flex-start;
-      gap: 0.75rem;
-      margin-bottom: 0.9rem;
+      flex-direction: column;
+      gap: 1rem;
+      padding: 1.15rem 1.5rem 1.5rem;
     }
-    .org-detail-row:last-child { margin-bottom: 0; }
-    .org-detail-icon {
-      width: 30px;
-      height: 30px;
-      border-radius: 50%;
-      background: #e8f5ee;
-      color: #15803d;
+    .camp-cover {
+      width: 100%;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid #e5ebe7;
+      background: #eef5f1;
+      min-height: 180px;
+    }
+    .camp-cover--empty {
       display: flex;
       align-items: center;
       justify-content: center;
-      flex-shrink: 0;
-      font-size: 13px;
-      margin-top: 0.1rem;
+      color: #64748b;
+      font-size: 14px;
+      font-weight: 500;
+      min-height: 160px;
     }
-    .org-detail-text {
-      display: flex;
-      flex-direction: column;
-      gap: 0.12rem;
-      font-size: 15px;
-      line-height: 1.45;
-      min-width: 0;
-      word-break: break-word;
-    }
-    .org-detail-text strong {
-      font-size: 12px;
-      color: #6b7280;
-      font-weight: 600;
-    }
-    .org-detail-text span { color: #111827; }
-    .campaign-cover-wrap {
-      grid-column: 1 / -1;
-      width: 100%;
-    }
-    .campaign-cover-img {
+    .camp-cover__img {
       width: 100%;
       max-height: 280px;
       object-fit: cover;
-      border-radius: 12px;
-      border: 1px solid #e5e7eb;
       display: block;
+    }
+    .camp-hero {
+      background: #fff;
+      border: 1px solid #e5ebe7;
+      border-radius: 14px;
+      box-shadow: 0 1px 4px rgba(56, 107, 87, 0.05);
+      padding: 1.15rem 1.25rem 1.25rem;
+    }
+    .camp-hero__title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.65rem 0.85rem;
+    }
+    .camp-hero__title {
+      margin: 0;
+      color: #0f172a;
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+    .camp-money {
+      margin-top: 0.95rem;
+    }
+    .camp-money-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.5rem 1rem;
+    }
+    .camp-money-raised {
+      color: #166534;
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+    .camp-money-meta {
+      color: #64748b;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .camp-money-bar {
+      margin-top: 0.65rem;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: #e8eee9;
+      overflow: hidden;
+    }
+    .camp-money-bar__fill {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: #166534;
+      min-width: 0;
+    }
+    .camp-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      align-items: start;
+    }
+    .camp-card {
+      background: #fff;
+      border: 1px solid #e5ebe7;
+      border-radius: 14px;
+      box-shadow: 0 1px 4px rgba(56, 107, 87, 0.05);
+      padding: 1.15rem 1.25rem 1.2rem;
+      min-width: 0;
+    }
+    .camp-card__title {
+      margin: 0 0 0.65rem;
+      color: #0f172a;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+    .camp-card__body {
+      display: flex;
+      flex-direction: column;
+    }
+    .camp-card__empty {
+      margin: 0;
+      color: #64748b;
+      font-size: 14px;
+    }
+    .camp-info-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.7rem 0;
+      border-top: 1px solid #eef2f0;
+    }
+    .camp-info-row:first-child {
+      border-top: none;
+      padding-top: 0.15rem;
+    }
+    .camp-info-row__label {
+      color: #64748b;
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.4;
+      flex: 0 1 auto;
+    }
+    .camp-info-row__value {
+      color: #0f172a;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.45;
+      text-align: right;
+      word-break: break-word;
+      min-width: 0;
+      max-width: 65%;
+    }
+    .camp-schedule {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: flex-end;
+      gap: 0.45rem 0.55rem;
+    }
+    .camp-datetime {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.1rem;
+      line-height: 1.25;
+    }
+    .camp-datetime__time {
+      color: #64748b;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .camp-schedule__sep {
+      color: #94a3b8;
+      font-weight: 600;
+      line-height: 1.25;
+      padding-top: 0.05rem;
+    }
+    .camp-goods-chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 0.4rem;
+    }
+    .camp-goods-chip {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 0.28rem 0.7rem;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .camp-goods-chip--a {
+      background: #dcfce7;
+      color: #166534;
+    }
+    .camp-goods-chip--b {
+      background: #e2e8f0;
+      color: #334155;
+    }
+    @media (max-width: 900px) {
+      .camp-grid { grid-template-columns: 1fr; }
+      .camp-overview { padding: 1rem; }
+      .camp-hero__title { font-size: 20px; }
+      .camp-money-raised { font-size: 24px; }
     }
     .org-status-badge {
       display: inline-block;

@@ -2,7 +2,16 @@ import { auth, db } from "./firebase.js";
 import "./admin-theme.js";
 import { adminAlert } from "./admin-dialog.js";
 import { onAuthStateChanged } from "firebase/auth";
-import { doc, getDoc, updateDoc } from "firebase/firestore";
+import {
+  collection,
+  collectionGroup,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  updateDoc,
+  where,
+} from "firebase/firestore";
 import { loadPlatformConfig, resolveVolunteerLevel } from "./platform-config.js";
 import {
   computeGlobalVolunteerStats,
@@ -26,18 +35,19 @@ function detailBodyReady(bodyId) {
   if (!body || body.hidden) return false;
   const html = body.innerHTML || "";
   if (!html.trim()) return false;
-  return !html.toLowerCase().includes("loading volunteer");
+  if (html.toLowerCase().includes("loading volunteer")) return false;
+  return html.includes("vol-overview");
 }
 
 function persistVolunteerDetail(volunteer) {
   if (volunteerEditing) return;
   const body = document.getElementById("volunteerPageBody");
-  const footer = document.getElementById("volunteerPageFooter");
+  const actions = document.getElementById("volunteerPageActions");
   const bodyHtml = body?.innerHTML || "";
   if (!bodyHtml.trim() || bodyHtml.toLowerCase().includes("loading volunteer")) return;
   writeAdminCache(volunteerDetailKey(), {
     bodyHtml,
-    footerHtml: footer?.innerHTML || "",
+    footerHtml: actions?.innerHTML || "",
     record: {
       view: volunteer,
       raw: currentVolunteerRaw,
@@ -64,6 +74,10 @@ let volunteerEditing = false;
 let currentVolunteerRaw = null;
 /** @type {Record<string, any>|null} */
 let volunteerGlobal = null;
+/** @type {Array<Record<string, any>>} */
+let volunteerActivityItems = [];
+let volunteerActivityFilter = "all";
+let volunteerActivityLoading = false;
 
 function escapeHtml(text) {
   return String(text ?? "")
@@ -83,23 +97,6 @@ function showText(value) {
   return text ? escapeHtml(text) : "—";
 }
 
-function contrastOnHex(hex) {
-  const raw = String(hex || "").replace("#", "").trim();
-  const full =
-    raw.length === 3
-      ? raw
-          .split("")
-          .map((c) => c + c)
-          .join("")
-      : raw;
-  if (!/^[0-9a-fA-F]{6}$/.test(full)) return "#ffffff";
-  const r = parseInt(full.slice(0, 2), 16);
-  const g = parseInt(full.slice(2, 4), 16);
-  const b = parseInt(full.slice(4, 6), 16);
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.62 ? "#111827" : "#ffffff";
-}
-
 function editControl(name, value, { multiline = false } = {}) {
   const safeName = escapeHtml(name);
   const safeValue = escapeHtml(value ?? "");
@@ -114,49 +111,300 @@ function readEditValue(name) {
   return el ? String(el.value || "").trim() : "";
 }
 
-function detailRow(iconClass, label, valueHtml) {
+function volInitials(name) {
+  const parts = String(name || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!parts.length) return "V";
+  if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
+  return `${parts[0][0] || ""}${parts[parts.length - 1][0] || ""}`.toUpperCase();
+}
+
+function volProfileField(label, valueHtml) {
   return `
-    <div class="org-detail-row">
-      <div class="org-detail-row__icon"><i class="fas ${iconClass}"></i></div>
-      <div class="org-detail-row__content">
-        <span class="org-detail-row__label">${escapeHtml(label)}</span>
-        <span class="org-detail-row__value">${valueHtml}</span>
-      </div>
+    <div class="vol-profile-field">
+      <span class="vol-profile-field__label">${escapeHtml(label)}</span>
+      <div class="vol-profile-field__value">${valueHtml}</div>
     </div>`;
 }
 
-function fieldsPanel(title, rowsHtml) {
+function volStatCard(label, valueHtml) {
   return `
-    <div class="org-fields">
-      <h3 class="org-detail-panel__title">${escapeHtml(title)}</h3>
-      ${rowsHtml}
+    <div class="vol-stat-card">
+      <span class="vol-stat-card__label">${escapeHtml(label)}</span>
+      <div class="vol-stat-card__value">${valueHtml}</div>
     </div>`;
 }
 
-function wireDetailTabs(root, initialTab = "profile") {
-  const tabs = Array.from(root.querySelectorAll("[data-org-tab]"));
-  const panels = Array.from(root.querySelectorAll("[data-org-panel]"));
-  if (!tabs.length || !panels.length) return;
+function formatActivityDate(value) {
+  if (!value) return "—";
+  let d = null;
+  if (typeof value?.toDate === "function") {
+    try {
+      d = value.toDate();
+    } catch {
+      d = null;
+    }
+  } else if (typeof value?.seconds === "number") {
+    d = new Date(value.seconds * 1000);
+  } else {
+    d = new Date(value);
+  }
+  if (!d || Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
 
-  const activate = (key) => {
-    tabs.forEach((tab) => {
-      const active = tab.getAttribute("data-org-tab") === key;
-      tab.classList.toggle("active", active);
-      tab.setAttribute("aria-selected", active ? "true" : "false");
-    });
-    panels.forEach((panel) => {
-      panel.hidden = panel.getAttribute("data-org-panel") !== key;
-    });
-  };
+function formatPeso(amount) {
+  const n = Number(amount);
+  if (!Number.isFinite(n)) return "—";
+  return `₱${n.toLocaleString("en-PH", { maximumFractionDigits: 0 })}`;
+}
 
-  tabs.forEach((tab) => {
-    tab.addEventListener("click", () => {
-      activate(tab.getAttribute("data-org-tab") || initialTab);
+function activityMetricHtml(item) {
+  if (item.kind === "donation") {
+    return escapeHtml(formatPeso(item.amount));
+  }
+  const hours = Number(item.hours) || 0;
+  const points = Number(item.points) || 0;
+  const hoursLabel = hours > 0 ? `${hours}h` : "0h";
+  const pointsLabel = points > 0 ? `+${points} pts` : "+0 pts";
+  return escapeHtml(`${hoursLabel} · ${pointsLabel}`);
+}
+
+function activityTypeBadge(item) {
+  if (item.kind === "donation") {
+    return `<span class="vol-activity-type vol-activity-type--donation">Campaign donated</span>`;
+  }
+  return `<span class="vol-activity-type vol-activity-type--mission">Mission attended</span>`;
+}
+
+function activityRowsHtml(filter = volunteerActivityFilter) {
+  if (volunteerActivityLoading && !volunteerActivityItems.length) {
+    return `<tr><td colspan="4" class="vol-activity-empty">Loading activity…</td></tr>`;
+  }
+  const rows = volunteerActivityItems.filter((item) => {
+    if (filter === "missions") return item.kind === "mission";
+    if (filter === "donations") return item.kind === "donation";
+    return true;
+  });
+  if (!rows.length) {
+    return `<tr><td colspan="4" class="vol-activity-empty">No activity yet</td></tr>`;
+  }
+  return rows
+    .map(
+      (item) => `
+      <tr data-activity-kind="${escapeHtml(item.kind)}">
+        <td>${activityTypeBadge(item)}</td>
+        <td>${escapeHtml(item.name || "—")}</td>
+        <td class="text-nowrap">${escapeHtml(formatActivityDate(item.date))}</td>
+        <td class="text-nowrap">${activityMetricHtml(item)}</td>
+      </tr>`
+    )
+    .join("");
+}
+
+function wireVolunteerActivityFilters(root) {
+  const buttons = Array.from(root.querySelectorAll("[data-vol-activity-filter]"));
+  if (!buttons.length) return;
+  buttons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      volunteerActivityFilter = btn.getAttribute("data-vol-activity-filter") || "all";
+      buttons.forEach((other) => {
+        const active =
+          other.getAttribute("data-vol-activity-filter") === volunteerActivityFilter;
+        other.classList.toggle("active", active);
+        other.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+      const tbody = root.querySelector("#volActivityTableBody");
+      if (tbody) tbody.innerHTML = activityRowsHtml(volunteerActivityFilter);
     });
   });
+}
 
-  const hasInitial = tabs.some((tab) => tab.getAttribute("data-org-tab") === initialTab);
-  activate(hasInitial ? initialTab : tabs[0].getAttribute("data-org-tab") || initialTab);
+function toActivityMs(value) {
+  if (!value) return 0;
+  if (typeof value?.toMillis === "function") return value.toMillis() || 0;
+  if (typeof value?.seconds === "number") return value.seconds * 1000;
+  const t = new Date(value).getTime();
+  return Number.isFinite(t) ? t : 0;
+}
+
+async function loadVolunteerActivity(userId) {
+  volunteerActivityLoading = true;
+  const tbody = document.getElementById("volActivityTableBody");
+  if (tbody) tbody.innerHTML = activityRowsHtml();
+
+  const items = [];
+  try {
+    const ledgerSnap = await getDocs(collection(db, "users", userId, "pointsLedger"));
+    const missionItems = await Promise.all(
+      ledgerSnap.docs.map(async (ledgerDoc) => {
+        const data = ledgerDoc.data() || {};
+        let missionName =
+          data.missionName || data.name || data.title || "";
+        if (!missionName) {
+          try {
+            const missionSnap = await getDoc(doc(db, "mission_submissions", ledgerDoc.id));
+            if (missionSnap.exists()) {
+              const mission = missionSnap.data() || {};
+              missionName =
+                mission.missionName || mission.name || mission.title || "";
+            }
+          } catch {
+            /* ignore missing mission doc */
+          }
+        }
+        return {
+          kind: "mission",
+          id: ledgerDoc.id,
+          name: missionName || "Mission",
+          date: data.awardedAt || data.createdAt || data.updatedAt || null,
+          hours: Number(data.hours || data.totalHours || data.durationHours) || 0,
+          points: Number(data.points) || 0,
+          sortMs: toActivityMs(data.awardedAt || data.createdAt || data.updatedAt),
+        };
+      })
+    );
+    items.push(...missionItems);
+  } catch (err) {
+    console.warn("[WARN] volunteer activity ledger:", err);
+  }
+
+  const donationById = new Map();
+  const campaignTitleCache = new Map();
+
+  const campaignIdFromPath = (path = "") => {
+    const parts = String(path || "").split("/");
+    const idx = parts.indexOf("donation_campaigns");
+    return idx >= 0 ? String(parts[idx + 1] || "").trim() : "";
+  };
+
+  const resolveCampaignTitle = async (campaignId) => {
+    const id = String(campaignId || "").trim();
+    if (!id) return "";
+    if (campaignTitleCache.has(id)) return campaignTitleCache.get(id);
+    try {
+      const snap = await getDoc(doc(db, "donation_campaigns", id));
+      const data = snap.exists() ? snap.data() || {} : {};
+      const title =
+        data.title ||
+        data.campaignTitle ||
+        data.name ||
+        "";
+      const orgName = data.orgName || data.organizationName || "";
+      const label = [orgName, title].filter(Boolean).join(": ");
+      campaignTitleCache.set(id, label);
+      return label;
+    } catch {
+      campaignTitleCache.set(id, "");
+      return "";
+    }
+  };
+
+  const pushDonation = async (id, data = {}, path = "") => {
+    const status = String(data.status || "paid").toLowerCase();
+    const successful =
+      !status ||
+      status === "paid" ||
+      status === "completed" ||
+      status === "success" ||
+      status === "successful" ||
+      status === "payment_success";
+    if (!successful) return;
+    const amountPesos =
+      Number(data.amount) ||
+      (Number(data.amountCentavos) ? Number(data.amountCentavos) / 100 : 0) ||
+      0;
+    const campaignId =
+      data.campaignId || data.campaign_id || campaignIdFromPath(path) || "";
+    let name = [
+      data.orgName || data.organizationName || "",
+      data.campaignTitle || data.campaignName || data.title || "",
+    ]
+      .filter(Boolean)
+      .join(": ");
+    if (!name && campaignId) {
+      name = await resolveCampaignTitle(campaignId);
+    }
+    if (!name) name = "Campaign";
+    const prev = donationById.get(id);
+    const next = {
+      kind: "donation",
+      id,
+      name,
+      date: data.paidAt || data.donatedAt || data.createdAt || data.updatedAt || null,
+      amount: amountPesos,
+      sortMs: toActivityMs(
+        data.paidAt || data.donatedAt || data.createdAt || data.updatedAt
+      ),
+    };
+    if (!prev || (next.amount || 0) >= (prev.amount || 0)) {
+      donationById.set(id, next);
+    }
+  };
+
+  const volunteerEmail = String(currentVolunteerRaw?.email || "")
+    .trim()
+    .toLowerCase();
+
+  // Paid receipts are stored under donation_campaigns/{id}/donors (userId),
+  // with legacy copies in donations / transactions (volunteerId).
+  const donationQueries = [
+    getDocs(query(collectionGroup(db, "donors"), where("userId", "==", userId))),
+    getDocs(
+      query(collectionGroup(db, "donors"), where("volunteerId", "==", userId))
+    ),
+    getDocs(query(collection(db, "donations"), where("volunteerId", "==", userId))),
+    getDocs(
+      query(
+        collectionGroup(db, "transactions"),
+        where("volunteerId", "==", userId)
+      )
+    ),
+  ];
+  if (volunteerEmail) {
+    donationQueries.push(
+      getDocs(
+        query(collection(db, "donations"), where("volunteerEmail", "==", volunteerEmail))
+      ),
+      getDocs(
+        query(collectionGroup(db, "donors"), where("email", "==", volunteerEmail))
+      ),
+      getDocs(
+        query(
+          collectionGroup(db, "donors"),
+          where("volunteerEmail", "==", volunteerEmail)
+        )
+      )
+    );
+  }
+
+  const donationResults = await Promise.allSettled(donationQueries);
+  const donationJobs = [];
+  donationResults.forEach((result, index) => {
+    if (result.status !== "fulfilled") {
+      console.warn("[WARN] volunteer activity donations query:", index, result.reason);
+      return;
+    }
+    result.value.docs.forEach((donationDoc) => {
+      donationJobs.push(
+        pushDonation(donationDoc.id, donationDoc.data() || {}, donationDoc.ref?.path || "")
+      );
+    });
+  });
+  await Promise.all(donationJobs);
+  items.push(...donationById.values());
+
+  items.sort((a, b) => (b.sortMs || 0) - (a.sortMs || 0));
+  volunteerActivityItems = items;
+  volunteerActivityLoading = false;
+  const liveBody = document.getElementById("volActivityTableBody");
+  if (liveBody) liveBody.innerHTML = activityRowsHtml(volunteerActivityFilter);
 }
 
 function deriveVolunteerStatus(volunteer) {
@@ -255,100 +503,109 @@ function renderVolunteer(volunteer) {
   const hoursLabel =
     volunteer.hoursVolunteered > 0 ? `${volunteer.hoursVolunteered}h` : "0h";
   const source = editSource();
-
-  const profileRows = [
-    detailRow(
-      "fa-user",
-      "Name:",
-      volunteerEditing ? editControl("name", source.name) : showText(volunteer.name)
-    ),
-    detailRow(
-      "fa-envelope",
-      "Email:",
-      volunteerEditing ? editControl("email", source.email) : showText(volunteer.email)
-    ),
-    detailRow(
-      "fa-phone",
-      "Phone:",
-      volunteerEditing ? editControl("phone", source.phone) : showText(volunteer.phone)
-    ),
-    detailRow(
-      "fa-map-marker-alt",
-      "Address:",
-      volunteerEditing
-        ? editControl("address", source.address, { multiline: true })
-        : showText(volunteer.address)
-    ),
-    detailRow(
-      "fa-circle-check",
-      "Status:",
-      `<span class="vol-status-badge ${statusBadgeClass(status)}">${escapeHtml(status)}</span>`
-    ),
-    detailRow("fa-fingerprint", "User ID:", showText(volunteer.id)),
-  ].join("");
-
   const levelMeta = resolveVolunteerLevel({
     totalPoints: volunteer.totalPoints,
     levelName: volunteer.level,
   });
-  const levelBg = levelMeta.color || volunteer.levelColor || "#94a3b8";
+  const levelName = levelMeta.name || volunteer.level || "—";
+  const phoneDisplay = volunteerEditing
+    ? editControl("phone", source.phone)
+    : volunteer.phone
+      ? showText(volunteer.phone)
+      : "Not provided";
+  const emailDisplay = volunteerEditing
+    ? editControl("email", source.email)
+    : showText(volunteer.email);
+  const addressDisplay = volunteerEditing
+    ? editControl("address", source.address, { multiline: true })
+    : volunteer.address
+      ? showText(volunteer.address)
+      : "Not provided";
+  const nameDisplay = volunteerEditing
+    ? editControl("name", source.name)
+    : escapeHtml(volunteer.name || "Volunteer");
 
-  const activityRows = [
-    detailRow(
-      "fa-bullseye",
-      "Missions joined:",
-      escapeHtml(String(volunteer.missionsJoined))
-    ),
-    detailRow("fa-clock", "Hours volunteered:", escapeHtml(hoursLabel)),
-    detailRow(
-      "fa-layer-group",
-      "Level:",
-      `<span class="vol-status-badge" style="background:${escapeHtml(levelBg)};color:${contrastOnHex(levelBg)};">${escapeHtml(levelMeta.name || volunteer.level)}</span>`
-    ),
-    detailRow(
-      "fa-star",
-      "Total points:",
-      escapeHtml(String(volunteer.totalPoints))
-    ),
-    detailRow("fa-award", "Badges:", escapeHtml(String(volunteer.badgeCount))),
-  ].join("");
+  const filterBtn = (key, label) => {
+    const active = volunteerActivityFilter === key;
+    return `<button type="button" class="vol-activity-filter${active ? " active" : ""}" data-vol-activity-filter="${key}" aria-pressed="${active ? "true" : "false"}">${label}</button>`;
+  };
 
   return `
-    <div class="org-detail-tabs" role="tablist" aria-label="Volunteer detail sections">
-      <button type="button" class="org-detail-tab active" role="tab" aria-selected="true" data-org-tab="profile">Profile</button>
-      <button type="button" class="org-detail-tab" role="tab" aria-selected="false" data-org-tab="activity">Activity</button>
-    </div>
-    <section class="org-detail-panel" data-org-panel="profile" role="tabpanel">
-      ${fieldsPanel("Profile", profileRows)}
-    </section>
-    <section class="org-detail-panel" data-org-panel="activity" role="tabpanel" hidden>
-      ${fieldsPanel("Activity", activityRows)}
-    </section>`;
+    <div class="vol-overview">
+      <section class="vol-hero-card">
+        <div class="vol-hero-avatar" aria-hidden="true">${escapeHtml(volInitials(volunteer.name))}</div>
+        <div class="vol-hero-copy">
+          <div class="vol-hero-name">${nameDisplay}</div>
+          <div class="vol-hero-badges">
+            <span class="vol-status-badge ${statusBadgeClass(status)}">${escapeHtml(status)}</span>
+            <span class="vol-level-badge">Level: ${escapeHtml(levelName)}</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="vol-stats-row">
+        ${volStatCard("Missions joined", escapeHtml(String(volunteer.missionsJoined)))}
+        ${volStatCard("Hours volunteered", escapeHtml(hoursLabel))}
+        ${volStatCard("Total points", escapeHtml(String(volunteer.totalPoints)))}
+        ${volStatCard("Badges", escapeHtml(String(volunteer.badgeCount)))}
+      </div>
+
+      <section class="vol-profile-card">
+        <h3 class="vol-section-title">Profile</h3>
+        <div class="vol-profile-grid">
+          ${volProfileField("Email", emailDisplay)}
+          ${volProfileField("Phone", phoneDisplay)}
+          ${volProfileField("Address", addressDisplay)}
+          ${volProfileField("User ID", showText(volunteer.id))}
+        </div>
+      </section>
+
+      <section class="vol-activity-card">
+        <div class="vol-activity-head">
+          <h3 class="vol-section-title">Activity history</h3>
+          <div class="vol-activity-filters" role="group" aria-label="Activity filters">
+            ${filterBtn("all", "All")}
+            ${filterBtn("missions", "Missions")}
+            ${filterBtn("donations", "Donations")}
+          </div>
+        </div>
+        <div class="vol-activity-table-wrap">
+          <table class="vol-activity-table">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>Name</th>
+                <th>Date</th>
+                <th>Hours / amount</th>
+              </tr>
+            </thead>
+            <tbody id="volActivityTableBody">
+              ${activityRowsHtml(volunteerActivityFilter)}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>`;
 }
 
-function paintVolunteer(volunteer, { preserveTab = true } = {}) {
+function paintVolunteer(volunteer) {
   const body = document.getElementById("volunteerPageBody");
   const status = document.getElementById("volunteerPageStatus");
   const footer = document.getElementById("volunteerPageFooter");
-  const activeTab =
-    preserveTab && body
-      ? body.querySelector(".org-detail-tab.active")?.getAttribute("data-org-tab") ||
-        "profile"
-      : "profile";
+  const actionsHost = document.getElementById("volunteerPageActions");
 
   if (body) {
     body.innerHTML = renderVolunteer(volunteer);
     body.hidden = false;
-    wireDetailTabs(body, activeTab);
+    wireVolunteerActivityFilters(body);
   }
   if (status) status.hidden = true;
-  if (footer) {
-    footer.hidden = false;
-    const actions = volunteerEditing
+  if (footer) footer.hidden = true;
+  if (actionsHost) {
+    actionsHost.innerHTML = volunteerEditing
       ? `<button type="button" class="org-action org-action--ghost" id="volCancelEditBtn">Cancel</button>
          <button type="button" class="org-action org-action--save" id="volSaveBtn"><i class="fas fa-save"></i> Save changes</button>`
       : `<button type="button" class="org-action org-action--edit" id="volEditBtn"><i class="fas fa-pen"></i> Edit details</button>`;
-    footer.innerHTML = `<div class="org-page__actions">${actions}</div>`;
     bindVolunteerActions(volunteer);
   }
   persistVolunteerDetail(volunteer);
@@ -413,21 +670,24 @@ async function loadVolunteer() {
     currentVolunteerRaw = cached.record.raw || null;
     volunteerGlobal = cached.record.global || null;
     const body = document.getElementById("volunteerPageBody");
-    const activeTab =
-      body?.querySelector(".org-detail-tab.active")?.getAttribute("data-org-tab") ||
-      "profile";
-    if (body) wireDetailTabs(body, activeTab);
+    if (body) wireVolunteerActivityFilters(body);
     const status = document.getElementById("volunteerPageStatus");
     const footer = document.getElementById("volunteerPageFooter");
+    const actionsHost = document.getElementById("volunteerPageActions");
     if (status) status.hidden = true;
-    if (footer) footer.hidden = false;
+    if (footer) footer.hidden = true;
+    if (actionsHost && cached?.footerHtml) {
+      actionsHost.innerHTML = cached.footerHtml;
+    }
     bindVolunteerActions(savedView);
+    void loadVolunteerActivity(volunteerId);
     return;
   }
   if (savedView) {
     currentVolunteerRaw = cached.record.raw || null;
     volunteerGlobal = cached.record.global || null;
-    paintVolunteer(savedView, { preserveTab: false });
+    paintVolunteer(savedView);
+    void loadVolunteerActivity(volunteerId);
     return;
   }
 
@@ -444,7 +704,8 @@ async function loadVolunteer() {
     currentVolunteerRaw = data;
     // Paint immediately from the user profile so the page is usable.
     let volunteer = buildVolunteerFromDoc(volunteerId, data);
-    paintVolunteer(volunteer, { preserveTab: false });
+    paintVolunteer(volunteer);
+    void loadVolunteerActivity(volunteerId);
 
     // Refine activity totals in the background (user-scoped reads only).
     try {

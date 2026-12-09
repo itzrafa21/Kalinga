@@ -47,21 +47,31 @@ document.addEventListener("DOMContentLoaded", () => {
     );
     document.getElementById("hotlineSearchInput")?.addEventListener("input", (e) => {
         const q = String(e.target.value || "").trim().toLowerCase();
-        document.querySelectorAll("#hotline-categories .hotline-category").forEach((card) => {
-            const cat = getCategoryById(card.dataset.categoryId);
+        document.querySelectorAll("#hotline-categories .hotline-row").forEach((row) => {
+            const categoryId = row.dataset.categoryId;
+            const detail = getDetailRow(categoryId);
+            const cat = getCategoryById(categoryId);
             if (!q || !cat) {
-                card.hidden = false;
+                row.hidden = false;
                 return;
             }
             const haystack = [
                 cat.name,
                 cat.location,
+                getHotlineType(cat),
                 ...(cat.numbers || []).flatMap((n) => [n.label, n.number]),
             ]
                 .filter(Boolean)
                 .join(" ")
                 .toLowerCase();
-            card.hidden = !haystack.includes(q);
+            const match = haystack.includes(q);
+            row.hidden = !match;
+            if (detail && !match) {
+                detail.hidden = true;
+                row.classList.remove("is-expanded");
+                const expandBtn = row.querySelector("[data-expand]");
+                if (expandBtn) expandBtn.setAttribute("aria-expanded", "false");
+            }
         });
     });
 });
@@ -147,6 +157,48 @@ function sortCategories(categories) {
         }));
 }
 
+function getPrimaryNumber(cat) {
+    const numbers = [...(cat?.numbers || [])].sort(
+        (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
+    );
+    return (
+        numbers.find((n) => hotlineContactHasValue(n) && n.active !== false) ||
+        numbers.find((n) => hotlineContactHasValue(n)) ||
+        numbers[0] ||
+        null
+    );
+}
+
+function getHotlineType(cat) {
+    const typed = String(cat?.type || "").trim();
+    if (typed) return typed;
+    const primary = getPrimaryNumber(cat);
+    return String(primary?.label || "").trim() || "—";
+}
+
+function getDetailRow(categoryId) {
+    if (!categoryId) return null;
+    return document.querySelector(
+        `#hotline-categories .hotline-detail-row[data-category-id="${CSS.escape(categoryId)}"]`
+    );
+}
+
+function setRowExpanded(categoryId, expanded) {
+    const row = document.getElementById("cat-" + categoryId);
+    const detail = getDetailRow(categoryId);
+    if (!row || !detail) return;
+    row.classList.toggle("is-expanded", expanded);
+    detail.hidden = !expanded;
+    const expandBtn = row.querySelector("[data-expand]");
+    if (expandBtn) expandBtn.setAttribute("aria-expanded", expanded ? "true" : "false");
+}
+
+function toggleRowExpand(categoryId) {
+    const row = document.getElementById("cat-" + categoryId);
+    if (!row) return;
+    setRowExpanded(categoryId, !row.classList.contains("is-expanded"));
+}
+
 function createNumberRowHtml(categoryId, num) {
     const isActive = num.active !== false;
     return `
@@ -162,6 +214,41 @@ function createNumberRowHtml(categoryId, num) {
           <button type="button" class="btn btn-r btn-sm" data-remove-number aria-label="Remove contact"><i class="ti ti-trash" style="font-size:12px"></i></button>
         </div>
       </div>`;
+}
+
+function updateMainStatusPills(categoryId) {
+    const row = document.getElementById("cat-" + categoryId);
+    const cat = getCategoryById(categoryId);
+    if (!row || !cat) return;
+
+    const isActive = cat.active !== false;
+    const catPill = row.querySelector(".cat-status-pill");
+    if (catPill) {
+        catPill.textContent = isActive ? "Active" : "Hidden";
+        catPill.classList.toggle("bp-green", isActive);
+        catPill.classList.toggle("bp-gray", !isActive);
+    }
+
+    const primary = getPrimaryNumber(cat);
+    const shown = primary ? primary.active !== false : false;
+    const shownPill = row.querySelector(".num-shown-pill");
+    if (shownPill) {
+        shownPill.textContent = shown ? "Shown" : "Hidden";
+        shownPill.classList.toggle("bp-green", shown);
+        shownPill.classList.toggle("bp-gray", !shown);
+    }
+
+    const typeEl = row.querySelector(".hotline-type");
+    if (typeEl && !row.classList.contains("is-editing-cat")) {
+        typeEl.textContent = getHotlineType(cat);
+    }
+
+    const numberCell = row.querySelector(".hotline-number-cell");
+    if (numberCell && !row.classList.contains("is-editing-cat")) {
+        numberCell.innerHTML = primary
+            ? contactValueHtml(primary)
+            : `<span class="number-value number-missing">[Number]</span>`;
+    }
 }
 
 function mapFieldIds(categoryId) {
@@ -238,18 +325,18 @@ function syncCategoryLocationFromInputs(categoryId) {
     cat.latitude = coords.latitude;
     cat.longitude = coords.longitude;
 
-    const card = document.getElementById("cat-" + categoryId);
-    const locEl = card?.querySelector(".category-location");
+    const row = document.getElementById("cat-" + categoryId);
+    const locEl = row?.querySelector(".category-location");
     if (locEl) {
         locEl.textContent = cat.location || "";
         locEl.hidden = !cat.location;
-    } else if (cat.location && card && !card.classList.contains("is-editing-cat")) {
-        const headText = card.querySelector(".category-head-text");
-        if (headText && !headText.querySelector(".category-location")) {
+    } else if (cat.location && row && !row.classList.contains("is-editing-cat")) {
+        const agencyText = row.querySelector(".hotline-agency-text");
+        if (agencyText && !agencyText.querySelector(".category-location")) {
             const p = document.createElement("p");
             p.className = "category-location";
             p.textContent = cat.location;
-            headText.appendChild(p);
+            agencyText.appendChild(p);
         }
     }
 
@@ -307,48 +394,82 @@ async function initSingleHotlineMap(categoryId) {
 function createCategoryCardElement(cat) {
     const isActive = cat.active !== false;
     const numbers = cat.numbers || [];
-    const card = document.createElement("article");
-    card.className = "hotline-category";
-    card.id = "cat-" + cat.id;
-    card.dataset.categoryId = cat.id;
+    const primary = getPrimaryNumber(cat);
+    const typeLabel = getHotlineType(cat);
+    const shown = primary ? primary.active !== false : false;
+    const fragment = document.createDocumentFragment();
+
+    const row = document.createElement("tr");
+    row.className = "hotline-row";
+    row.id = "cat-" + cat.id;
+    row.dataset.categoryId = cat.id;
 
     const numbersHtml =
         numbers.length > 0
             ? numbers.map((n) => createNumberRowHtml(cat.id, n)).join("")
             : `<p class="numbers-empty">No contacts yet. Add a phone number for this organization.</p>`;
 
-    card.innerHTML = `
-    <header class="category-head">
-      <div class="category-head-text">
-        <h3 class="category-name">${escapeHtml(cat.name)}</h3>
-        ${cat.location ? `<p class="category-location">${escapeHtml(cat.location)}</p>` : `<p class="category-location" hidden></p>`}
-      </div>
-      <div class="cfg-right">
-        <span class="badge-pill ${isActive ? "bp-green" : "bp-gray"} cat-status-pill">${isActive ? "Active" : "Hidden"}</span>
-        <div class="toggle cat-toggle ${isActive ? "on" : ""}" role="switch" aria-checked="${isActive}" tabindex="0"></div>
-        <button type="button" class="btn btn-edit btn-sm" data-edit-category aria-label="Edit organization"><i class="ti ti-pencil" style="font-size:12px"></i></button>
-        <button type="button" class="btn btn-r btn-sm" data-remove-category aria-label="Remove organization"><i class="ti ti-trash" style="font-size:12px"></i></button>
-      </div>
-    </header>
-    <div class="numbers-block">
-      <div class="numbers-head">
-        <span class="numbers-title">Contacts</span>
-        <button type="button" class="btn btn-g btn-sm" data-add-number>
-          <i class="ti ti-plus" style="font-size:12px"></i> Add contact
-        </button>
-      </div>
-      <div class="numbers-list">${numbersHtml}</div>
-      <div class="add-number-form" data-add-number-form hidden>
-        <div class="add-row">
-          <input type="text" class="an-label" placeholder="Label (e.g. Operations Center)" aria-label="Contact label" />
-          <input type="text" class="an-number" placeholder="Phone number" aria-label="Phone number" />
-          <button type="button" class="btn btn-g btn-sm" data-confirm-add-number>Add</button>
-          <button type="button" class="btn btn-sm" data-cancel-add-number>Cancel</button>
+    row.innerHTML = `
+      <td>
+        <div class="hotline-agency">
+          <button type="button" class="hotline-expand-btn" data-expand aria-expanded="false" aria-label="Show contacts">
+            <i class="ti ti-chevron-right" aria-hidden="true"></i>
+          </button>
+          <div class="hotline-agency-text">
+            <div class="category-name">${escapeHtml(cat.name)}</div>
+            ${cat.location ? `<p class="category-location">${escapeHtml(cat.location)}</p>` : `<p class="category-location" hidden></p>`}
+          </div>
         </div>
-      </div>
-    </div>`;
+      </td>
+      <td class="hotline-type">${escapeHtml(typeLabel)}</td>
+      <td class="hotline-number-cell">${
+          primary
+              ? contactValueHtml(primary)
+              : `<span class="number-value number-missing">[Number]</span>`
+      }</td>
+      <td>
+        <div class="hotline-status">
+          <span class="badge-pill ${isActive ? "bp-green" : "bp-gray"} cat-status-pill">${isActive ? "Active" : "Hidden"}</span>
+          <span class="badge-pill ${shown ? "bp-green" : "bp-gray"} num-shown-pill">${shown ? "Shown" : "Hidden"}</span>
+        </div>
+      </td>
+      <td class="hotline-controls">
+        <div class="cfg-right">
+          <div class="toggle cat-toggle ${isActive ? "on" : ""}" role="switch" aria-checked="${isActive}" tabindex="0" aria-label="Toggle organization active"></div>
+          <button type="button" class="btn btn-edit btn-sm" data-edit-category aria-label="Edit organization"><i class="ti ti-pencil" style="font-size:12px"></i></button>
+          <button type="button" class="btn btn-r btn-sm" data-remove-category aria-label="Remove organization"><i class="ti ti-trash" style="font-size:12px"></i></button>
+        </div>
+      </td>`;
 
-    return card;
+    const detail = document.createElement("tr");
+    detail.className = "hotline-detail-row";
+    detail.dataset.categoryId = cat.id;
+    detail.hidden = true;
+    detail.innerHTML = `
+      <td colspan="5">
+        <div class="hotline-detail">
+          <div class="numbers-block">
+            <div class="numbers-head">
+              <span class="numbers-title">Contacts</span>
+              <button type="button" class="btn btn-g btn-sm" data-add-number>
+                <i class="ti ti-plus" style="font-size:12px"></i> Add contact
+              </button>
+            </div>
+            <div class="numbers-list">${numbersHtml}</div>
+            <div class="add-number-form" data-add-number-form hidden>
+              <div class="add-row">
+                <input type="text" class="an-label" placeholder="Label (e.g. Hospital)" aria-label="Contact label" />
+                <input type="text" class="an-number" placeholder="Phone number" aria-label="Phone number" />
+                <button type="button" class="btn btn-g btn-sm" data-confirm-add-number>Add</button>
+                <button type="button" class="btn btn-sm" data-cancel-add-number>Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </td>`;
+
+    fragment.append(row, detail);
+    return fragment;
 }
 
 function renderHotlineCategories(categories) {
@@ -356,14 +477,17 @@ function renderHotlineCategories(categories) {
     hotlineCategories = sortCategories(categories);
     const root = document.getElementById("hotline-categories");
     const empty = document.getElementById("hotline-empty");
+    const tableWrap = document.querySelector(".hotline-table-wrap");
     if (!root) return;
 
     root.innerHTML = "";
 
     if (hotlineCategories.length === 0) {
         if (empty) empty.hidden = false;
+        if (tableWrap) tableWrap.hidden = true;
     } else {
         if (empty) empty.hidden = true;
+        if (tableWrap) tableWrap.hidden = false;
         hotlineCategories.forEach((cat) => {
             root.appendChild(createCategoryCardElement(cat));
         });
@@ -378,20 +502,20 @@ function getCategoryById(id) {
 
 function bindCategoryCard(card) {
     const categoryId = card.dataset.categoryId;
+    const detail = getDetailRow(categoryId);
+
+    card.querySelector("[data-expand]")?.addEventListener("click", () =>
+        toggleRowExpand(categoryId)
+    );
 
     card.querySelector(".cat-toggle")?.addEventListener("click", (e) => {
         const toggle = e.currentTarget;
         toggle.classList.toggle("on");
         const on = toggle.classList.contains("on");
         toggle.setAttribute("aria-checked", on ? "true" : "false");
-        const pill = card.querySelector(".cat-status-pill");
-        if (pill) {
-            pill.textContent = on ? "Active" : "Hidden";
-            pill.classList.toggle("bp-green", on);
-            pill.classList.toggle("bp-gray", !on);
-        }
         const cat = getCategoryById(categoryId);
         if (cat) cat.active = on;
+        updateMainStatusPills(categoryId);
         persistHotlines();
     });
 
@@ -401,19 +525,22 @@ function bindCategoryCard(card) {
     card.querySelector("[data-remove-category]")?.addEventListener("click", () =>
         removeCategory(categoryId)
     );
-    card.querySelector("[data-add-number]")?.addEventListener("click", () =>
-        showAddNumberForm(card)
-    );
+    detail?.querySelector("[data-add-number]")?.addEventListener("click", () => {
+        setRowExpanded(categoryId, true);
+        showAddNumberForm(detail);
+    });
 
-    card.querySelectorAll(".number-row").forEach((row) => bindNumberRow(card, row));
+    detail
+        ?.querySelectorAll(".number-row")
+        .forEach((row) => bindNumberRow(detail, row));
 
-    const confirmAdd = card.querySelector("[data-confirm-add-number]");
-    const cancelAdd = card.querySelector("[data-cancel-add-number]");
-    confirmAdd?.addEventListener("click", () => confirmAddNumber(card, categoryId));
-    cancelAdd?.addEventListener("click", () => hideAddNumberForm(card));
+    const confirmAdd = detail?.querySelector("[data-confirm-add-number]");
+    const cancelAdd = detail?.querySelector("[data-cancel-add-number]");
+    confirmAdd?.addEventListener("click", () => confirmAddNumber(detail, categoryId));
+    cancelAdd?.addEventListener("click", () => hideAddNumberForm(detail));
 }
 
-function bindNumberRow(card, row) {
+function bindNumberRow(scope, row) {
     const categoryId = row.dataset.categoryId;
     const numberId = row.dataset.numberId;
 
@@ -431,6 +558,7 @@ function bindNumberRow(card, row) {
         const cat = getCategoryById(categoryId);
         const num = cat?.numbers?.find((n) => n.id === numberId);
         if (num) num.active = on;
+        updateMainStatusPills(categoryId);
         persistHotlines();
     });
 
@@ -443,7 +571,7 @@ function bindNumberRow(card, row) {
 }
 
 function bindAllCategoryCards() {
-    document.querySelectorAll("#hotline-categories .hotline-category").forEach(bindCategoryCard);
+    document.querySelectorAll("#hotline-categories .hotline-row").forEach(bindCategoryCard);
 }
 
 function destroyCreateHotlineMap() {
@@ -499,7 +627,7 @@ function showAddCategoryForm() {
     // Close any open edit maps first so WebGL contexts stay free.
     destroyHotlineMaps();
     document
-        .querySelectorAll("#hotline-categories .hotline-category.is-editing-cat")
+        .querySelectorAll("#hotline-categories .hotline-row.is-editing-cat")
         .forEach((card) => {
             const id = card.dataset.categoryId;
             if (id) cancelCategoryEdit(id);
@@ -600,26 +728,28 @@ async function removeCategory(categoryId) {
 
 function startCategoryEdit(categoryId) {
     const card = document.getElementById("cat-" + categoryId);
+    const detail = getDetailRow(categoryId);
     const cat = getCategoryById(categoryId);
-    if (!card || !cat || card.classList.contains("is-editing-cat")) return;
+    if (!card || !detail || !cat || card.classList.contains("is-editing-cat")) return;
 
-    const headText = card.querySelector(".category-head-text");
-    if (!headText) return;
+    const agencyText = card.querySelector(".hotline-agency-text");
+    if (!agencyText) return;
 
-    headText.innerHTML = `
+    agencyText.innerHTML = `
       <input type="text" class="cat-name-in" value="${escapeHtml(cat.name)}" aria-label="Organization name" />`;
 
-    let mapBlock = card.querySelector("[data-edit-map-block]");
-    if (!mapBlock) {
-        card
-            .querySelector(".category-head")
-            ?.insertAdjacentHTML("afterend", categoryMapBlockHtml(cat));
-        mapBlock = card.querySelector("[data-edit-map-block]");
+    setRowExpanded(categoryId, true);
+
+    const detailRoot = detail.querySelector(".hotline-detail");
+    let mapBlock = detail.querySelector("[data-edit-map-block]");
+    if (!mapBlock && detailRoot) {
+        detailRoot.insertAdjacentHTML("afterbegin", categoryMapBlockHtml(cat));
+        mapBlock = detail.querySelector("[data-edit-map-block]");
     }
     if (mapBlock) mapBlock.hidden = false;
 
     card.classList.add("is-editing-cat");
-    const cfgRight = card.querySelector(".category-head .cfg-right");
+    const cfgRight = card.querySelector(".hotline-controls .cfg-right");
     if (cfgRight) cfgRight.hidden = true;
 
     mapBlock

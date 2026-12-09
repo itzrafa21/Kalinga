@@ -89,49 +89,97 @@
       box-shadow: 0 0 0 3px rgba(56, 107, 87, 0.14);
     }
     .section-title {
-      font-size: 15px; font-weight: 700; color: #1e3a2f;
-      display: flex; align-items: center; gap: 8px;
+      font-size: 18px; font-weight: 700; color: #1e3a2f;
     }
-    .section-title i { font-size: 18px; color: #386b57; }
-    .section-desc { font-size: 12px; color: var(--color-muted); margin-top: 3px; font-weight: 400; }
     .section-body { padding: 18px 20px 22px; overflow-y: auto; flex: 1; background: #f8faf9; }
 
-    #hotline-categories {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .hotline-category {
-      border: 1px solid #d8e8df;
+    .hotline-table-wrap {
+      background: #fff;
+      border: 1px solid #e2eee7;
       border-radius: 12px;
-      background: #ffffff;
-      box-shadow: 0 1px 4px rgba(56, 107, 87, 0.06);
       overflow: hidden;
-      transition: box-shadow 0.2s ease, border-color 0.2s ease;
     }
-    .hotline-category:hover {
-      border-color: #b7d8c6;
-      box-shadow: 0 3px 12px rgba(56, 107, 87, 0.1);
+    .hotline-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
     }
-    .category-head {
-      display: flex; align-items: flex-start; justify-content: space-between;
-      gap: 12px; padding: 14px 16px;
-      background: linear-gradient(180deg, #eff8f3 0%, #f8fbf9 100%);
+    .hotline-table thead th {
+      text-align: left;
+      font-size: 12px;
+      font-weight: 700;
+      color: #64748b;
+      letter-spacing: 0.02em;
+      padding: 12px 14px;
       border-bottom: 1px solid #e2eee7;
-      flex-wrap: wrap;
+      background: #f8fbf9;
+      white-space: nowrap;
     }
-    .category-head-text {
-      flex: 1;
-      min-width: 0;
+    .hotline-table thead th:last-child { text-align: right; }
+    .hotline-row > td {
+      padding: 14px;
+      border-bottom: 1px solid #eef2f0;
+      vertical-align: middle;
+      font-size: 13px;
+      color: #334155;
     }
+    .hotline-row:hover > td { background: #f8fbf9; }
+    .hotline-row.is-expanded > td { background: #f3faf6; border-bottom-color: transparent; }
+    .hotline-row.is-editing-cat > td { background: #f0fdf4; }
+    .hotline-agency {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      min-width: 220px;
+    }
+    .hotline-expand-btn {
+      width: 28px; height: 28px; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      border: 1px solid #d8e8df; border-radius: 8px;
+      background: #fff; color: #386b57; cursor: pointer;
+      margin-top: 1px;
+    }
+    .hotline-expand-btn:hover { background: #eff8f3; }
+    .hotline-expand-btn i {
+      font-size: 16px;
+      transition: transform 0.15s ease;
+    }
+    .hotline-row.is-expanded .hotline-expand-btn i { transform: rotate(90deg); }
+    .hotline-agency-text { min-width: 0; flex: 1; }
     .category-name {
-      font-size: 15px; font-weight: 700; color: #163d30;
-      margin: 0 0 4px;
+      font-size: 14px; font-weight: 700; color: #163d30;
+      margin: 0 0 2px; line-height: 1.35;
     }
     .category-location {
-      font-size: 12px; color: #475569;
-      margin: 0; line-height: 1.45;
+      font-size: 12px; color: #64748b;
+      margin: 0; line-height: 1.4;
+    }
+    .hotline-type {
+      font-size: 13px; font-weight: 500; color: #475569;
+      white-space: nowrap;
+    }
+    .hotline-number-cell .number-value {
+      font-size: 13px; font-weight: 700; color: #166534;
+      text-decoration: none;
+    }
+    .hotline-number-cell .number-value:hover { text-decoration: underline; }
+    .hotline-number-cell .number-missing {
+      font-size: 12px; font-weight: 500; color: var(--color-muted);
+    }
+    .hotline-status {
+      display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    }
+    .hotline-controls .cfg-right { justify-content: flex-end; }
+    .hotline-detail-row > td {
+      padding: 0 14px 16px;
+      border-bottom: 1px solid #eef2f0;
+      background: #f8fbf9;
+    }
+    .hotline-detail {
+      border: 1px solid #d8e8df;
+      border-radius: 10px;
+      background: #fff;
+      overflow: hidden;
     }
     .cat-name-in, .cat-location-in {
       width: 100%; max-width: 420px; height: 34px; padding: 0 10px;
@@ -269,6 +317,13 @@
       border-bottom: 1px solid #e2eee7;
       background: #fff;
     }
+    .hotline-detail > .hotline-map-block {
+      padding: 12px 16px 14px;
+    }
+    @media (max-width: 900px) {
+      .hotline-table-wrap { overflow-x: auto; }
+      .hotline-table { min-width: 760px; }
+    }
     .hotline-map-title {
       font-size: 11px; font-weight: 700; color: #386b57;
       text-transform: uppercase; letter-spacing: 0.05em;
@@ -348,21 +403,18 @@
       <section class="section-panel" aria-labelledby="hotlines-heading">
         <div class="section-head">
           <div>
-            <div class="section-title" id="hotlines-heading">
-              <i class="ti ti-phone-call" aria-hidden="true"></i> Hotline directory
-            </div>
-            <p class="section-desc">Add an organization with a phone number and a map pin</p>
+            <div class="section-title" id="hotlines-heading">Emergency Hotlines</div>
           </div>
           <div class="section-head-actions">
             <input
               type="search"
               id="hotlineSearchInput"
               class="hotline-filter-input"
-              placeholder="Search agency, location, number?"
+              placeholder="Search agency, location, number."
               aria-label="Search emergency hotlines"
             />
             <button type="button" class="btn btn-g" id="categoryAddBtn">
-              <i class="ti ti-plus" style="font-size:14px"></i> Add Emergency Hotline
+              <i class="ti ti-plus" style="font-size:14px"></i> Add emergency hotline
             </button>
           </div>
         </div>
@@ -371,7 +423,7 @@
             <div class="add-category-panel">
               <div class="add-row">
                 <input id="nc-name" type="text" placeholder="Organization name (e.g. NDRRMC)" aria-label="Organization name" />
-                <input id="nc-label" type="text" placeholder="Contact label (e.g. Operations Center)" aria-label="Contact label" />
+                <input id="nc-label" type="text" placeholder="Type / contact label (e.g. Hospital)" aria-label="Contact label" />
               </div>
               <div class="add-row">
                 <input id="nc-phone" type="text" placeholder="Phone number" aria-label="Phone number" />
@@ -383,7 +435,7 @@
                     type="text"
                     id="nc-search"
                     class="hotline-map-search"
-                    placeholder="Search place, barangay, landmark?"
+                    placeholder="Search place, barangay, landmark…"
                     autocomplete="off"
                     aria-label="Search hotline location"
                   />
@@ -405,10 +457,22 @@
           <div id="hotline-empty" class="hotline-empty" hidden>
             No organizations yet. Add one with a phone number and map pin.
           </div>
-          <div id="hotline-categories"></div>
+          <div class="hotline-table-wrap">
+            <table class="hotline-table">
+              <thead>
+                <tr>
+                  <th>Agency</th>
+                  <th>Type</th>
+                  <th>Number</th>
+                  <th>Status</th>
+                  <th>Controls</th>
+                </tr>
+              </thead>
+              <tbody id="hotline-categories"></tbody>
+            </table>
+          </div>
           <p class="info-hint">
-            <i class="ti ti-info-circle" aria-hidden="true"></i>
-            Each row is one agency or organization. Use <strong>Add Emergency Hotline</strong> to set phone and map pin together. You can still add more contacts later. Hidden organizations or contacts are not shown to volunteers.
+            Each row can expand to show more contact numbers.
           </p>
         </div>
       </section>

@@ -11,7 +11,7 @@ import {
     donationModeLabel,
     escapeHtml,
     formatCentavos,
-    formatInKindSummary,
+    normalizeInKindItems,
     resolveDonationMode,
 } from "./donation-shared.js";
 import {
@@ -32,7 +32,8 @@ function detailBodyReady(bodyId) {
     if (!body || body.hidden) return false;
     const html = body.innerHTML || "";
     if (!html.trim()) return false;
-    return !html.toLowerCase().includes("loading campaign");
+    if (html.toLowerCase().includes("loading campaign")) return false;
+    return html.includes("camp-overview");
 }
 
 function persistCampaignDetail(record) {
@@ -71,13 +72,86 @@ function setStatus(message, isError = false) {
     el.classList.toggle("is-error", isError);
 }
 
-function detailRow(icon, label, valueHtml) {
+function campInfoRow(label, valueHtml) {
     return `
-      <div class="org-detail-row">
-        <div class="org-detail-icon"><i class="fas ${icon}" aria-hidden="true"></i></div>
-        <div class="org-detail-text">
-          <strong>${escapeHtml(label)}</strong>
-          <span>${valueHtml}</span>
+      <div class="camp-info-row">
+        <span class="camp-info-row__label">${escapeHtml(label)}</span>
+        <div class="camp-info-row__value">${valueHtml}</div>
+      </div>`;
+}
+
+function parseCampaignDate(value) {
+    if (!value) return null;
+    let raw = value;
+    if (typeof raw?.toDate === "function") {
+        try {
+            raw = raw.toDate();
+        } catch {
+            return null;
+        }
+    } else if (typeof raw?.seconds === "number") {
+        raw = new Date(raw.seconds * 1000);
+    }
+    const d = raw instanceof Date ? raw : new Date(raw);
+    if (Number.isNaN(d.getTime())) return null;
+    return d;
+}
+
+function formatCampaignDateBlock(value) {
+    const d = parseCampaignDate(value);
+    if (!d) {
+        const text = String(value ?? "").trim();
+        return text ? escapeHtml(text) : "—";
+    }
+    const datePart = d.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+    });
+    const timePart = d.toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+    });
+    return `<div class="camp-datetime"><div>${escapeHtml(datePart)}</div><div class="camp-datetime__time">${escapeHtml(timePart)}</div></div>`;
+}
+
+function formatCampaignSchedule(start, end) {
+    const startBlock = formatCampaignDateBlock(start);
+    const endBlock = formatCampaignDateBlock(end);
+    if (startBlock === "—" && endBlock === "—") return "—";
+    if (startBlock === "—") return endBlock;
+    if (endBlock === "—") return startBlock;
+    return `<div class="camp-schedule">${startBlock}<span class="camp-schedule__sep">—</span>${endBlock}</div>`;
+}
+
+function neededGoodsChipsHtml(items = []) {
+    const list = normalizeInKindItems(items);
+    if (!list.length) return "—";
+    return `<div class="camp-goods-chips">${list
+        .map(
+            (item, index) =>
+                `<span class="camp-goods-chip camp-goods-chip--${index % 2 === 0 ? "a" : "b"}">${escapeHtml(
+                    `${item.label} × ${item.targetQuantity} ${item.unit}`
+                )}</span>`
+        )
+        .join("")}</div>`;
+}
+
+function moneyProgressHtml(c) {
+    if (!campaignAcceptsMoney(c)) return "";
+    const raised = Math.max(0, Number(c.raisedAmountCentavos) || 0);
+    const target = Math.max(0, Number(c.targetAmountCentavos) || 0);
+    const donors = Math.max(0, Number(c.donorCount) || 0);
+    const pct = target > 0 ? Math.min(100, Math.round((raised / target) * 100)) : 0;
+    const donorLabel = donors === 1 ? "1 donor" : `${donors} donors`;
+    return `
+      <div class="camp-money">
+        <div class="camp-money-top">
+          <div class="camp-money-raised">${escapeHtml(formatCentavos(raised))}</div>
+          <div class="camp-money-meta">of ${escapeHtml(formatCentavos(target))} · ${escapeHtml(donorLabel)}</div>
+        </div>
+        <div class="camp-money-bar" aria-hidden="true">
+          <span class="camp-money-bar__fill" style="width:${pct}%"></span>
         </div>
       </div>`;
 }
@@ -99,7 +173,7 @@ function closeOverlay(id) {
 function renderCampaign(c) {
     const status = String(c.status || "draft");
     const titleEl = document.getElementById("campaignDetailsTitle");
-    if (titleEl) titleEl.textContent = (c.title || "CAMPAIGN DETAILS").toUpperCase();
+    if (titleEl) titleEl.textContent = "Campaigns";
 
     const body = document.getElementById("campaignPageBody");
     const footer = document.getElementById("campaignPageFooter");
@@ -107,66 +181,91 @@ function renderCampaign(c) {
     const statusEl = document.getElementById("campaignPageStatus");
 
     const coverHtml = c.coverImageUrl
-        ? `<div class="campaign-cover-wrap"><img src="${escapeHtml(c.coverImageUrl)}" alt="Campaign cover" class="campaign-cover-img"></div>`
-        : "";
+        ? `<div class="camp-cover"><img src="${escapeHtml(c.coverImageUrl)}" alt="" class="camp-cover__img"></div>`
+        : `<div class="camp-cover camp-cover--empty">No cover image</div>`;
 
-    const leftRows = [
-        detailRow(
-            "fa-tag",
-            "Status:",
-            `<span class="org-status-badge ${escapeHtml(status)}">${escapeHtml(campaignStatusLabel(status))}</span>`
+    const overviewRows = [
+        campInfoRow("Organization", escapeHtml(c.orgName || c.orgId || "—")),
+        campInfoRow("Category", escapeHtml(c.category || "—")),
+        campInfoRow(
+            "Donation type",
+            escapeHtml(donationModeLabel(resolveDonationMode(c)))
         ),
-        detailRow("fa-building", "Organization:", escapeHtml(c.orgName || c.orgId || "—")),
-        detailRow("fa-folder", "Category:", escapeHtml(c.category || "—")),
-        detailRow("fa-hand-holding-heart", "Donation Type:", escapeHtml(donationModeLabel(resolveDonationMode(c)))),
-        detailRow("fa-calendar", "Schedule:", `${escapeHtml(c.startDate || "—")} → ${escapeHtml(c.endDate || "—")}`),
-        c.relatedMissionName
-            ? detailRow("fa-bullseye", "Related Mission:", escapeHtml(c.relatedMissionName))
-            : "",
-        detailRow(
-            "fa-align-left",
-            "Description:",
-            escapeHtml(c.description || "No description provided.").replace(/\n/g, "<br>")
+        campInfoRow("Schedule", formatCampaignSchedule(c.startDate, c.endDate)),
+        campInfoRow(
+            "Related mission",
+            escapeHtml(c.relatedMissionName || "—")
+        ),
+        campInfoRow(
+            "Description",
+            escapeHtml(c.description || "—").replace(/\n/g, "<br>")
         ),
         status === CAMPAIGN_STATUS.REJECTED && c.rejectionReason
-            ? detailRow("fa-ban", "Rejection Reason:", escapeHtml(c.rejectionReason))
+            ? campInfoRow("Rejection reason", escapeHtml(c.rejectionReason))
             : "",
     ].join("");
 
-    const rightRows = [
-        campaignAcceptsMoney(c)
-            ? detailRow("fa-bullseye", "Target Amount:", escapeHtml(formatCentavos(c.targetAmountCentavos)))
-            : "",
-        campaignAcceptsMoney(c)
-            ? detailRow("fa-coins", "Raised So Far:", escapeHtml(formatCentavos(c.raisedAmountCentavos)))
-            : "",
-        campaignAcceptsMoney(c)
-            ? detailRow("fa-users", "Donors:", escapeHtml(String(Number(c.donorCount) || 0)))
+    const logisticsRows = [
+        campaignAcceptsGoods(c)
+            ? campInfoRow(
+                  "Person in charge",
+                  escapeHtml(c.goodsPersonInCharge || "—")
+              )
             : "",
         campaignAcceptsGoods(c)
-            ? detailRow("fa-box-open", "Needed Goods:", escapeHtml(formatInKindSummary(c.inKindItems) || "—"))
+            ? campInfoRow(
+                  "Drop-off location",
+                  escapeHtml(c.goodsDropoffLocation || "—")
+              )
             : "",
-        campaignAcceptsGoods(c) && c.goodsPersonInCharge
-            ? detailRow("fa-user", "Person in Charge:", escapeHtml(c.goodsPersonInCharge))
+        campaignAcceptsGoods(c)
+            ? campInfoRow(
+                  "Number to call",
+                  escapeHtml(c.goodsContactNumber || "—")
+              )
             : "",
-        campaignAcceptsGoods(c) && c.goodsDropoffLocation
-            ? detailRow("fa-map-marker-alt", "Drop-off Location:", escapeHtml(c.goodsDropoffLocation))
+        campaignAcceptsGoods(c)
+            ? campInfoRow("Needed goods", neededGoodsChipsHtml(c.inKindItems))
             : "",
-        campaignAcceptsGoods(c) && c.goodsContactNumber
-            ? detailRow("fa-phone", "Number to Call:", escapeHtml(c.goodsContactNumber))
+        !campaignAcceptsGoods(c) && campaignAcceptsMoney(c)
+            ? campInfoRow("Target amount", escapeHtml(formatCentavos(c.targetAmountCentavos)))
             : "",
-    ].join("");
+        !campaignAcceptsGoods(c) && campaignAcceptsMoney(c)
+            ? campInfoRow("Raised so far", escapeHtml(formatCentavos(c.raisedAmountCentavos)))
+            : "",
+        !campaignAcceptsGoods(c) && campaignAcceptsMoney(c)
+            ? campInfoRow("Donors", escapeHtml(String(Number(c.donorCount) || 0)))
+            : "",
+    ]
+        .filter(Boolean)
+        .join("");
 
     if (body) {
         body.innerHTML = `
-          ${coverHtml}
-          <div class="org-page__col">
-            <h2 class="org-page__section-title">Campaign Overview</h2>
-            ${leftRows}
-          </div>
-          <div class="org-page__col">
-            <h2 class="org-page__section-title">Targets &amp; Logistics</h2>
-            ${rightRows || '<p style="color:#6b7280;font-size:14px;">No target or logistics details.</p>'}
+          <div class="camp-overview">
+            ${coverHtml}
+            <div class="camp-hero">
+              <div class="camp-hero__title-row">
+                <h2 class="camp-hero__title">${escapeHtml(c.title || "Campaign")}</h2>
+                <span class="org-status-badge ${escapeHtml(status)}">${escapeHtml(
+                    campaignStatusLabel(status)
+                )}</span>
+              </div>
+              ${moneyProgressHtml(c)}
+            </div>
+            <div class="camp-grid">
+              <section class="camp-card">
+                <h3 class="camp-card__title">Campaign overview</h3>
+                <div class="camp-card__body">${overviewRows}</div>
+              </section>
+              <section class="camp-card">
+                <h3 class="camp-card__title">Targets and logistics</h3>
+                <div class="camp-card__body">${
+                    logisticsRows ||
+                    `<p class="camp-card__empty">No target or logistics details.</p>`
+                }</div>
+              </section>
+            </div>
           </div>`;
         body.hidden = false;
     }

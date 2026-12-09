@@ -179,15 +179,104 @@
       text-decoration: none;
     }
     .org-detail-row__value a:hover { text-decoration: underline; }
+    .org-overview-layout {
+      display: flex;
+      flex-direction: column;
+      gap: 1.15rem;
+      padding: 1.15rem 1.5rem 1.5rem;
+    }
+    .org-overview-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.15rem;
+      align-items: start;
+    }
+    .org-overview-grid > .org-info-card:nth-child(3) {
+      grid-column: 1;
+    }
+    .org-info-card {
+      background: #fff;
+      border: 1px solid #e5ebe7;
+      border-radius: 14px;
+      box-shadow: 0 1px 4px rgba(56, 107, 87, 0.05);
+      padding: 1.15rem 1.25rem 1.2rem;
+      min-width: 0;
+    }
+    .org-info-card__title {
+      margin: 0 0 0.65rem;
+      color: #0f172a;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+    .org-info-card__body {
+      display: flex;
+      flex-direction: column;
+    }
+    .org-info-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.7rem 0;
+      border-top: 1px solid #eef2f0;
+    }
+    .org-info-row:first-child {
+      border-top: none;
+      padding-top: 0.15rem;
+    }
+    .org-info-row__label {
+      color: #64748b;
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.4;
+      flex: 0 1 auto;
+    }
+    .org-info-row__value {
+      color: #0f172a;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.45;
+      text-align: right;
+      word-break: break-word;
+      min-width: 0;
+      max-width: 65%;
+    }
+    .org-info-row__value a {
+      color: #15803d;
+      text-decoration: none;
+      font-weight: 700;
+    }
+    .org-info-row__value a:hover {
+      text-decoration: underline;
+    }
+    .org-info-row__value .org-edit-input,
+    .org-info-row__value .org-multi-field {
+      text-align: left;
+      max-width: none;
+      width: min(100%, 260px);
+      margin-left: auto;
+    }
+    @media (max-width: 900px) {
+      .org-overview-grid {
+        grid-template-columns: 1fr;
+      }
+      .org-overview-grid > .org-info-card:nth-child(3) {
+        grid-column: auto;
+      }
+      .org-overview-layout {
+        padding: 1rem;
+      }
+    }
     .org-identity-card {
       display: flex;
       flex-direction: column;
       align-items: stretch;
-      gap: 0.85rem;
-      padding: 1rem 1.15rem;
+      gap: 1rem;
+      padding: 1.25rem 1.35rem;
       background: #ffffff;
-      border: 1px solid #d8e8df;
-      border-radius: 12px;
+      border: 1px solid #e5ebe7;
+      border-radius: 14px;
       box-shadow: 0 1px 4px rgba(56, 107, 87, 0.05);
       min-width: 0;
     }
@@ -196,6 +285,13 @@
       align-items: center;
       gap: 1rem;
       min-width: 0;
+    }
+    .org-identity-status-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem 0.85rem;
+      margin-top: 0.35rem;
     }
     .org-identity-description {
       display: flex;
@@ -206,9 +302,9 @@
     .org-identity-description p {
       margin: 0;
       color: #0f172a;
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 500;
-      line-height: 1.45;
+      line-height: 1.5;
       white-space: pre-wrap;
       word-break: break-word;
     }
@@ -315,20 +411,20 @@
       display: flex;
       flex-direction: column;
       align-items: flex-start;
-      gap: 0.35rem;
+      gap: 0.15rem;
     }
     .org-identity-label {
-      font-weight: 700;
+      font-weight: 600;
       color: #64748b;
       font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
+      text-transform: none;
+      letter-spacing: 0;
     }
     .org-identity-name {
       color: #0f172a;
-      font-size: 18px;
+      font-size: 22px;
       font-weight: 700;
-      line-height: 1.3;
+      line-height: 1.25;
       word-break: break-word;
     }
     .org-doc-meta {
@@ -351,8 +447,8 @@
     .org-status-badge.deactivated { background: #ef4444; }
     .org-status-badge.verified { background: #16a34a; }
     .org-inactivity-note {
-      display: block;
-      margin-top: 0.45rem;
+      display: inline;
+      margin: 0;
       font-size: 13px;
       font-weight: 600;
       letter-spacing: 0;

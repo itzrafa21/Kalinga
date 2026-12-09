@@ -102,133 +102,246 @@
       overflow-y: auto;
       flex: 1;
       min-height: 0;
+      background: #f5f6f8;
     }
-    .org-fields {
-      display: grid;
-      grid-template-columns: 1fr;
-    }
-    .org-section-label {
-      grid-column: 1 / -1;
-      padding: 0.85rem 1.5rem 0.35rem;
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: #16a34a;
-      background: #f8faf9;
-      border-top: 1px solid #eee;
-      border-bottom: 1px solid #f3f4f6;
-    }
-    .org-section-label:first-child { border-top: none; }
-    .org-detail-row {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.85rem;
-      padding: 1rem 1.5rem;
-      border-bottom: 1px solid #eee;
-      min-width: 0;
-      grid-column: 1 / -1;
-    }
-    .org-detail-row__icon {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      background: #e8f5ee;
-      color: #16a34a;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      font-size: 14px;
-      margin-top: 0.1rem;
-    }
-    .org-detail-row__content {
-      flex: 1;
+    .vol-overview {
       display: flex;
       flex-direction: column;
-      align-items: stretch;
-      justify-content: flex-start;
-      gap: 0.35rem;
+      gap: 1rem;
+      padding: 1.15rem 1.5rem 1.5rem;
+    }
+    .vol-hero-card,
+    .vol-stat-card,
+    .vol-profile-card,
+    .vol-activity-card {
+      background: #fff;
+      border: 1px solid #e5ebe7;
+      border-radius: 14px;
+      box-shadow: 0 1px 4px rgba(56, 107, 87, 0.05);
+    }
+    .vol-hero-card {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1.25rem 1.35rem;
+    }
+    .vol-hero-avatar {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: #e8f5ee;
+      color: #166534;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .vol-hero-copy {
       min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
     }
-    .org-detail-row__label {
-      font-weight: 600;
-      color: #333;
-      font-size: 15px;
-    }
-    .org-detail-row__value {
-      color: #555;
-      font-size: 15px;
-      text-align: justify;
-      text-justify: inter-word;
-      line-height: 1.55;
+    .vol-hero-name {
+      color: #0f172a;
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.2;
       word-break: break-word;
-      white-space: pre-wrap;
-      width: 100%;
     }
-    .org-detail-row__value a {
-      color: #15803d;
-      text-decoration: none;
-    }
-    .org-detail-row__value a:hover { text-decoration: underline; }
-    .org-detail-tabs {
+    .vol-hero-badges {
       display: flex;
       flex-wrap: wrap;
       gap: 0.45rem;
-      padding: 1rem 1.5rem 0.85rem;
-      border-bottom: 1px solid #eef2f0;
-      background: #fff;
-      position: sticky;
-      top: 0;
-      z-index: 2;
     }
-    .org-detail-tab {
-      display: inline-flex;
-      align-items: center;
+    .vol-stats-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.85rem;
+    }
+    .vol-stat-card {
+      padding: 1rem 1.1rem;
+      display: flex;
+      flex-direction: column;
       gap: 0.35rem;
-      padding: 0.4rem 0.85rem;
-      border-radius: 999px;
+      min-width: 0;
+    }
+    .vol-stat-card__label {
+      color: #64748b;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .vol-stat-card__value {
+      color: #166534;
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+    .vol-profile-card,
+    .vol-activity-card {
+      padding: 1.15rem 1.25rem 1.25rem;
+    }
+    .vol-section-title {
+      margin: 0;
+      color: #0f172a;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+    .vol-profile-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem 1.5rem;
+      margin-top: 0.95rem;
+    }
+    .vol-profile-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+      min-width: 0;
+    }
+    .vol-profile-field__label {
+      color: #64748b;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .vol-profile-field__value {
+      color: #0f172a;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+    .vol-activity-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.85rem;
+    }
+    .vol-activity-filters {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+    .vol-activity-filter {
       border: 1px solid #dbe4dc;
       background: #fff;
       color: #64748b;
-      font-size: 13px;
+      border-radius: 999px;
+      padding: 0.35rem 0.85rem;
+      font: inherit;
+      font-size: 12px;
       font-weight: 600;
-      font-family: inherit;
       cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
     }
-    .org-detail-tab:hover {
-      background: #f8faf9;
+    .vol-activity-filter:hover {
       color: #166534;
       border-color: #86efac;
+      background: #f8faf9;
     }
-    .org-detail-tab.active {
-      background: #ecfdf3;
+    .vol-activity-filter.active {
+      background: #166534;
+      border-color: #166534;
+      color: #fff;
+    }
+    .vol-activity-table-wrap {
+      overflow-x: auto;
+    }
+    .vol-activity-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 560px;
+    }
+    .vol-activity-table th,
+    .vol-activity-table td {
+      padding: 0.7rem 0.55rem;
+      text-align: left;
+      border-bottom: 1px solid #eef2f0;
+      font-size: 13px;
+      vertical-align: middle;
+    }
+    .vol-activity-table th {
+      color: #64748b;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .vol-activity-table td {
+      color: #0f172a;
+      font-weight: 500;
+    }
+    .vol-activity-empty {
+      text-align: center;
+      color: #64748b !important;
+      font-weight: 500 !important;
+      padding: 1.25rem 0.75rem !important;
+    }
+    .vol-activity-type {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      padding: 0.25rem 0.65rem;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .vol-activity-type--mission {
+      background: #dcfce7;
       color: #166534;
-      border-color: #22c55e;
-      box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.15);
     }
-    .org-detail-panel[hidden] { display: none !important; }
-    .org-detail-panel__title {
-      margin: 0;
-      padding: 1rem 1.5rem 0.35rem;
-      font-size: 16px;
-      font-weight: 700;
-      color: #14532d;
+    .vol-activity-type--donation {
+      background: #ffedd5;
+      color: #c2410c;
     }
     .vol-status-badge {
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       padding: 0.25rem 0.75rem;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 700;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.02em;
       color: #fff;
     }
     .vol-status-badge.top-performer { background: #16a34a; }
-    .vol-status-badge.active { background: #2563eb; }
+    .vol-status-badge.active { background: #16a34a; }
     .vol-status-badge.registered { background: #64748b; }
     .vol-status-badge.inactive { background: #ef4444; }
+    .vol-level-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+    @media (max-width: 900px) {
+      .vol-stats-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .vol-overview {
+        padding: 1rem;
+      }
+    }
+    @media (max-width: 640px) {
+      .vol-profile-grid {
+        grid-template-columns: 1fr;
+      }
+      .vol-stats-row {
+        grid-template-columns: 1fr;
+      }
+      .vol-hero-card {
+        align-items: flex-start;
+      }
+    }
     .org-page__footer {
       padding: 1rem 1.5rem;
       border-top: 1px solid #eee;
@@ -239,6 +352,11 @@
       align-items: center;
       flex-shrink: 0;
       background: #fff;
+    }
+    .vol-page-actions-slot {
+      justify-content: flex-end;
+      align-items: center;
+      gap: 0.65rem;
     }
     .org-page__actions { display: flex; flex-wrap: wrap; gap: 0.65rem; }
     .org-edit-input {
@@ -277,11 +395,11 @@
     }
     .org-action--save:hover { background: #15803d; color: #fff; }
     .org-action--edit {
-      background: #fff;
-      color: #166534;
-      border: 1px solid #86efac;
+      background: #166534;
+      color: #fff;
+      border: none;
     }
-    .org-action--edit:hover { background: #f0fdf4; }
+    .org-action--edit:hover { background: #14532d; color: #fff; }
     .org-action--ghost {
       background: #fff;
       color: #334155;
@@ -325,12 +443,13 @@
     ])
     <div class="content">
       <section class="org-page" aria-label="Volunteer details">
-        <div class="page-back-slot">
+        <div class="page-back-slot vol-page-actions-slot">
           <a class="page-back" href="/admin/dashboard#volunteers"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
+          <div class="org-page__actions" id="volunteerPageActions"></div>
         </div>
         <div class="org-page__status" id="volunteerPageStatus">Loading volunteer…</div>
         <div class="org-page__body" id="volunteerPageBody" hidden></div>
-        <footer class="org-page__footer" id="volunteerPageFooter" hidden>        </footer>
+        <footer class="org-page__footer" id="volunteerPageFooter" hidden></footer>
       </section>
       <script>
         (function () {
@@ -353,14 +472,15 @@
           var body = document.getElementById("volunteerPageBody");
           var status = document.getElementById("volunteerPageStatus");
           var footer = document.getElementById("volunteerPageFooter");
+          var actions = document.getElementById("volunteerPageActions");
           if (body) {
             body.innerHTML = html;
             body.hidden = false;
           }
-          if (footer && typeof payload.footerHtml === "string") {
-            footer.innerHTML = payload.footerHtml;
-            footer.hidden = false;
+          if (actions && typeof payload.footerHtml === "string" && payload.footerHtml.trim()) {
+            actions.innerHTML = payload.footerHtml;
           }
+          if (footer) footer.hidden = true;
           if (status) status.hidden = true;
         })();
       </script>
