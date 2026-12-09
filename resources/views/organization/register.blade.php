@@ -837,7 +837,8 @@
             <span class="field-hint" style="display:block;margin:-0.35rem 0 0.85rem;font-size:0.78rem;color:#9ca3af;">Lowercase only. This cannot be changed later.</span>
 
             <label class="form-label" for="email">Email Address (sign-in)</label>
-            <input type="email" id="email" class="form-control" placeholder="Used to sign in and receive notifications">
+            <input type="email" id="email" class="form-control" placeholder="Used to sign in and receive notifications" autocomplete="email">
+            <span class="field-hint" style="display:block;margin:-0.35rem 0 0.85rem;font-size:0.78rem;color:#9ca3af;">Each email can only register one organization account.</span>
 
             <label class="form-label" for="password">Password</label>
             <input type="password" id="password" class="form-control" placeholder="At least 6 characters" minlength="6">

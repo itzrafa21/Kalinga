@@ -1,10 +1,20 @@
 import { auth, db } from "./firebase.js";
 import {
   createUserWithEmailAndPassword,
+  fetchSignInMethodsForEmail,
   updateProfile,
   signOut,
 } from "firebase/auth";
-import { doc, setDoc } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  setDoc,
+  where,
+} from "firebase/firestore";
 import { ORG_VERIFICATION_STATUS } from "./org-verification.js";
 import {
   ORG_CLOUDINARY,
@@ -12,7 +22,7 @@ import {
   uploadFileToCloudinary,
 } from "./cloudinary-upload.js";
 import { orgAlert } from "./org-dialog.js";
-import { sanitizeUsername } from "./org-team.js";
+import { findMemberByUsername, sanitizeUsername } from "./org-team.js";
 
 const STEP_LABELS = [
   "Step 1 of 4 — Organization Information",
@@ -180,7 +190,8 @@ function clearFieldErrors(scope = document) {
   scope.querySelectorAll(".is-invalid").forEach((el) => el.classList.remove("is-invalid"));
 }
 
-function showFieldError(targetId, message) {
+function showFieldError(targetId, message, options = {}) {
+  const { focus = true } = options;
   const field = document.getElementById(targetId);
   if (!field) return false;
 
@@ -196,7 +207,9 @@ function showFieldError(targetId, message) {
     fileBox.querySelector(".file-upload")?.classList.add("is-invalid");
   }
 
-  const existing = (multiField || host.parentElement)?.querySelector(`.field-error[data-for="${targetId}"]`);
+  const existing = (multiField || host.parentElement)?.querySelector(
+    `.field-error[data-for="${CSS.escape(targetId)}"]`
+  );
   if (existing) {
     existing.querySelector(".field-error-text").textContent = message;
     existing.classList.add("is-visible");
@@ -204,6 +217,7 @@ function showFieldError(targetId, message) {
     const error = document.createElement("div");
     error.className = "field-error is-visible";
     error.dataset.for = targetId;
+    error.setAttribute("role", "alert");
     error.innerHTML = `<span class="field-error-icon" aria-hidden="true">!</span><span class="field-error-text"></span>`;
     error.querySelector(".field-error-text").textContent = message;
 
@@ -216,12 +230,282 @@ function showFieldError(targetId, message) {
     }
   }
 
-  if (field.type === "file") {
-    fileBox?.scrollIntoView({ behavior: "smooth", block: "center" });
-  } else {
-    field.focus();
+  if (focus) {
+    if (field.type === "file") {
+      fileBox?.scrollIntoView({ behavior: "smooth", block: "center" });
+    } else {
+      field.focus({ preventScroll: true });
+      field.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
   }
   return false;
+}
+
+function applyFieldErrors(errors) {
+  const list = (errors || []).filter((entry) => entry?.id && entry?.message);
+  list.forEach((entry, index) => {
+    showFieldError(entry.id, entry.message, { focus: index === 0 });
+  });
+  return list.length === 0;
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_RE = /^[0-9+()\-\s]{7,}$/;
+
+function registryDocId(type, value) {
+  const clean = String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._@+-]+/g, "_");
+  return `${type}_${clean}`.slice(0, 700);
+}
+
+async function isOrgRegistryTaken(type, value) {
+  const id = registryDocId(type, value);
+  if (!id || id === `${type}_`) return false;
+  try {
+    const snap = await getDoc(doc(db, "org_registry", id));
+    return snap.exists();
+  } catch (err) {
+    console.warn(`[WARN] org_registry lookup failed (${type}):`, err);
+    return false;
+  }
+}
+
+async function isOrganizationUsernameTaken(username) {
+  const clean = sanitizeUsername(username);
+  if (!clean) return false;
+  if (await isOrgRegistryTaken("username", clean)) return true;
+  try {
+    const member = await findMemberByUsername(clean);
+    if (member) return true;
+  } catch (err) {
+    console.warn("[WARN] team username lookup failed:", err);
+  }
+  try {
+    const snap = await getDocs(
+      query(collection(db, "organizations"), where("username", "==", clean), limit(1))
+    );
+    if (!snap.empty) return true;
+  } catch (err) {
+    console.warn("[WARN] organization username lookup failed:", err);
+  }
+  return false;
+}
+
+const EMAIL_ALREADY_REGISTERED_MSG =
+  "This email is already registered. Sign in or use another email.";
+
+async function isSignInEmailTaken(email) {
+  const raw = String(email || "").trim();
+  const clean = raw.toLowerCase();
+  if (!clean || !EMAIL_RE.test(clean)) return false;
+
+  if (await isOrgRegistryTaken("email", clean)) return true;
+
+  // Older org docs may store mixed-case emails — check both forms.
+  const variants = Array.from(new Set([clean, raw]));
+  for (const variant of variants) {
+    try {
+      const snap = await getDocs(
+        query(collection(db, "organizations"), where("email", "==", variant), limit(1))
+      );
+      if (!snap.empty) return true;
+    } catch (err) {
+      console.warn("[WARN] organization email lookup failed:", err);
+      break;
+    }
+  }
+
+  try {
+    const methods = await fetchSignInMethodsForEmail(auth, clean);
+    if (Array.isArray(methods) && methods.length > 0) return true;
+  } catch (err) {
+    // Email enumeration protection may block this; Auth create still returns
+    // auth/email-already-in-use and we surface EMAIL_ALREADY_REGISTERED_MSG.
+    console.warn("[WARN] email methods lookup failed:", err);
+  }
+  return false;
+}
+
+function showEmailAlreadyRegisteredError() {
+  showStep(3);
+  const emailEl = document.getElementById("email");
+  if (emailEl) emailEl.dataset.touched = "1";
+  showFieldError("email", EMAIL_ALREADY_REGISTERED_MSG);
+}
+
+async function reserveOrgRegistry(uid, { username, email }) {
+  const writes = [];
+  const cleanUsername = sanitizeUsername(username);
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  const now = new Date().toISOString();
+  if (cleanUsername) {
+    writes.push(
+      setDoc(doc(db, "org_registry", registryDocId("username", cleanUsername)), {
+        type: "username",
+        value: cleanUsername,
+        uid,
+        createdAt: now,
+      })
+    );
+  }
+  if (cleanEmail) {
+    writes.push(
+      setDoc(doc(db, "org_registry", registryDocId("email", cleanEmail)), {
+        type: "email",
+        value: cleanEmail,
+        uid,
+        createdAt: now,
+      })
+    );
+  }
+  if (!writes.length) return;
+  await Promise.all(writes);
+}
+
+/** Sync format/required checks for one field. Returns message or null. */
+function getFieldFormatError(id) {
+  const el = document.getElementById(id);
+  if (!el) return null;
+  const value =
+    el.type === "checkbox"
+      ? ""
+      : el.type === "file"
+        ? ""
+        : String(el.value || "").trim();
+
+  switch (id) {
+    case "orgName":
+      return value ? null : "Enter the organization name.";
+    case "orgType":
+      return value ? null : "Select an organization type.";
+    case "orgDescription":
+      if (!value) return "Enter the organization description.";
+      if (value.length < 20) {
+        return "Description must be at least 20 characters.";
+      }
+      return null;
+    case "orgLogo":
+      return el.files?.length ? null : "Upload the organization logo.";
+    case "yearEstablished": {
+      if (!value) return "Enter the year established.";
+      const year = Number(value);
+      const maxYear = new Date().getFullYear();
+      if (!Number.isInteger(year) || year < 1800 || year > maxYear) {
+        return `Enter a valid year between 1800 and ${maxYear}.`;
+      }
+      return null;
+    }
+    case "orgWebsite":
+      if (!value) return "Enter a website or social media account.";
+      return null;
+    case "orgEmail":
+      if (!value) return "Enter an organization email.";
+      if (!EMAIL_RE.test(value)) return "Enter a valid organization email address.";
+      return null;
+    case "orgContactNumber":
+      if (!value) return "Enter a contact number.";
+      if (!PHONE_RE.test(value)) {
+        return "Enter a valid contact number (digits, spaces, +, -, or parentheses).";
+      }
+      return null;
+    case "completeAddress":
+      return value ? null : "Enter the complete address.";
+    case "orgScope":
+      return value ? null : "Select an organization scope.";
+    case "repFullName":
+      return value ? null : "Enter the representative’s full name.";
+    case "repPosition":
+      return value ? null : "Enter the position or designation.";
+    case "repEmail":
+      if (!value) return "Enter the representative’s email address.";
+      if (!EMAIL_RE.test(value)) return "Enter a valid representative email address.";
+      return null;
+    case "repContactNumber":
+      if (!value) return "Enter the representative’s contact number.";
+      if (!PHONE_RE.test(value)) {
+        return "Enter a valid contact number (digits, spaces, +, -, or parentheses).";
+      }
+      return null;
+    case "repGovIdType":
+      return value ? null : "Select a government-issued ID type.";
+    case "repGovIdFront":
+      return el.files?.length ? null : "Upload the front side of the ID.";
+    case "repGovIdBack":
+      return el.files?.length ? null : "Upload the back side of the ID.";
+    case "repAuthorization":
+      return el.files?.length ? null : "Upload proof of authorization.";
+    case "docRegistration":
+      return el.files?.length ? null : "Upload the certificate of registration.";
+    case "docAddress":
+      return el.files?.length ? null : "Upload proof of official address.";
+    case "docTypeSpecific":
+      return el.files?.length ? null : "Upload the type-specific document.";
+    case "username": {
+      const clean = sanitizeUsername(value);
+      if (!clean) return "Enter a username.";
+      if (clean.length < 3) return "Username must be at least 3 characters.";
+      return null;
+    }
+    case "email":
+      if (!value) return "Enter a sign-in email address.";
+      if (!EMAIL_RE.test(value)) return "Enter a valid sign-in email address.";
+      return null;
+    case "password": {
+      const password = el.value || "";
+      if (!password) return "Enter a password.";
+      if (password.length < 6) return "Password must be at least 6 characters.";
+      return null;
+    }
+    case "confirmPassword": {
+      const password = document.getElementById("password")?.value || "";
+      const confirmPassword = el.value || "";
+      if (!confirmPassword) return "Confirm your password.";
+      if (confirmPassword !== password) return "Passwords do not match.";
+      return null;
+    }
+    case "acceptTerms":
+      return el.checked ? null : "Accept the terms and policies to continue.";
+    default:
+      return null;
+  }
+}
+
+function stepFieldIds(step) {
+  if (step === 0) {
+    return [
+      "orgName",
+      "orgType",
+      "orgDescription",
+      "orgLogo",
+      "yearEstablished",
+      "orgWebsite",
+      "orgEmail",
+      "orgContactNumber",
+      "completeAddress",
+      "orgScope",
+    ];
+  }
+  if (step === 1) {
+    return [
+      "repFullName",
+      "repPosition",
+      "repEmail",
+      "repContactNumber",
+      "repGovIdType",
+      "repGovIdFront",
+      "repGovIdBack",
+      "repAuthorization",
+    ];
+  }
+  if (step === 2) {
+    return ["docRegistration", "docAddress", "docTypeSpecific"];
+  }
+  if (step === 3) {
+    return ["username", "email", "password", "confirmPassword", "acceptTerms"];
+  }
+  return [];
 }
 
 function syncMultiFieldPrimary(root, fieldKey) {
@@ -328,17 +612,6 @@ function initMultiFields() {
   });
 }
 
-function requireFilled(id, message) {
-  if (readValue(id)) return true;
-  return showFieldError(id, message);
-}
-
-function requireFile(id, message) {
-  const input = document.getElementById(id);
-  if (input?.files?.length) return true;
-  return showFieldError(id, message);
-}
-
 function initRegisterSuccessModal() {
   const overlay = document.getElementById("registerSuccessModal");
   const okBtn = document.getElementById("registerSuccessOk");
@@ -390,75 +663,47 @@ function showStep(step) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-function validateStep(step) {
+async function validateStep(step) {
   const active = document.querySelector(`.reg-step[data-step="${step}"]`);
   clearFieldErrors(active || document);
-
-  if (step === 0) {
-    if (!requireFilled("orgName", "Enter the organization name")) return false;
-    if (!requireFilled("orgType", "Select an organization type")) return false;
-    if (!requireFilled("orgDescription", "Enter the organization description")) return false;
-    if (!requireFile("orgLogo", "Upload the organization logo")) return false;
-    if (!requireFilled("yearEstablished", "Enter the year established")) return false;
-    if (!requireFilled("orgWebsite", "Enter a website or social media account")) return false;
-    if (!requireFilled("orgEmail", "Enter an organization email")) return false;
-    if (!requireFilled("orgContactNumber", "Enter a contact number")) return false;
-    if (!requireFilled("completeAddress", "Enter the complete address")) return false;
-    if (!requireFilled("orgScope", "Select an organization scope")) return false;
-    return true;
-  }
-
-  if (step === 1) {
-    if (!requireFilled("repFullName", "Enter the representative’s full name")) return false;
-    if (!requireFilled("repPosition", "Enter the position or designation")) return false;
-    if (!requireFilled("repEmail", "Enter an email address")) return false;
-    if (!requireFilled("repContactNumber", "Enter a contact number")) return false;
-    if (!requireFilled("repGovIdType", "Select a government-issued ID type")) return false;
-    if (!requireFile("repGovIdFront", "Upload the front side of the ID")) return false;
-    if (!requireFile("repGovIdBack", "Upload the back side of the ID")) return false;
-    if (!requireFile("repAuthorization", "Upload proof of authorization")) return false;
-    return true;
-  }
-
-  if (step === 2) {
-    if (!requireFile("docRegistration", "Upload the certificate of registration")) return false;
-    if (!requireFile("docAddress", "Upload proof of official address")) return false;
-    if (!requireFile("docTypeSpecific", "Upload the type-specific document")) return false;
-    return true;
-  }
 
   if (step === 3) {
     const usernameEl = document.getElementById("username");
     if (usernameEl) usernameEl.value = sanitizeUsername(usernameEl.value);
-    if (!requireFilled("username", "Enter a username")) return false;
-    if (!readValue("username")) {
-      return showFieldError(
-        "username",
-        "Username must use lowercase letters, numbers, dots, underscores, or hyphens"
-      );
-    }
-    if (!requireFilled("email", "Enter an email address")) return false;
-    const password = document.getElementById("password")?.value || "";
-    const confirmPassword = document.getElementById("confirmPassword")?.value || "";
-    if (!password) {
-      return showFieldError("password", "Enter a password");
-    }
-    if (password.length < 6) {
-      return showFieldError("password", "Enter a password with at least 6 characters");
-    }
-    if (!confirmPassword) {
-      return showFieldError("confirmPassword", "Confirm your password");
-    }
-    if (password !== confirmPassword) {
-      return showFieldError("confirmPassword", "Passwords do not match");
-    }
-    if (document.getElementById("acceptTerms")?.checked !== true) {
-      return showFieldError("acceptTerms", "Accept the terms and policies to continue");
-    }
-    return true;
   }
 
-  return true;
+  /** @type {Array<{ id: string, message: string }>} */
+  const errors = [];
+  stepFieldIds(step).forEach((id) => {
+    const message = getFieldFormatError(id);
+    if (message) errors.push({ id, message });
+    const el = document.getElementById(id);
+    if (el) el.dataset.touched = "1";
+  });
+
+  // Uniqueness checks only after format is valid for those fields.
+  if (step === 3) {
+    const username = sanitizeUsername(readValue("username"));
+    const email = readValue("email").toLowerCase();
+    if (username && !errors.some((e) => e.id === "username")) {
+      if (await isOrganizationUsernameTaken(username)) {
+        errors.push({
+          id: "username",
+          message: "This username is already used. Choose another.",
+        });
+      }
+    }
+    if (email && EMAIL_RE.test(email) && !errors.some((e) => e.id === "email")) {
+      if (await isSignInEmailTaken(email)) {
+        errors.push({
+          id: "email",
+          message: EMAIL_ALREADY_REGISTERED_MSG,
+        });
+      }
+    }
+  }
+
+  return applyFieldErrors(errors);
 }
 
 function initFileUploads() {
@@ -480,47 +725,110 @@ function initFileUploads() {
   });
 }
 
+function clearLiveFieldError(target) {
+  if (!(target instanceof HTMLElement)) return;
+  target.classList.remove("is-invalid");
+  target.closest(".terms-row")?.classList.remove("is-invalid");
+
+  const multiField = target.closest(".multi-field");
+  if (multiField) {
+    multiField.querySelectorAll(".is-invalid").forEach((el) => el.classList.remove("is-invalid"));
+    multiField.querySelectorAll(".field-error").forEach((el) => el.remove());
+    return;
+  }
+
+  const fileBox = target.closest(".file-box");
+  if (fileBox) {
+    fileBox.querySelector(".file-upload")?.classList.remove("is-invalid");
+    if (target.id) {
+      document
+        .querySelector(`.field-error[data-for="${CSS.escape(target.id)}"]`)
+        ?.remove();
+    }
+    return;
+  }
+
+  if (!target.id) return;
+  document
+    .querySelector(`.field-error[data-for="${CSS.escape(target.id)}"]`)
+    ?.remove();
+}
+
+async function validateTouchedField(target) {
+  if (!(target instanceof HTMLElement) || !target.id) return;
+  if (target.matches("button, [type='submit'], [type='button']")) return;
+
+  if (target.id === "username") {
+    target.value = sanitizeUsername(target.value);
+  }
+
+  target.dataset.touched = "1";
+  const formatMessage = getFieldFormatError(target.id);
+  if (formatMessage) {
+    showFieldError(target.id, formatMessage, { focus: false });
+    return;
+  }
+  clearLiveFieldError(target);
+
+  if (target.id === "username") {
+    const username = sanitizeUsername(target.value);
+    if (username && (await isOrganizationUsernameTaken(username))) {
+      showFieldError(target.id, "This username is already used. Choose another.", {
+        focus: false,
+      });
+    }
+    return;
+  }
+
+  if (target.id === "email") {
+    const email = String(target.value || "").trim().toLowerCase();
+    if (email && EMAIL_RE.test(email) && (await isSignInEmailTaken(email))) {
+      showFieldError(target.id, EMAIL_ALREADY_REGISTERED_MSG, { focus: false });
+    }
+  }
+}
+
 function initStepNavigation() {
-  document.getElementById("regNextBtn")?.addEventListener("click", () => {
-    if (!validateStep(currentStep)) return;
-    showStep(Math.min(currentStep + 1, STEP_LABELS.length - 1));
+  document.getElementById("regNextBtn")?.addEventListener("click", async () => {
+    const nextBtn = document.getElementById("regNextBtn");
+    if (nextBtn) nextBtn.disabled = true;
+    try {
+      if (!(await validateStep(currentStep))) return;
+      showStep(Math.min(currentStep + 1, STEP_LABELS.length - 1));
+    } finally {
+      if (nextBtn) nextBtn.disabled = false;
+    }
   });
 
   document.getElementById("regBackBtn")?.addEventListener("click", () => {
     showStep(Math.max(currentStep - 1, 0));
   });
 
-  const clearLiveFieldError = (target) => {
+  const form = document.getElementById("registerForm");
+  form?.setAttribute("novalidate", "");
+
+  form?.addEventListener("input", (e) => {
+    const target = e.target;
     if (!(target instanceof HTMLElement)) return;
-    target.classList.remove("is-invalid");
-    target.closest(".terms-row")?.classList.remove("is-invalid");
-
-    const multiField = target.closest(".multi-field");
-    if (multiField) {
-      multiField.querySelectorAll(".is-invalid").forEach((el) => el.classList.remove("is-invalid"));
-      multiField.querySelectorAll(".field-error").forEach((el) => el.remove());
-      return;
+    if (target.dataset.touched === "1") {
+      const message = getFieldFormatError(target.id);
+      if (message) showFieldError(target.id, message, { focus: false });
+      else clearLiveFieldError(target);
+    } else {
+      clearLiveFieldError(target);
     }
-
-    const fileBox = target.closest(".file-box");
-    if (fileBox) {
-      fileBox.querySelector(".file-upload")?.classList.remove("is-invalid");
-      if (target.id) {
-        document.querySelector(`.field-error[data-for="${target.id}"]`)?.remove();
-      }
-      return;
-    }
-
-    if (!target.id) return;
-    document.querySelector(`.field-error[data-for="${target.id}"]`)?.remove();
-  };
-
-  document.getElementById("registerForm")?.addEventListener("input", (e) => {
-    clearLiveFieldError(e.target);
   });
 
-  document.getElementById("registerForm")?.addEventListener("change", (e) => {
-    clearLiveFieldError(e.target);
+  form?.addEventListener(
+    "blur",
+    (e) => {
+      void validateTouchedField(e.target);
+    },
+    true
+  );
+
+  form?.addEventListener("change", (e) => {
+    void validateTouchedField(e.target);
   });
 
   showStep(0);
@@ -575,15 +883,16 @@ document.addEventListener("DOMContentLoaded", () => {
     e.preventDefault();
 
     if (currentStep !== STEP_LABELS.length - 1) {
-      if (!validateStep(currentStep)) return;
+      if (!(await validateStep(currentStep))) return;
       showStep(currentStep + 1);
       return;
     }
 
-    if (!validateStep(3)) return;
+    if (!(await validateStep(3))) return;
 
     const orgName = readValue("orgName");
-    const email = readValue("email");
+    const email = readValue("email").toLowerCase();
+    const username = sanitizeUsername(readValue("username"));
     const password = document.getElementById("password")?.value || "";
     const submitBtn = document.getElementById("regSubmitBtn");
 
@@ -595,7 +904,15 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const logoFile = document.getElementById("orgLogo")?.files?.[0];
       if (!logoFile) {
-        throw new Error("Please upload the organization logo.");
+        showFieldError("orgLogo", "Upload the organization logo.");
+        showStep(0);
+        return;
+      }
+
+      // Final gate: never create Auth/Firestore records for an email already in use.
+      if (await isSignInEmailTaken(email)) {
+        showEmailAlreadyRegisteredError();
+        return;
       }
 
       const userCredential = await createUserWithEmailAndPassword(
@@ -666,7 +983,7 @@ document.addEventListener("DOMContentLoaded", () => {
         orgName,
         name: orgName,
         email,
-        username: sanitizeUsername(readValue("username")),
+        username,
         orgType: readValue("orgType"),
         orgDescription: readValue("orgDescription"),
         yearEstablished: readValue("yearEstablished"),
@@ -702,12 +1019,35 @@ document.addEventListener("DOMContentLoaded", () => {
         createdAt: new Date().toISOString(),
       });
 
+      try {
+        await reserveOrgRegistry(user.uid, { username, email });
+      } catch (registryErr) {
+        console.warn("[WARN] Could not reserve org registry handles:", registryErr);
+      }
+
       await signOut(auth);
 
       openRegisterSuccessModal(orgName);
     } catch (error) {
       console.error("[ERROR] Registration failed:", error);
-      await orgAlert("Error: " + error.message, { title: "Registration failed" });
+      const code = String(error?.code || "");
+      if (
+        code === "auth/email-already-in-use" ||
+        /email-already-in-use|EMAIL_EXISTS/i.test(String(error?.message || ""))
+      ) {
+        showEmailAlreadyRegisteredError();
+      } else if (code === "auth/invalid-email") {
+        showStep(3);
+        showFieldError("email", "Enter a valid sign-in email address.");
+      } else if (code === "auth/weak-password") {
+        showStep(3);
+        showFieldError("password", "Password must be at least 6 characters.");
+      } else {
+        await orgAlert("Error: " + (error.message || String(error)), {
+          title: "Registration failed",
+        });
+      }
+    } finally {
       if (submitBtn) {
         submitBtn.disabled = false;
         submitBtn.textContent = "Create account";

@@ -242,6 +242,18 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // Public uniqueness registry for organization usernames / sign-in emails.
+    // Used during registration before the org document is fully readable.
+    match /org_registry/{entryId} {
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.type in ['username', 'email']
+        && request.resource.data.value is string
+        && request.resource.data.value.size() > 0;
+      allow update, delete: if isAdmin();
+    }
+
     // Legacy top-level missions announcements (read-only; new writes go under org missions).
     match /missions/{missionId}/announcements/{announcementId} {
       allow read: if canReadMission(missionId);
