@@ -19,11 +19,9 @@ import {
 } from "./org-session.js";
 import {
     ORG_CACHE_KEYS,
-    NAV_FRESH_MS,
     LAST_ORG_UID_KEY,
     readOrgCache,
     writeOrgCache,
-    isOrgCacheFresh,
     isLoadingTableHtml,
     tableHtmlForCache,
 } from "./org-data-cache.js";
@@ -149,15 +147,12 @@ function bootHistoryPage() {
 
         void populateSidebarUser(actor);
 
-        const fresh =
-            ready &&
-            isOrgCacheFresh(actor.uid, ORG_CACHE_KEYS.HISTORY, NAV_FRESH_MS);
         const needsCreatedAt = historyItemsNeedCreatedAt(
             cached?.payload?.items || historyItems
         );
 
-        // Soft nav: reuse ready tableHtml. Always refresh when Created At is missing.
-        if (!ready || !fresh || needsCreatedAt) {
+        // Reuse a ready table. Load again only when it is missing or Created At is absent.
+        if (!ready || needsCreatedAt) {
             void loadHistoryMissions(actor, {
                 refresh: true,
                 silent: Boolean(cached?.payload),

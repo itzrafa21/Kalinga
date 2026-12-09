@@ -458,6 +458,7 @@
             </tbody>
           </table>
         </div>
+        @include('partials.org-cache-hydrate')
       </section>
     </div>
   </main>

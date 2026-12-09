@@ -19,6 +19,7 @@ import {
     requireOrgPageAccess,
     sessionCan,
 } from "./org-session.js";
+import { invalidateOrgCache, ORG_CACHE_KEYS } from "./org-data-cache.js";
 import {
     CAMPAIGN_STATUS,
     campaignAcceptsGoods,
@@ -1139,6 +1140,10 @@ async function submitForApproval() {
             rejectionReason: "",
             updatedAt: serverTimestamp(),
         });
+    }
+    if (orgId) {
+        invalidateOrgCache(orgId, ORG_CACHE_KEYS.DONATIONS);
+        invalidateOrgCache(orgId, ORG_CACHE_KEYS.CAMPAIGN_HISTORY);
     }
     await loadCampaign();
 }

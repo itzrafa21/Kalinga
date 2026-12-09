@@ -595,7 +595,14 @@ function applyCachedVolunteersPayload(payload) {
     allApplicants = groupVolunteersByApplicant(allVolunteers);
 
     const cachedHtml = payload.tableHtml || "";
-    if (volunteerTable && cachedHtml && !isLoadingTableHtml(cachedHtml)) {
+    const savedRowsReady = cachedHtml && !isLoadingTableHtml(cachedHtml);
+    const alreadyShowing =
+        volunteerTable &&
+        savedRowsReady &&
+        !isLoadingTableHtml(volunteerTable.innerHTML);
+    if (alreadyShowing) {
+        applyVolunteerPagination();
+    } else if (volunteerTable && savedRowsReady) {
         volunteerTable.innerHTML = cachedHtml;
         applyVolunteerPagination();
     } else {
@@ -650,22 +657,10 @@ onAuthStateChanged(auth, async (user) => {
         applyCachedVolunteersPayload(cached.payload);
     } else {
         showVolunteerTableLoading();
+        await refreshVolunteersPage({ silent: false, force: true });
     }
 
     void loadSidebarUser(actor);
-
-    // Always revalidate — a fresh empty cache was hiding new applications.
-    await refreshVolunteersPage({
-        silent: Boolean(cached?.payload),
-        force: true,
-    });
-});
-
-window.addEventListener("pageshow", (event) => {
-    if (!currentUser) return;
-    if (event.persisted) {
-        void refreshVolunteersPage({ silent: false, force: true });
-    }
 });
 
 async function buildOrgMissionMap(orgId, { forceRefresh = false } = {}) {

@@ -21,6 +21,7 @@ import {
     updateOrgTeamAccessRights,
 } from "./org-team.js";
 import { clearOrgSessionCache } from "./org-session.js";
+import { invalidateOrgCache, ORG_CACHE_KEYS, readOrgCache, writeOrgCache } from "./org-data-cache.js";
 import { orgConfirm } from "./org-dialog.js";
 
 let orgId = null;
@@ -290,12 +291,25 @@ function renderUsers() {
         .join("");
 }
 
-async function refreshUsers() {
+function clearUsersCache() {
+    if (orgId) invalidateOrgCache(orgId, ORG_CACHE_KEYS.USERS);
+}
+
+async function refreshUsers({ force = false } = {}) {
     if (!orgId) return;
+    if (!force) {
+        const cached = readOrgCache(orgId, ORG_CACHE_KEYS.USERS);
+        if (Array.isArray(cached?.payload?.members)) {
+            members = cached.payload.members;
+            renderUsers();
+            return;
+        }
+    }
     const loading = document.getElementById("usersLoading");
     if (loading) loading.hidden = false;
     try {
         members = await listOrgTeam(orgId);
+        writeOrgCache(orgId, ORG_CACHE_KEYS.USERS, { members });
         renderUsers();
     } catch (error) {
         console.error(error);
@@ -367,7 +381,8 @@ function wireUi() {
             // Drop any cached session for that member so their next load uses fresh rights.
             if (accessMemberId) clearOrgSessionCache(accessMemberId);
             closeAccessRightsModal();
-            await refreshUsers();
+            clearUsersCache();
+            await refreshUsers({ force: true });
             showToast("Access rights saved.");
         } catch (error) {
             console.error(error);
@@ -405,7 +420,8 @@ function wireUi() {
                 `Created user account${username ? ` (@${username.trim()})` : ""}`
             );
             closeAddModal();
-            await refreshUsers();
+            clearUsersCache();
+            await refreshUsers({ force: true });
             showToast("User added. Set access rights anytime from their card.");
         } catch (error) {
             console.error(error);
@@ -452,7 +468,8 @@ function wireUi() {
                 member.name || member.username || "User",
                 nextStatus === "disabled" ? "Disabled user access" : "Enabled user access"
             );
-            await refreshUsers();
+            clearUsersCache();
+            await refreshUsers({ force: true });
             showToast(
                 nextStatus === "disabled"
                     ? "Access disabled for that user."

@@ -31,11 +31,10 @@ import {
 } from "./donation-shared.js";
 import {
     ORG_CACHE_KEYS,
-    NAV_FRESH_MS,
     readOrgCache,
     writeOrgCache,
-    isOrgCacheFresh,
     invalidateOrgCache,
+    tableHtmlForCache,
 } from "./org-data-cache.js";
 import {
     parseSortableDateMs,
@@ -117,6 +116,26 @@ function closeAllMenus() {
     });
 }
 
+function campaignsBodyAlreadyPainted(tbody = document.getElementById("campaignsTableBody")) {
+    const html = tbody?.innerHTML || "";
+    const normalized = html.toLowerCase();
+    if (!html.trim()) return false;
+    return !(normalized.includes("empty-state") && normalized.includes("loading"));
+}
+
+function persistCampaignTableHtml() {
+    if (!orgId || campaignFilter !== "all") return;
+    const tbody = document.getElementById("campaignsTableBody");
+    const tableHtml = tableHtmlForCache(tbody?.innerHTML || "");
+    if (!tableHtml) return;
+    const existing = readOrgCache(orgId, ORG_CACHE_KEYS.DONATIONS)?.payload || {};
+    writeOrgCache(orgId, ORG_CACHE_KEYS.DONATIONS, {
+        ...existing,
+        campaigns: allCampaigns,
+        tableHtml,
+    });
+}
+
 function renderCampaignRows() {
     const tbody = document.getElementById("campaignsTableBody");
     const shareCta = document.getElementById("shareCta");
@@ -195,6 +214,11 @@ function renderCampaignRows() {
         })
         .join("");
 
+    syncShareCampaign(campaigns, shareCta);
+    persistCampaignTableHtml();
+}
+
+function syncShareCampaign(campaigns = filteredCampaigns(), shareCta = document.getElementById("shareCta")) {
     const publishedZeroRaised = allCampaigns.find(
         (c) =>
             c.status === CAMPAIGN_STATUS.PUBLISHED &&
@@ -251,13 +275,16 @@ function applyDonationsPayload(payload) {
         Number(payload?.monthRaised) || 0,
         Number(payload?.donors) || 0
     );
+    if (campaignsBodyAlreadyPainted()) {
+        syncShareCampaign();
+        return;
+    }
     renderCampaignRows();
 }
 
 async function loadCampaigns({ force = false } = {}) {
     const tbody = document.getElementById("campaignsTableBody");
-    const fresh = isOrgCacheFresh(orgId, ORG_CACHE_KEYS.DONATIONS, NAV_FRESH_MS);
-    if (!force && fresh) {
+    if (!force) {
         const cached = readOrgCache(orgId, ORG_CACHE_KEYS.DONATIONS);
         if (cached?.payload) {
             applyDonationsPayload(cached.payload);

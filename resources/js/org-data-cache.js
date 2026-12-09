@@ -14,6 +14,8 @@ export const ORG_CACHE_KEYS = {
     ORG_DOC: "org-doc",
     ORG_MISSIONS_MAP: "org-missions-map",
     DONATIONS: "donations",
+    CAMPAIGN_HISTORY: "campaign-history",
+    USERS: "users",
     APPLICATIONS: "applications",
 };
 

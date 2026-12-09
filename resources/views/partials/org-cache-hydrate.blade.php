@@ -22,7 +22,8 @@
     return (
       h.indexOf("missions-loading") !== -1 ||
       h.indexOf("loading volunteers") !== -1 ||
-      h.indexOf("loading missions") !== -1
+      h.indexOf("loading missions") !== -1 ||
+      h.indexOf("loading") !== -1
     );
   }
 
@@ -148,6 +149,18 @@
         .join("");
       persistHistoryTableHtml(histBody.innerHTML);
     }
+  }
+
+  var campaignHistory = readPayload("campaign-history");
+  if (campaignHistory && campaignHistory.tableHtml && !isLoadingHtml(campaignHistory.tableHtml)) {
+    var campaignHistoryBody = document.getElementById("campaignHistoryTableBody");
+    if (campaignHistoryBody) campaignHistoryBody.innerHTML = campaignHistory.tableHtml;
+  }
+
+  var donations = readPayload("donations");
+  if (donations && donations.tableHtml && !isLoadingHtml(donations.tableHtml)) {
+    var campaignsBody = document.getElementById("campaignsTableBody");
+    if (campaignsBody) campaignsBody.innerHTML = donations.tableHtml;
   }
 
   var vol = readPayload("volunteers");

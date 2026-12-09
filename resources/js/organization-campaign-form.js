@@ -12,6 +12,7 @@ import {
 } from "firebase/firestore";
 import { assertOrgVerified } from "./org-verification.js";
 import { requireOrgPageAccess } from "./org-session.js";
+import { invalidateOrgCache, ORG_CACHE_KEYS } from "./org-data-cache.js";
 import { orgAlert } from "./org-dialog.js";
 import { uploadFileToCloudinary, isCloudinaryConfigured } from "./cloudinary-upload.js";
 import { initLocationMap } from "./mission-map.js";
@@ -669,6 +670,10 @@ async function onSubmit(event) {
     if (submitBtn) submitBtn.disabled = true;
     try {
         const id = await saveCampaign(status);
+        if (orgId) {
+            invalidateOrgCache(orgId, ORG_CACHE_KEYS.DONATIONS);
+            invalidateOrgCache(orgId, ORG_CACHE_KEYS.CAMPAIGN_HISTORY);
+        }
         window.location.href = `/donation/campaigns/${encodeURIComponent(id)}`;
     } catch (error) {
         console.error(error);

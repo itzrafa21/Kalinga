@@ -2868,17 +2868,7 @@ function bootMissionDetailsPage() {
 
       // Paint cache immediately; do not wait on platform config.
       void loadPlatformConfig();
-      const orgId = CURRENT_ACTOR?.uid;
-      const hadCache = Boolean(
-        orgId &&
-          readOrgCache(orgId, missionDetailCacheKey(missionId))?.payload?.mission
-      );
       await refreshMissionDetails({ refresh: false });
-
-      // Revalidate after a cache paint — a fresh empty roster hid new applications.
-      if (hadCache) {
-        void refreshMissionDetails({ refresh: true, background: true });
-      }
     } catch (err) {
       console.error(err);
       if (!container.querySelector(".md-page, .md-hero")) {

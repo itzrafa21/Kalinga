@@ -27,6 +27,12 @@ import {
     parseSortableDateMs,
     wireDateSortHeader,
 } from "./table-date-sort.js";
+import {
+    ORG_CACHE_KEYS,
+    readOrgCache,
+    writeOrgCache,
+    tableHtmlForCache,
+} from "./org-data-cache.js";
 
 let orgId = null;
 let historyCampaigns = [];
@@ -48,6 +54,26 @@ function statusPillInfo(c) {
     return { cls: "mission-status--default", label: campaignStatusLabel(status) };
 }
 
+function historyBodyAlreadyPainted(tbody = document.getElementById("campaignHistoryTableBody")) {
+    const html = (tbody?.innerHTML || "").toLowerCase();
+    if (!html.trim()) return false;
+    return !html.includes("missions-loading") && !html.includes("loading campaign history");
+}
+
+function persistCampaignHistoryTableHtml() {
+    const query = (document.getElementById("campaignHistorySearch")?.value || "").trim();
+    if (!orgId || query || historySortField !== "date" || historyDateSortDir !== "desc") return;
+    const tbody = document.getElementById("campaignHistoryTableBody");
+    const tableHtml = tableHtmlForCache(tbody?.innerHTML || "");
+    if (!tableHtml) return;
+    const existing = readOrgCache(orgId, ORG_CACHE_KEYS.CAMPAIGN_HISTORY)?.payload || {};
+    writeOrgCache(orgId, ORG_CACHE_KEYS.CAMPAIGN_HISTORY, {
+        ...existing,
+        campaigns: historyCampaigns,
+        tableHtml,
+    });
+}
+
 function renderHistory(list) {
     const tbody = document.getElementById("campaignHistoryTableBody");
     if (!tbody) return;
@@ -62,6 +88,7 @@ function renderHistory(list) {
               </div>
             </td>
           </tr>`;
+        persistCampaignHistoryTableHtml();
         return;
     }
 
@@ -116,6 +143,7 @@ function renderHistory(list) {
             `;
         })
         .join("");
+    persistCampaignHistoryTableHtml();
 }
 
 function campaignCreatedAtMs(c) {
@@ -189,6 +217,13 @@ async function loadCampaignHistory() {
         }
         return;
     }
+    const cached = readOrgCache(orgId, ORG_CACHE_KEYS.CAMPAIGN_HISTORY);
+    if (Array.isArray(cached?.payload?.campaigns)) {
+        historyCampaigns = cached.payload.campaigns;
+        if (historyBodyAlreadyPainted()) return;
+        applySearch();
+        return;
+    }
     if (tbody) {
         tbody.innerHTML = `
           <tr>
@@ -206,6 +241,9 @@ async function loadCampaignHistory() {
         );
         const all = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
         historyCampaigns = all.filter(isCampaignHistoryItem);
+        writeOrgCache(orgId, ORG_CACHE_KEYS.CAMPAIGN_HISTORY, {
+            campaigns: historyCampaigns,
+        });
         console.log(
             "[INFO] Campaign history:",
             historyCampaigns.length,

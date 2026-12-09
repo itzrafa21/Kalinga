@@ -1285,27 +1285,10 @@ function bootVolunteerDetailsPage() {
             ? readOrgCache(orgId, volunteerDetailCacheKey(userId))
             : null;
         const ready = isReadyVolunteerDetailCache(cached?.payload);
-        const fresh =
-            ready &&
-            orgId &&
-            userId &&
-            isOrgCacheFresh(
-                orgId,
-                volunteerDetailCacheKey(userId),
-                NAV_FRESH_MS
-            );
 
-        // Soft nav: reuse ready cache. Otherwise load now (seed stubs still refresh).
         void refreshVolunteerDetails(actor, {
             refresh: !ready,
-            background: Boolean(ready),
-        }).then(() => {
-            if (ready && !fresh) {
-                void refreshVolunteerDetails(actor, {
-                    refresh: true,
-                    background: true,
-                });
-            }
+            background: false,
         });
     });
 }

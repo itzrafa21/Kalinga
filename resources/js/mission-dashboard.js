@@ -181,43 +181,22 @@ onAuthStateChanged(auth, async (user) => {
     const cached = readOrgCache(actor.uid, ORG_CACHE_KEYS.DASHBOARD);
     if (cached?.payload) {
         applyCachedDashboardMissions(cached.payload);
+    } else {
+        await refreshMissionDashboard(actor, { silent: false, force: true });
     }
-
-    // Always revalidate from Firestore (stale-while-revalidate) so external
-    // status changes like admin approval/rejection appear immediately.
-    await refreshMissionDashboard(actor, {
-        silent: Boolean(cached?.payload),
-        force: true,
-    });
 
     if (statusSyncTimer) clearInterval(statusSyncTimer);
     statusSyncTimer = setInterval(async () => {
         if (!CURRENT_USER) return;
-        await refreshMissionDashboard(CURRENT_USER, {
-            silent: true,
-            force: true,
-            syncStatuses: true,
-        });
+        const updated = await updateMissionStatuses(CURRENT_USER);
+        if (updated > 0) {
+            await refreshMissionDashboard(CURRENT_USER, {
+                silent: true,
+                force: true,
+                syncStatuses: false,
+            });
+        }
     }, 5 * 60 * 1000);
-});
-
-window.addEventListener("pageshow", (event) => {
-    if (!CURRENT_USER) return;
-    if (event.persisted) {
-        void refreshMissionDashboard(CURRENT_USER, {
-            silent: true,
-            force: true,
-        });
-    }
-});
-
-document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState !== "visible" || !CURRENT_USER) return;
-    void refreshMissionDashboard(CURRENT_USER, {
-        silent: true,
-        force: true,
-        syncStatuses: false,
-    });
 });
 
 async function updateMissionStatuses(user) {
@@ -332,8 +311,10 @@ if (isPending) {
             invalidateOrgCache(user.uid, ORG_CACHE_KEYS.DASHBOARD);
             invalidateOrgCache(user.uid, ORG_CACHE_KEYS.ORG_MISSIONS_MAP);
         }
+        return updatedCount;
     } catch (error) {
         console.error("[ERROR] Error updating mission statuses:", error);
+        return 0;
     }
 }
 
