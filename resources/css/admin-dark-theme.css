@@ -400,6 +400,14 @@ html[data-theme="dark"] body.admin-app [style*="background: white"] {
   background: #1e293b !important;
 }
 
+body.admin-app #organizationsTableBody tr:has(a.btn-outline-info),
+body.admin-app #missionsTableBody tr:has(a.btn-outline-info),
+body.admin-app #volunteersTableBody tr:has(a.btn-outline-info),
+body.admin-app #campaignsTableBody tr:has(a.btn-outline-info),
+body.admin-app #orgMissionsTableBody tr:has(a.btn-outline-info) {
+  cursor: pointer;
+}
+
 /* Admin table View buttons: green outline, green fill on hover */
 body.admin-app a.btn-outline-info {
   --bs-btn-color: #15803d;

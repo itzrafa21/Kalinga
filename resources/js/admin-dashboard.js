@@ -2252,6 +2252,16 @@ function setupEventListeners() {
     });
 
     document.addEventListener("click", (e) => {
+        if (!e.target.closest("a, button")) {
+            const row = e.target.closest(
+                "#organizationsTableBody tr, #missionsTableBody tr, #volunteersTableBody tr, #campaignsTableBody tr"
+            );
+            const href = row?.querySelector("a.btn-outline-info")?.getAttribute("href");
+            if (href) {
+                window.location.href = href;
+                return;
+            }
+        }
         const th = e.target.closest("[data-created-sort]");
         if (th) {
             handleCreatedAtSortToggle(th);

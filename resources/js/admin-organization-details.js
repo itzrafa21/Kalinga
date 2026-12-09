@@ -1673,6 +1673,13 @@ document.addEventListener("keydown", (event) => {
     closeOverlay("orgVerifySuccessModal");
 });
 
+document.addEventListener("click", (event) => {
+    if (event.target.closest("a, button")) return;
+    const row = event.target.closest("#orgMissionsTableBody tr");
+    const href = row?.querySelector("a.btn-outline-info")?.getAttribute("href");
+    if (href) window.location.href = href;
+});
+
 onAuthStateChanged(auth, async (user) => {
     if (!user || !isAdminEmail(user.email)) {
         window.location.href = "/admin/login";
