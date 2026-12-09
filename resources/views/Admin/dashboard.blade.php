@@ -587,6 +587,13 @@
       padding: 8px 16px; font-weight: 500;
     }
     .btn-admin:hover { background: #15803d; transform: none; box-shadow: none; }
+    .btn-admin:disabled,
+    .btn-admin:disabled:hover {
+      background: #94a3b8;
+      color: #f8fafc;
+      cursor: not-allowed;
+      opacity: 0.75;
+    }
     .org-action {
       border-radius: 8px;
       padding: 0.55rem 1rem;
@@ -735,10 +742,10 @@
             <div class="card-header d-flex justify-content-between align-items-center">
               <h5 class="mb-0"><i class="ti ti-download"></i> Export Reports</h5>
               <div class="d-flex gap-2">
-                <button type="button" class="btn btn-admin" data-export-format="csv">
+                <button type="button" class="btn btn-admin" data-export-format="csv" disabled>
                   <i class="ti ti-file-type-csv"></i> Export CSV
                 </button>
-                <button type="button" class="btn btn-admin" data-export-format="pdf">
+                <button type="button" class="btn btn-admin" data-export-format="pdf" disabled>
                   <i class="ti ti-file-type-pdf"></i> Export PDF
                 </button>
               </div>
@@ -749,6 +756,7 @@
                   <div class="form-group">
                     <label>Report Type</label>
                     <select class="form-select" id="reportType">
+                      <option value="" selected>Choose a report</option>
                       <option value="users">Users Report</option>
                       <option value="missions">Missions Report</option>
                       <option value="volunteers">Volunteers Report</option>

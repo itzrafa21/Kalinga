@@ -41,7 +41,18 @@ function formatReportMoney(centavos) {
 }
 
 function getSelectedReportType() {
-    return document.getElementById("reportType")?.value || "users";
+    return document.getElementById("reportType")?.value || "";
+}
+
+function reportOptionChosen() {
+    return Boolean(getSelectedReportType());
+}
+
+function syncExportButtonsEnabled() {
+    const disabled = !reportOptionChosen();
+    document.querySelectorAll("[data-export-format]").forEach((btn) => {
+        btn.disabled = disabled;
+    });
 }
 
 function getReportDateRange() {
@@ -706,12 +717,13 @@ function escapeHtml(text) {
 
 function setExportButtonsBusy(busy) {
     document.querySelectorAll("[data-export-format]").forEach((btn) => {
-        btn.disabled = busy;
+        btn.disabled = busy || !reportOptionChosen();
     });
 }
 
 export async function exportReport(format = "csv") {
     const type = getSelectedReportType();
+    if (!type) return;
     const fmt = String(format || "csv").toLowerCase();
 
     try {
@@ -742,8 +754,11 @@ export async function exportReport(format = "csv") {
 
 export function bindAdminReportExports() {
     window.exportReport = exportReport;
+    document.getElementById("reportType")?.addEventListener("change", syncExportButtonsEnabled);
+    syncExportButtonsEnabled();
     document.querySelectorAll("[data-export-format]").forEach((btn) => {
         btn.addEventListener("click", () => {
+            if (!reportOptionChosen()) return;
             const format = btn.getAttribute("data-export-format") || "csv";
             void exportReport(format);
         });
