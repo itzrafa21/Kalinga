@@ -738,6 +738,20 @@
       gap: 0.15rem;
       max-width: 100%;
     }
+    .org-doc-meta-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      width: 100%;
+    }
+    .org-doc-meta-stack__item {
+      padding-bottom: 0.55rem;
+      border-bottom: 1px solid #eef2f0;
+    }
+    .org-doc-meta-stack__item:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
     .org-doc-meta__name {
       font-weight: 600;
       color: #1e293b;

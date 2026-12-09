@@ -330,6 +330,50 @@
       pointer-events: none;
     }
 
+    .reg-file-list {
+      list-style: none;
+      margin: 0.65rem 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+    .reg-file-list:empty { display: none; }
+    .reg-file-row {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.55rem 0.7rem;
+      border: 1px solid #d8e8df;
+      border-radius: 10px;
+      background: #f8fbf9;
+    }
+    .reg-file-row__icon {
+      width: 28px; height: 28px; border-radius: 8px;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: #fff; border: 1px solid #e5e7eb; color: #275735;
+      flex-shrink: 0; font-size: 0.9rem;
+    }
+    .reg-file-row__meta { min-width: 0; flex: 1; }
+    .reg-file-row__name {
+      display: block; font-size: 0.82rem; font-weight: 600; color: #1f2430;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .reg-file-row__size { display: block; font-size: 0.72rem; color: #6b7280; }
+    .reg-file-row__remove {
+      border: 1px solid #fecaca; background: #fff; color: #dc2626;
+      border-radius: 8px; width: 30px; height: 30px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .reg-file-row__remove:hover { background: #fef2f2; }
+    .reg-file-hint {
+      display: block;
+      margin: 0.35rem 0 0;
+      font-size: 0.78rem;
+      color: #9ca3af;
+    }
+
     .terms-row {
       display: flex;
       gap: 0.65rem;
@@ -811,21 +855,23 @@
 
             <div class="file-box">
               <label class="form-label" for="docTypeSpecific">
-                Additional document for organization type
-                <button type="button" class="label-info" aria-label="About additional document for organization type">
+                Additional documents for organization type
+                <button type="button" class="label-info" aria-label="About additional documents for organization type">
                   i
-                  <span class="label-info-tip">e.g. SEC, DOH LTO, CDA, CHED, barangay certification — whichever applies to your organization type.</span>
+                  <span class="label-info-tip">e.g. SEC, DOH LTO, CDA, CHED, barangay certification — you can upload more than one file.</span>
                 </button>
               </label>
-              <input type="file" id="docTypeSpecific" class="form-control" accept="image/*,.pdf">
+              <input type="file" id="docTypeSpecific" class="form-control" accept="image/*,.pdf" multiple>
               <label class="file-upload" for="docTypeSpecific" data-file-for="docTypeSpecific">
                 <span class="file-upload-icon" aria-hidden="true"><i class="bi bi-folder2-open"></i></span>
                 <span class="file-upload-copy">
-                  <span class="file-upload-title">Upload type-specific document</span>
-                  <span class="file-upload-name">No file chosen</span>
+                  <span class="file-upload-title">Upload additional documents</span>
+                  <span class="file-upload-name">No files chosen</span>
                 </span>
-                <span class="file-upload-btn">Choose file</span>
+                <span class="file-upload-btn">Add files</span>
               </label>
+              <span class="reg-file-hint">You can select multiple files, or add more after the first upload.</span>
+              <ul class="reg-file-list" id="docTypeSpecificList" aria-label="Selected additional documents"></ul>
             </div>
           </section>
 

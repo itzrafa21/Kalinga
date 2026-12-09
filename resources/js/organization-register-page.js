@@ -78,9 +78,98 @@ function getFileFromInput(inputId) {
   return document.getElementById(inputId)?.files?.[0] || null;
 }
 
-/** Upload a registration document and return metadata + viewable url/base64. */
-async function buildDocumentRecord(inputId, { uid, publicId } = {}) {
-  const file = getFileFromInput(inputId);
+/** Supporting-doc inputs that keep a multi-file selection list. */
+const MULTI_DOC_INPUT_IDS = new Set(["docTypeSpecific"]);
+
+/** @type {Map<string, File[]>} */
+const multiDocFiles = new Map();
+
+function formatRegFileSize(bytes) {
+  const size = Number(bytes) || 0;
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function getMultiDocFiles(inputId) {
+  return multiDocFiles.get(inputId) || [];
+}
+
+function hasSelectedFiles(inputId) {
+  if (MULTI_DOC_INPUT_IDS.has(inputId)) {
+    return getMultiDocFiles(inputId).length > 0;
+  }
+  return Boolean(document.getElementById(inputId)?.files?.length);
+}
+
+function sameFile(a, b) {
+  return (
+    a?.name === b?.name &&
+    a?.size === b?.size &&
+    a?.lastModified === b?.lastModified
+  );
+}
+
+function renderMultiDocList(inputId) {
+  const list = document.getElementById(`${inputId}List`);
+  const card = document.querySelector(`.file-upload[data-file-for="${inputId}"]`);
+  const nameEl = card?.querySelector(".file-upload-name");
+  const files = getMultiDocFiles(inputId);
+
+  if (card) card.classList.toggle("has-file", files.length > 0);
+  if (nameEl) {
+    nameEl.textContent =
+      files.length === 0
+        ? "No files chosen"
+        : files.length === 1
+          ? files[0].name
+          : `${files.length} files selected`;
+  }
+
+  if (!list) return;
+  if (!files.length) {
+    list.innerHTML = "";
+    return;
+  }
+
+  list.innerHTML = files
+    .map((file, index) => {
+      const safeName = escapeHtml(file.name);
+      return `
+        <li class="reg-file-row" data-multi-doc="${escapeHtml(inputId)}" data-index="${index}">
+          <span class="reg-file-row__icon" aria-hidden="true"><i class="bi bi-file-earmark"></i></span>
+          <span class="reg-file-row__meta">
+            <span class="reg-file-row__name" title="${safeName}">${safeName}</span>
+            <span class="reg-file-row__size">${escapeHtml(formatRegFileSize(file.size))}</span>
+          </span>
+          <button type="button" class="reg-file-row__remove" data-remove-multi-doc="${escapeHtml(inputId)}" data-index="${index}" aria-label="Remove ${safeName}">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+          </button>
+        </li>`;
+    })
+    .join("");
+}
+
+function addMultiDocFiles(inputId, fileList) {
+  const incoming = Array.from(fileList || []);
+  if (!incoming.length) return;
+  const next = [...getMultiDocFiles(inputId)];
+  incoming.forEach((file) => {
+    if (next.some((existing) => sameFile(existing, file))) return;
+    next.push(file);
+  });
+  multiDocFiles.set(inputId, next);
+  renderMultiDocList(inputId);
+}
+
+function removeMultiDocFile(inputId, index) {
+  const next = getMultiDocFiles(inputId).filter((_, i) => i !== index);
+  multiDocFiles.set(inputId, next);
+  renderMultiDocList(inputId);
+}
+
+/** Upload one file and return metadata + viewable url/base64. */
+async function buildDocumentRecordFromFile(file, { uid, publicId } = {}) {
   if (!file) return null;
 
   const record = {
@@ -115,7 +204,7 @@ async function buildDocumentRecord(inputId, { uid, publicId } = {}) {
       }
     }
   } catch (uploadErr) {
-    console.warn(`[WARN] Cloudinary upload failed for ${inputId}:`, uploadErr);
+    console.warn(`[WARN] Cloudinary upload failed for ${publicId}:`, uploadErr);
   }
 
   // Keep an embedded preview for images so admin can always open them.
@@ -126,11 +215,36 @@ async function buildDocumentRecord(inputId, { uid, publicId } = {}) {
         quality: 0.82,
       });
     } catch (previewErr) {
-      console.warn(`[WARN] Could not embed preview for ${inputId}:`, previewErr);
+      console.warn(`[WARN] Could not embed preview for ${publicId}:`, previewErr);
     }
   }
 
   return record;
+}
+
+/** Upload a registration document and return metadata + viewable url/base64. */
+async function buildDocumentRecord(inputId, { uid, publicId } = {}) {
+  const file = getFileFromInput(inputId);
+  return buildDocumentRecordFromFile(file, { uid, publicId });
+}
+
+/** Upload every selected file for a multi-doc input. */
+async function buildDocumentRecords(inputId, { uid, publicId } = {}) {
+  const files = MULTI_DOC_INPUT_IDS.has(inputId)
+    ? getMultiDocFiles(inputId)
+    : [getFileFromInput(inputId)].filter(Boolean);
+  if (!files.length) return [];
+
+  const records = [];
+  for (let i = 0; i < files.length; i += 1) {
+    const suffix = files.length === 1 ? "" : `-${i + 1}`;
+    const record = await buildDocumentRecordFromFile(files[i], {
+      uid,
+      publicId: `${publicId}${suffix}`,
+    });
+    if (record) records.push(record);
+  }
+  return records;
 }
 
 /** Resize logo to a small JPEG data URL so the profile can display it without relying only on Cloudinary. */
@@ -441,7 +555,9 @@ function getFieldFormatError(id) {
     case "docAddress":
       return el.files?.length ? null : "Upload proof of official address.";
     case "docTypeSpecific":
-      return el.files?.length ? null : "Upload the type-specific document.";
+      return hasSelectedFiles("docTypeSpecific")
+        ? null
+        : "Upload at least one additional document for your organization type.";
     case "username": {
       const clean = sanitizeUsername(value);
       if (!clean) return "Enter a username.";
@@ -713,6 +829,12 @@ function initFileUploads() {
     const nameEl = card.querySelector(".file-upload-name");
 
     input.addEventListener("change", () => {
+      if (MULTI_DOC_INPUT_IDS.has(input.id)) {
+        addMultiDocFiles(input.id, input.files);
+        input.value = "";
+        return;
+      }
+
       const file = input.files?.[0];
       if (!file) {
         card.classList.remove("has-file");
@@ -722,6 +844,17 @@ function initFileUploads() {
       card.classList.add("has-file");
       if (nameEl) nameEl.textContent = file.name;
     });
+  });
+
+  document.getElementById("registerForm")?.addEventListener("click", (event) => {
+    const removeBtn = event.target.closest("[data-remove-multi-doc]");
+    if (!removeBtn) return;
+    event.preventDefault();
+    const inputId = removeBtn.getAttribute("data-remove-multi-doc") || "";
+    const index = Number(removeBtn.getAttribute("data-index"));
+    if (!inputId || !Number.isInteger(index)) return;
+    removeMultiDocFile(inputId, index);
+    clearLiveFieldError(document.getElementById(inputId));
   });
 }
 
@@ -972,11 +1105,15 @@ document.addEventListener("DOMContentLoaded", () => {
           uid: user.uid,
           publicId: "address-proof",
         }),
-        buildDocumentRecord("docTypeSpecific", {
+        buildDocumentRecords("docTypeSpecific", {
           uid: user.uid,
           publicId: "type-specific",
         }),
       ]);
+
+      // Keep a single-object fallback for older admin viewers; store full list too.
+      const typeSpecificList = Array.isArray(typeSpecific) ? typeSpecific : [];
+      const typeSpecificPrimary = typeSpecificList[0] || null;
 
       if (submitBtn) submitBtn.textContent = "Saving organization…";
       await setDoc(doc(db, "organizations", user.uid), {
@@ -1011,7 +1148,8 @@ document.addEventListener("DOMContentLoaded", () => {
           authorization,
           registration,
           addressProof,
-          typeSpecific,
+          typeSpecific: typeSpecificPrimary,
+          typeSpecificFiles: typeSpecificList,
         },
         acceptedTerms: true,
         verified: false,

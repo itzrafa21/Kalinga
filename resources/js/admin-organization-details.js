@@ -766,6 +766,48 @@ function documentUploadControlsHtml(docKey, { hasFile = false, imageOnly = false
         </div>`;
 }
 
+function normalizeOrgDocList(docItem) {
+    if (Array.isArray(docItem)) {
+        return docItem.filter((item) => item && typeof item === "object");
+    }
+    if (docItem && typeof docItem === "object") return [docItem];
+    return [];
+}
+
+function documentListMetaHtml(docItem, docKey = "", extras = null) {
+    const key = String(docKey || "").trim();
+    const list = [
+        ...normalizeOrgDocList(docItem),
+        ...normalizeOrgDocList(extras),
+    ].filter((item, index, arr) => {
+        const signature = `${item.name || ""}|${item.url || ""}|${item.base64 || ""}|${item.size || ""}`;
+        return (
+            arr.findIndex((other) => {
+                const otherSig = `${other.name || ""}|${other.url || ""}|${other.base64 || ""}|${other.size || ""}`;
+                return otherSig === signature;
+            }) === index
+        );
+    });
+
+    if (!list.length) {
+        return documentMetaHtml(null, key);
+    }
+
+    if (list.length === 1) {
+        return documentMetaHtml(list[0], key);
+    }
+
+    const itemsHtml = list
+        .map((item, index) => {
+            // Only the first slot keeps replace/upload controls.
+            const itemKey = index === 0 ? key : "";
+            return `<div class="org-doc-meta-stack__item">${documentMetaHtml(item, itemKey)}</div>`;
+        })
+        .join("");
+
+    return `<div class="org-doc-meta-stack">${itemsHtml}</div>`;
+}
+
 function documentMetaHtml(docItem, docKey = "") {
     const key = String(docKey || "").trim();
     if (!docItem || typeof docItem !== "object") {
@@ -1353,8 +1395,12 @@ function renderOrganization(data, initialTab = "organization") {
         ),
         detailRow(
             "fa-folder-open",
-            "Type-specific Document",
-            documentMetaHtml(docs.typeSpecific, "typeSpecific"),
+            "Additional Documents",
+            documentListMetaHtml(
+                docs.typeSpecific,
+                "typeSpecific",
+                docs.typeSpecificFiles
+            ),
             { fullWidth: true }
         ),
     ].join("");
