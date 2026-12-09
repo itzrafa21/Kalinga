@@ -328,10 +328,42 @@
         <div class="page-back-slot">
           <a class="page-back" href="/admin/dashboard#volunteers"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
         </div>
-        <div class="org-page__status" id="volunteerPageStatus">Loading volunteer?</div>
+        <div class="org-page__status" id="volunteerPageStatus">Loading volunteer…</div>
         <div class="org-page__body" id="volunteerPageBody" hidden></div>
-        <footer class="org-page__footer" id="volunteerPageFooter" hidden></footer>
+        <footer class="org-page__footer" id="volunteerPageFooter" hidden>        </footer>
       </section>
+      <script>
+        (function () {
+          var id = document.body.getAttribute("data-volunteer-id") || "";
+          if (!id) return;
+          var key = "kalinga-admin:volunteer-detail:" + id;
+          var raw = null;
+          try { raw = localStorage.getItem(key); } catch (e) {}
+          if (!raw) {
+            try { raw = sessionStorage.getItem(key); } catch (e) {}
+          }
+          if (!raw) return;
+          var payload = null;
+          try {
+            var entry = JSON.parse(raw);
+            payload = entry && entry.payload ? entry.payload : null;
+          } catch (e) {}
+          var html = payload && typeof payload.bodyHtml === "string" ? payload.bodyHtml : "";
+          if (!html.trim() || html.toLowerCase().indexOf("loading volunteer") !== -1) return;
+          var body = document.getElementById("volunteerPageBody");
+          var status = document.getElementById("volunteerPageStatus");
+          var footer = document.getElementById("volunteerPageFooter");
+          if (body) {
+            body.innerHTML = html;
+            body.hidden = false;
+          }
+          if (footer && typeof payload.footerHtml === "string") {
+            footer.innerHTML = payload.footerHtml;
+            footer.hidden = false;
+          }
+          if (status) status.hidden = true;
+        })();
+      </script>
     </div>
   </div>
 </div>

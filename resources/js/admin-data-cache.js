@@ -95,6 +95,61 @@ export function readAdminCache(key) {
     }
 }
 
+function tableMemoryKey(key) {
+    return `${key}:table`;
+}
+
+function tableStorageKey(key) {
+    return `${storageKey(key)}:table`;
+}
+
+function isAdminPlaceholderTableHtml(html) {
+    if (!html || typeof html !== "string" || !html.trim()) return true;
+    const h = html.toLowerCase();
+    return (
+        h.includes("loading") ||
+        h.includes("error loading") ||
+        h.includes("failed to load")
+    );
+}
+
+export function readAdminTableHtml(key) {
+    if (!key) return "";
+    const memKey = tableMemoryKey(key);
+    const mem = memory.get(memKey);
+    if (typeof mem?.payload === "string") return mem.payload;
+    try {
+        const storage = getPersistentStorage();
+        const raw =
+            storage?.getItem(tableStorageKey(key)) ||
+            sessionStorage.getItem(tableStorageKey(key));
+        if (!raw) return "";
+        const entry = JSON.parse(raw);
+        const html = typeof entry?.payload === "string" ? entry.payload : "";
+        if (html) {
+            memory.set(memKey, { payload: html, cachedAt: entry.cachedAt || 0 });
+        }
+        return html;
+    } catch {
+        return "";
+    }
+}
+
+export function writeAdminTableHtml(key, html) {
+    if (!key || isAdminPlaceholderTableHtml(html)) return;
+    const cachedAt = Date.now();
+    memory.set(tableMemoryKey(key), { payload: html, cachedAt });
+    try {
+        const storage = getPersistentStorage();
+        storage?.setItem(
+            tableStorageKey(key),
+            JSON.stringify({ payload: html, cachedAt })
+        );
+    } catch (err) {
+        console.warn("[WARN] admin table html write failed:", key, err);
+    }
+}
+
 export function writeAdminCache(key, payload) {
     if (!key) return;
     const cachedAt = Date.now();
@@ -153,8 +208,12 @@ export function invalidateAdminCache(key = null) {
 
     try {
         if (key) {
-            stores.forEach((store) => store.removeItem(storageKey(key)));
+            stores.forEach((store) => {
+                store.removeItem(storageKey(key));
+                store.removeItem(tableStorageKey(key));
+            });
             memory.delete(key);
+            memory.delete(tableMemoryKey(key));
             inflight.delete(key);
             tabHydrated.delete(key);
             return;

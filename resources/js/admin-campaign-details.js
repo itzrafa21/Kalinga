@@ -14,9 +14,45 @@ import {
     formatInKindSummary,
     resolveDonationMode,
 } from "./donation-shared.js";
-import { ADMIN_CACHE_KEYS, invalidateAdminCache } from "./admin-data-cache.js";
+import {
+    ADMIN_CACHE_KEYS,
+    invalidateAdminCache,
+    readAdminCache,
+    writeAdminCache,
+} from "./admin-data-cache.js";
 
 const campaignId = document.body.dataset.campaignId || "";
+
+function campaignDetailKey() {
+    return `campaign-detail:${campaignId}`;
+}
+
+function detailBodyReady(bodyId) {
+    const body = document.getElementById(bodyId);
+    if (!body || body.hidden) return false;
+    const html = body.innerHTML || "";
+    if (!html.trim()) return false;
+    return !html.toLowerCase().includes("loading campaign");
+}
+
+function persistCampaignDetail(record) {
+    const body = document.getElementById("campaignPageBody");
+    const actions = document.getElementById("campaignPageActions");
+    const titleEl = document.getElementById("campaignDetailsTitle");
+    const bodyHtml = body?.innerHTML || "";
+    if (!bodyHtml.trim() || bodyHtml.toLowerCase().includes("loading campaign")) return;
+    writeAdminCache(campaignDetailKey(), {
+        bodyHtml,
+        actionsHtml: actions?.innerHTML || "",
+        title: titleEl?.textContent || "",
+        record,
+    });
+}
+
+function bindCampaignActions() {
+    document.getElementById("campaignApproveBtn")?.addEventListener("click", approveCampaign);
+    document.getElementById("campaignRejectBtn")?.addEventListener("click", openRejectModal);
+}
 
 function isAdminEmail(email) {
     const value = String(email || "");
@@ -141,18 +177,40 @@ function renderCampaign(c) {
                 ? `<button type="button" class="org-action org-action--reject" id="campaignRejectBtn"><i class="fas fa-times"></i> Reject</button>
                    <button type="button" class="org-action org-action--verify" id="campaignApproveBtn"><i class="fas fa-check"></i> Approve</button>`
                 : "";
-        document.getElementById("campaignApproveBtn")?.addEventListener("click", approveCampaign);
-        document.getElementById("campaignRejectBtn")?.addEventListener("click", openRejectModal);
+        bindCampaignActions();
     }
 
     if (footer) footer.hidden = false;
     if (statusEl) statusEl.hidden = true;
+    persistCampaignDetail(c);
 }
 
 async function loadCampaign() {
     if (!campaignId) {
         setStatus("Missing campaign ID.", true);
         return;
+    }
+    const cached = readAdminCache(campaignDetailKey())?.payload;
+    if (cached?.record && detailBodyReady("campaignPageBody")) {
+        const statusEl = document.getElementById("campaignPageStatus");
+        if (statusEl) statusEl.hidden = true;
+        bindCampaignActions();
+        return;
+    }
+    if (cached?.record) {
+        renderCampaign(cached.record);
+        return;
+    }
+    const listed = readAdminCache(ADMIN_CACHE_KEYS.CAMPAIGNS)?.payload;
+    const fromList = Array.isArray(listed)
+        ? listed.find((item) => item.id === campaignId)
+        : null;
+    if (fromList) {
+        renderCampaign(fromList);
+        return;
+    }
+    if (!detailBodyReady("campaignPageBody")) {
+        setStatus("Loading campaign…");
     }
     try {
         const snap = await getDoc(doc(db, "donation_campaigns", campaignId));
@@ -177,6 +235,7 @@ async function approveCampaign() {
             rejectionReason: "",
             updatedAt: serverTimestamp(),
         });
+        invalidateAdminCache(campaignDetailKey());
         invalidateAdminCache(ADMIN_CACHE_KEYS.CAMPAIGNS);
         invalidateAdminCache(ADMIN_CACHE_KEYS.DASHBOARD_STATS);
         await loadCampaign();
@@ -215,6 +274,7 @@ async function confirmReject() {
             rejectionReason: reason,
             updatedAt: serverTimestamp(),
         });
+        invalidateAdminCache(campaignDetailKey());
         invalidateAdminCache(ADMIN_CACHE_KEYS.CAMPAIGNS);
         invalidateAdminCache(ADMIN_CACHE_KEYS.DASHBOARD_STATS);
         await loadCampaign();

@@ -114,6 +114,9 @@
       padding-bottom: 0.45rem;
       border-bottom: 1px solid #e5e7eb;
     }
+    .org-page__status[hidden],
+    .org-page__body[hidden],
+    .org-page__footer[hidden] { display: none !important; }
     .org-page__status {
       padding: 2.5rem 1.5rem;
       text-align: center;
@@ -300,12 +303,45 @@
         <div class="page-back-slot">
           <a class="page-back" href="/admin/dashboard#campaigns"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
         </div>
-        <div class="org-page__status" id="campaignPageStatus">Loading campaign…</div>
+        <div class="org-page__status" id="campaignPageStatus" hidden>Loading campaignâ€¦</div>
         <div class="org-page__body" id="campaignPageBody" hidden></div>
         <footer class="org-page__footer" id="campaignPageFooter" hidden>
           <div class="org-page__actions" id="campaignPageActions"></div>
         </footer>
       </section>
+      <script>
+        (function () {
+          var id = document.body.getAttribute("data-campaign-id") || "";
+          if (!id) return;
+          var key = "kalinga-admin:campaign-detail:" + id;
+          var raw = null;
+          try { raw = localStorage.getItem(key); } catch (e) {}
+          if (!raw) {
+            try { raw = sessionStorage.getItem(key); } catch (e) {}
+          }
+          if (!raw) return;
+          var payload = null;
+          try {
+            var entry = JSON.parse(raw);
+            payload = entry && entry.payload ? entry.payload : null;
+          } catch (e) {}
+          var html = payload && typeof payload.bodyHtml === "string" ? payload.bodyHtml : "";
+          if (!html.trim() || html.toLowerCase().indexOf("loading campaign") !== -1) return;
+          var body = document.getElementById("campaignPageBody");
+          var status = document.getElementById("campaignPageStatus");
+          var footer = document.getElementById("campaignPageFooter");
+          var actions = document.getElementById("campaignPageActions");
+          var title = document.getElementById("campaignDetailsTitle");
+          if (body) {
+            body.innerHTML = html;
+            body.hidden = false;
+          }
+          if (actions && typeof payload.actionsHtml === "string") actions.innerHTML = payload.actionsHtml;
+          if (footer) footer.hidden = false;
+          if (status) status.hidden = true;
+          if (title && payload.title) title.textContent = payload.title;
+        })();
+      </script>
     </div>
   </div>
 </div>
@@ -324,7 +360,7 @@
     <h2 id="campaignRejectModalTitle">Reject campaign</h2>
     <p class="reject-modal-help">Please provide a reason for rejecting this campaign. The organization may see this message.</p>
     <label for="campaignRejectReasonInput">Reason (required)</label>
-    <textarea id="campaignRejectReasonInput" rows="4" placeholder="e.g. Incomplete details, policy violation…" autocomplete="off"></textarea>
+    <textarea id="campaignRejectReasonInput" rows="4" placeholder="e.g. Incomplete details, policy violationï¿½" autocomplete="off"></textarea>
     <p id="campaignRejectReasonError" class="reject-modal-error" role="alert"></p>
     <div class="reject-modal-actions">
       <button type="button" class="reject-modal-cancel" id="campaignRejectCancel">Cancel</button>

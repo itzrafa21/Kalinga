@@ -944,6 +944,54 @@
         </div>
       </div>
     </div>
+    <script>
+      (function () {
+        var prefix = "kalinga-admin:";
+        function storage() {
+          try {
+            if (window.localStorage) return localStorage;
+          } catch (e) {}
+          try {
+            if (window.sessionStorage) return sessionStorage;
+          } catch (e) {}
+          return null;
+        }
+        function readHtml(key) {
+          var raw = null;
+          var primary = storage();
+          try {
+            raw = primary && primary.getItem(prefix + key + ":table");
+          } catch (e) {}
+          if (!raw) {
+            try {
+              raw = sessionStorage.getItem(prefix + key + ":table");
+            } catch (e) {}
+          }
+          if (!raw) return "";
+          try {
+            var entry = JSON.parse(raw);
+            return entry && typeof entry.payload === "string" ? entry.payload : "";
+          } catch (e) {
+            return "";
+          }
+        }
+        function isPlaceholder(html) {
+          if (!html || !String(html).trim()) return true;
+          var h = String(html).toLowerCase();
+          return h.indexOf("loading") !== -1 || h.indexOf("error loading") !== -1 || h.indexOf("failed to load") !== -1;
+        }
+        function paint(id, key) {
+          var html = readHtml(key);
+          if (isPlaceholder(html)) return;
+          var body = document.getElementById(id);
+          if (body) body.innerHTML = html;
+        }
+        paint("organizationsTableBody", "organizations");
+        paint("missionsTableBody", "missions");
+        paint("volunteersTableBody", "volunteers-v3");
+        paint("campaignsTableBody", "campaigns");
+      })();
+    </script>
 
     </div>
   </div>

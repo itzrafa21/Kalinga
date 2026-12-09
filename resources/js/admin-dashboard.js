@@ -58,6 +58,7 @@ import {
     adminCachedFetch,
     readAdminCache,
     writeAdminCache,
+    writeAdminTableHtml,
     isAdminCacheFresh,
     invalidateAdminCache,
     markAdminTabLoaded,
@@ -963,12 +964,13 @@ async function loadOrganizationsData({ force = false } = {}) {
 
         if (
             !force &&
-            isAdminCacheFresh(ADMIN_CACHE_KEYS.ORGANIZATIONS) &&
             Array.isArray(readAdminCache(ADMIN_CACHE_KEYS.ORGANIZATIONS)?.payload)
         ) {
             allAdminOrganizations =
                 readAdminCache(ADMIN_CACHE_KEYS.ORGANIZATIONS).payload;
-            renderOrganizationsTable(allAdminOrganizations);
+            if (!adminTableAlreadyPainted("organizationsTableBody")) {
+                renderOrganizationsTable(allAdminOrganizations);
+            }
             return;
         }
 
@@ -1007,6 +1009,13 @@ async function loadOrganizationsData({ force = false } = {}) {
         if (!allAdminOrganizations.length) {
             tbody.innerHTML =
                 '<tr><td colspan="6" class="text-center">No organizations found</td></tr>';
+            persistAdminListTable(
+                ADMIN_CACHE_KEYS.ORGANIZATIONS,
+                "organizationsTableBody",
+                "orgSearch",
+                "orgFilter",
+                "organizations"
+            );
             return;
         }
 
@@ -1058,6 +1067,29 @@ const adminCreatedAtSortDir = {
     campaigns: "desc",
 };
 
+function adminTableAlreadyPainted(tbodyId) {
+    const html = document.getElementById(tbodyId)?.innerHTML || "";
+    const normalized = html.toLowerCase();
+    if (!html.trim()) return false;
+    return !(
+        normalized.includes("loading") ||
+        normalized.includes("error loading") ||
+        normalized.includes("failed to load")
+    );
+}
+
+function isDefaultAdminTableView(searchId, filterId, sortKey) {
+    const query = (document.getElementById(searchId)?.value || "").trim();
+    const filter = document.getElementById(filterId)?.value || "all";
+    return !query && filter === "all" && adminCreatedAtSortDir[sortKey] === "desc";
+}
+
+function persistAdminListTable(cacheKey, tbodyId, searchId, filterId, sortKey) {
+    if (!isDefaultAdminTableView(searchId, filterId, sortKey)) return;
+    const tbody = document.getElementById(tbodyId);
+    writeAdminTableHtml(cacheKey, tbody?.innerHTML || "");
+}
+
 function formatAdminCreatedAt(value) {
     if (!value) return "—";
     let d = null;
@@ -1089,6 +1121,13 @@ function renderOrganizationsTable(list) {
     if (!list.length) {
         tbody.innerHTML =
             '<tr><td colspan="7" class="text-center">No organizations match your filters</td></tr>';
+        persistAdminListTable(
+            ADMIN_CACHE_KEYS.ORGANIZATIONS,
+            "organizationsTableBody",
+            "orgSearch",
+            "orgFilter",
+            "organizations"
+        );
         return;
     }
 
@@ -1129,6 +1168,13 @@ function renderOrganizationsTable(list) {
                 </tr>`;
         })
         .join("");
+    persistAdminListTable(
+        ADMIN_CACHE_KEYS.ORGANIZATIONS,
+        "organizationsTableBody",
+        "orgSearch",
+        "orgFilter",
+        "organizations"
+    );
 }
 
 function getVisibleAdminMissionRows() {
@@ -1305,6 +1351,13 @@ function renderAdminMissionsTable(missions) {
         tbody.innerHTML =
             '<tr><td colspan="8" class="text-center">No missions found</td></tr>';
         applyAdminMissionsPagination();
+        persistAdminListTable(
+            ADMIN_CACHE_KEYS.MISSIONS,
+            "missionsTableBody",
+            "missionSearch",
+            "missionFilter",
+            "missions"
+        );
         return;
     }
 
@@ -1344,6 +1397,13 @@ function renderAdminMissionsTable(missions) {
     adminMissionsCurrentPage = 1;
     initAdminMissionsPaginationControls();
     filterAdminMissionsTable();
+    persistAdminListTable(
+        ADMIN_CACHE_KEYS.MISSIONS,
+        "missionsTableBody",
+        "missionSearch",
+        "missionFilter",
+        "missions"
+    );
 }
 
 function parseAdminMissionEnd(mission) {
@@ -1392,11 +1452,15 @@ async function loadMissionsData({ force = false } = {}) {
 
         if (
             !force &&
-            isAdminCacheFresh(ADMIN_CACHE_KEYS.MISSIONS) &&
             Array.isArray(readAdminCache(ADMIN_CACHE_KEYS.MISSIONS)?.payload)
         ) {
             allAdminMissions = readAdminCache(ADMIN_CACHE_KEYS.MISSIONS).payload;
-            renderAdminMissionsTable(allAdminMissions);
+            if (adminTableAlreadyPainted("missionsTableBody")) {
+                initAdminMissionsPaginationControls();
+                applyAdminMissionsPagination();
+            } else {
+                renderAdminMissionsTable(allAdminMissions);
+            }
             return;
         }
 
@@ -2014,6 +2078,13 @@ function renderVolunteersTable(volunteers) {
     if (!volunteers.length) {
         tbody.innerHTML =
             '<tr><td colspan="8" class="text-center text-muted">No volunteers found</td></tr>';
+        persistAdminListTable(
+            ADMIN_CACHE_KEYS.VOLUNTEERS,
+            "volunteersTableBody",
+            "volunteerSearch",
+            "volunteerFilter",
+            "volunteers"
+        );
         return;
     }
 
@@ -2048,6 +2119,13 @@ function renderVolunteersTable(volunteers) {
         </tr>`;
         })
         .join("");
+    persistAdminListTable(
+        ADMIN_CACHE_KEYS.VOLUNTEERS,
+        "volunteersTableBody",
+        "volunteerSearch",
+        "volunteerFilter",
+        "volunteers"
+    );
 }
 
 function statusString(status) {
@@ -2066,14 +2144,15 @@ async function loadVolunteersData({ force = false } = {}) {
     // Level badge colors come from Rules & Rewards — load config before any paint.
     await loadPlatformConfig();
 
-    // Paint cached rows immediately (even if stale) so the tab opens instantaneously.
-    if (hasCachedRows) {
+    if (!force && hasCachedRows) {
         allAdminVolunteers = cached.payload;
-        filterVolunteers();
-        if (!force && isAdminCacheFresh(ADMIN_CACHE_KEYS.VOLUNTEERS)) {
-            return;
+        if (!adminTableAlreadyPainted("volunteersTableBody")) {
+            filterVolunteers();
         }
-    } else {
+        return;
+    }
+
+    if (!hasCachedRows) {
         tbody.innerHTML =
             '<tr><td colspan="8" class="text-center text-muted">Loading volunteers…</td></tr>';
     }
@@ -2594,11 +2673,12 @@ async function loadCampaignsData({ force = false } = {}) {
     try {
         if (
             !force &&
-            isAdminCacheFresh(ADMIN_CACHE_KEYS.CAMPAIGNS) &&
             Array.isArray(readAdminCache(ADMIN_CACHE_KEYS.CAMPAIGNS)?.payload)
         ) {
             allAdminCampaigns = readAdminCache(ADMIN_CACHE_KEYS.CAMPAIGNS).payload;
-            renderCampaignsTable(allAdminCampaigns);
+            if (!adminTableAlreadyPainted("campaignsTableBody")) {
+                renderCampaignsTable(allAdminCampaigns);
+            }
             return;
         }
 
@@ -2658,6 +2738,13 @@ function renderCampaignsTable(list) {
     if (!list.length) {
         tbody.innerHTML =
             '<tr><td colspan="9" class="text-center">No campaigns found</td></tr>';
+        persistAdminListTable(
+            ADMIN_CACHE_KEYS.CAMPAIGNS,
+            "campaignsTableBody",
+            "campaignSearch",
+            "campaignFilter",
+            "campaigns"
+        );
         return;
     }
 
@@ -2676,6 +2763,13 @@ function renderCampaignsTable(list) {
     if (!sortedCampaigns.length) {
         tbody.innerHTML =
             '<tr><td colspan="9" class="text-center">No campaigns found</td></tr>';
+        persistAdminListTable(
+            ADMIN_CACHE_KEYS.CAMPAIGNS,
+            "campaignsTableBody",
+            "campaignSearch",
+            "campaignFilter",
+            "campaigns"
+        );
         return;
     }
     tbody.innerHTML = sortedCampaigns
@@ -2710,6 +2804,13 @@ function renderCampaignsTable(list) {
       </tr>`;
         })
         .join("");
+    persistAdminListTable(
+        ADMIN_CACHE_KEYS.CAMPAIGNS,
+        "campaignsTableBody",
+        "campaignSearch",
+        "campaignFilter",
+        "campaigns"
+    );
 }
 
 function closeAdminCampaignModal() {
@@ -3063,8 +3164,7 @@ async function syncMissionStatuses() {
 
 window.addEventListener("pageshow", (event) => {
     if (!event.persisted) return;
-    if (!isAdminCacheFresh(ADMIN_CACHE_KEYS.MISSIONS)) {
-        clearAdminTabLoaded("missions");
-        void loadMissionsData({ force: true });
-    }
+    if (Array.isArray(readAdminCache(ADMIN_CACHE_KEYS.MISSIONS)?.payload)) return;
+    clearAdminTabLoaded("missions");
+    void loadMissionsData({ force: true });
 });

@@ -8,8 +8,57 @@ import {
   computeGlobalVolunteerStats,
   readStoredProfileStats,
 } from "./volunteer-stats.js";
+import {
+  ADMIN_CACHE_KEYS,
+  invalidateAdminCache,
+  readAdminCache,
+  writeAdminCache,
+} from "./admin-data-cache.js";
 
 const volunteerId = document.body.dataset.volunteerId || "";
+
+function volunteerDetailKey() {
+  return `volunteer-detail:${volunteerId}`;
+}
+
+function detailBodyReady(bodyId) {
+  const body = document.getElementById(bodyId);
+  if (!body || body.hidden) return false;
+  const html = body.innerHTML || "";
+  if (!html.trim()) return false;
+  return !html.toLowerCase().includes("loading volunteer");
+}
+
+function persistVolunteerDetail(volunteer) {
+  if (volunteerEditing) return;
+  const body = document.getElementById("volunteerPageBody");
+  const footer = document.getElementById("volunteerPageFooter");
+  const bodyHtml = body?.innerHTML || "";
+  if (!bodyHtml.trim() || bodyHtml.toLowerCase().includes("loading volunteer")) return;
+  writeAdminCache(volunteerDetailKey(), {
+    bodyHtml,
+    footerHtml: footer?.innerHTML || "",
+    record: {
+      view: volunteer,
+      raw: currentVolunteerRaw,
+      global: volunteerGlobal,
+    },
+  });
+}
+
+function bindVolunteerActions(volunteer) {
+  document.getElementById("volEditBtn")?.addEventListener("click", () => {
+    volunteerEditing = true;
+    paintVolunteer(volunteer);
+  });
+  document.getElementById("volCancelEditBtn")?.addEventListener("click", () => {
+    volunteerEditing = false;
+    paintVolunteer(buildVolunteerFromDoc(volunteerId, currentVolunteerRaw || {}, volunteerGlobal));
+  });
+  document.getElementById("volSaveBtn")?.addEventListener("click", () => {
+    void saveVolunteerEdits();
+  });
+}
 let volunteerEditing = false;
 /** @type {Record<string, any>|null} */
 let currentVolunteerRaw = null;
@@ -300,18 +349,9 @@ function paintVolunteer(volunteer, { preserveTab = true } = {}) {
          <button type="button" class="org-action org-action--save" id="volSaveBtn"><i class="fas fa-save"></i> Save changes</button>`
       : `<button type="button" class="org-action org-action--edit" id="volEditBtn"><i class="fas fa-pen"></i> Edit details</button>`;
     footer.innerHTML = `<div class="org-page__actions">${actions}</div>`;
-    document.getElementById("volEditBtn")?.addEventListener("click", () => {
-      volunteerEditing = true;
-      paintVolunteer(volunteer);
-    });
-    document.getElementById("volCancelEditBtn")?.addEventListener("click", () => {
-      volunteerEditing = false;
-      paintVolunteer(buildVolunteerFromDoc(volunteerId, currentVolunteerRaw || {}, volunteerGlobal));
-    });
-    document.getElementById("volSaveBtn")?.addEventListener("click", () => {
-      void saveVolunteerEdits();
-    });
+    bindVolunteerActions(volunteer);
   }
+  persistVolunteerDetail(volunteer);
 }
 
 async function saveVolunteerEdits() {
@@ -346,6 +386,8 @@ async function saveVolunteerEdits() {
     await updateDoc(doc(db, "users", volunteerId), payload);
     currentVolunteerRaw = { ...(currentVolunteerRaw || {}), ...payload };
     volunteerEditing = false;
+    invalidateAdminCache(volunteerDetailKey());
+    invalidateAdminCache(ADMIN_CACHE_KEYS.VOLUNTEERS);
     paintVolunteer(buildVolunteerFromDoc(volunteerId, currentVolunteerRaw, volunteerGlobal));
     await adminAlert("Volunteer details were saved.", { title: "Saved" });
   } catch (error) {
@@ -363,13 +405,36 @@ async function loadVolunteer() {
     return;
   }
 
+  await loadPlatformConfig();
+
+  const cached = readAdminCache(volunteerDetailKey())?.payload;
+  const savedView = cached?.record?.view;
+  if (savedView && detailBodyReady("volunteerPageBody")) {
+    currentVolunteerRaw = cached.record.raw || null;
+    volunteerGlobal = cached.record.global || null;
+    const body = document.getElementById("volunteerPageBody");
+    const activeTab =
+      body?.querySelector(".org-detail-tab.active")?.getAttribute("data-org-tab") ||
+      "profile";
+    if (body) wireDetailTabs(body, activeTab);
+    const status = document.getElementById("volunteerPageStatus");
+    const footer = document.getElementById("volunteerPageFooter");
+    if (status) status.hidden = true;
+    if (footer) footer.hidden = false;
+    bindVolunteerActions(savedView);
+    return;
+  }
+  if (savedView) {
+    currentVolunteerRaw = cached.record.raw || null;
+    volunteerGlobal = cached.record.global || null;
+    paintVolunteer(savedView, { preserveTab: false });
+    return;
+  }
+
   setStatus("Loading volunteer…");
 
   try {
-    const [, snap] = await Promise.all([
-      loadPlatformConfig(),
-      getDoc(doc(db, "users", volunteerId)),
-    ]);
+    const snap = await getDoc(doc(db, "users", volunteerId));
     if (!snap.exists()) {
       setStatus("Volunteer not found.", true);
       return;

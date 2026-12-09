@@ -14,6 +14,12 @@ import {
     where,
 } from "firebase/firestore";
 import {
+    ADMIN_CACHE_KEYS,
+    invalidateAdminCache,
+    readAdminCache,
+    writeAdminCache,
+} from "./admin-data-cache.js";
+import {
     applyOrgInactivity,
     getOrgVerificationKey,
     getOrgVerificationLabel,
@@ -34,6 +40,79 @@ import {
 } from "./cloudinary-upload.js";
 
 const orgId = document.body.dataset.orgId || "";
+
+function orgDetailKey() {
+    return `organization-detail:${orgId}`;
+}
+
+function detailBodyReady(bodyId) {
+    const body = document.getElementById(bodyId);
+    if (!body || body.hidden) return false;
+    const html = body.innerHTML || "";
+    if (!html.trim()) return false;
+    return !html.toLowerCase().includes("loading organization");
+}
+
+function orgMissionsBodyIsPlaceholder(tbody = document.getElementById("orgMissionsTableBody")) {
+    const html = (tbody?.innerHTML || "").toLowerCase();
+    if (!html.trim()) return true;
+    return (
+        html.includes("loading mission") ||
+        html.includes("open this tab to load") ||
+        html.includes("failed to load missions")
+    );
+}
+
+function persistOrganizationDetail(data = currentOrgData) {
+    if (orgEditing || !data) return;
+    const body = document.getElementById("orgPageBody");
+    const actions = document.getElementById("orgPageActions");
+    const bodyHtml = body?.innerHTML || "";
+    if (!bodyHtml.trim() || bodyHtml.toLowerCase().includes("loading organization")) return;
+    writeAdminCache(orgDetailKey(), {
+        bodyHtml,
+        actionsHtml: actions?.innerHTML || "",
+        record: data,
+    });
+}
+
+function bindOrganizationActions() {
+    const data = currentOrgData || {};
+    const name = data.name || data.orgName || "";
+    document.getElementById("orgCancelEditBtn")?.addEventListener("click", () => {
+        const tab = activeOrgTab();
+        orgEditing = false;
+        renderOrganization(currentOrgData, tab);
+    });
+    document.getElementById("orgSaveBtn")?.addEventListener("click", () => {
+        void saveOrganizationEdits();
+    });
+    document.getElementById("orgEditBtn")?.addEventListener("click", () => {
+        orgEditing = true;
+        renderOrganization(currentOrgData, activeOrgTab());
+    });
+    document.getElementById("orgVerifyBtn")?.addEventListener("click", () => verifyOrganization(name));
+    document.getElementById("orgRejectBtn")?.addEventListener("click", openRejectModal);
+}
+
+function restoreOrganizationPage(data) {
+    currentOrgData = data || null;
+    const body = document.getElementById("orgPageBody");
+    const status = document.getElementById("orgPageStatus");
+    const footer = document.getElementById("orgPageFooter");
+    if (body) {
+        const activeTab =
+            body.querySelector(".org-detail-tab.active")?.getAttribute("data-org-tab") ||
+            "organization";
+        wireOrganizationTabs(body, activeTab);
+        wireOrganizationDocumentViews(body);
+        wireOrganizationDocumentUploads(body);
+        wireOrgMultiFields(body);
+    }
+    if (status) status.hidden = true;
+    if (footer) footer.hidden = false;
+    bindOrganizationActions();
+}
 let orgMissionsLoaded = false;
 let orgMissionsLoading = false;
 /** @type {Record<string, any>|null} */
@@ -947,6 +1026,10 @@ async function loadOrganizationMissions({ force = false } = {}) {
     if (!tbody || !orgId) return;
     if (orgMissionsLoaded && !force) return;
     if (orgMissionsLoading) return;
+    if (!force && !orgMissionsBodyIsPlaceholder(tbody)) {
+        orgMissionsLoaded = true;
+        return;
+    }
 
     orgMissionsLoading = true;
     tbody.innerHTML =
@@ -1009,6 +1092,7 @@ async function loadOrganizationMissions({ force = false } = {}) {
         );
         renderOrgMissionsTable(missions);
         orgMissionsLoaded = true;
+        persistOrganizationDetail();
     } catch (error) {
         console.error("[ERROR] loadOrganizationMissions:", error);
         tbody.innerHTML =
@@ -1311,14 +1395,7 @@ function renderOrganization(data, initialTab = "organization") {
             actions.innerHTML = `
                 <button type="button" class="org-action org-action--ghost" id="orgCancelEditBtn">Cancel</button>
                 <button type="button" class="org-action org-action--save" id="orgSaveBtn"><i class="fas fa-save"></i> Save changes</button>`;
-            document.getElementById("orgCancelEditBtn")?.addEventListener("click", () => {
-                const tab = activeOrgTab();
-                orgEditing = false;
-                renderOrganization(currentOrgData, tab);
-            });
-            document.getElementById("orgSaveBtn")?.addEventListener("click", () => {
-                void saveOrganizationEdits();
-            });
+            bindOrganizationActions();
         } else {
             const verifyBtn =
                 statusKey !== "verified"
@@ -1330,14 +1407,10 @@ function renderOrganization(data, initialTab = "organization") {
                     : "";
             const editBtn = `<button type="button" class="org-action org-action--edit" id="orgEditBtn"><i class="fas fa-pen"></i> Edit details</button>`;
             actions.innerHTML = `${editBtn}${rejectBtn}${verifyBtn}`;
-            document.getElementById("orgEditBtn")?.addEventListener("click", () => {
-                orgEditing = true;
-                renderOrganization(currentOrgData, activeOrgTab());
-            });
-            document.getElementById("orgVerifyBtn")?.addEventListener("click", () => verifyOrganization(name));
-            document.getElementById("orgRejectBtn")?.addEventListener("click", openRejectModal);
+            bindOrganizationActions();
         }
     }
+    persistOrganizationDetail(data);
 }
 
 async function reloadOrganization(tab = "organization") {
@@ -1418,6 +1491,8 @@ async function saveOrganizationEdits() {
             await syncOrganizationNameToSubmissions(orgId, name);
         }
         orgEditing = false;
+        invalidateAdminCache(orgDetailKey());
+        invalidateAdminCache(ADMIN_CACHE_KEYS.ORGANIZATIONS);
         await reloadOrganization(activeOrgTab());
         await adminAlert("Organization details were saved.", { title: "Saved" });
     } catch (error) {
@@ -1446,6 +1521,26 @@ async function loadOrganization() {
     if (!orgId) {
         setStatus("Organization not found.", true);
         return;
+    }
+    const cached = readAdminCache(orgDetailKey())?.payload;
+    if (cached?.record && detailBodyReady("orgPageBody")) {
+        restoreOrganizationPage(cached.record);
+        return;
+    }
+    if (cached?.record) {
+        renderOrganization(cached.record);
+        return;
+    }
+    const listed = readAdminCache(ADMIN_CACHE_KEYS.ORGANIZATIONS)?.payload;
+    const fromList = Array.isArray(listed)
+        ? listed.find((item) => item.id === orgId)
+        : null;
+    if (fromList) {
+        renderOrganization(fromList);
+        return;
+    }
+    if (!detailBodyReady("orgPageBody")) {
+        setStatus("Loading organization…");
     }
     try {
         const snap = await getDoc(doc(db, "organizations", orgId));
@@ -1515,6 +1610,8 @@ async function verifyOrganization(orgName) {
     if (button) button.disabled = true;
     try {
         await setOrganizationVerification(ORG_VERIFICATION_STATUS.APPROVED);
+        invalidateAdminCache(orgDetailKey());
+        invalidateAdminCache(ADMIN_CACHE_KEYS.ORGANIZATIONS);
         await loadOrganization();
         const message = document.getElementById("orgVerifySuccessMessage");
         const name = String(orgName || "").trim();
@@ -1544,6 +1641,8 @@ async function confirmReject() {
     closeOverlay("orgRejectModal");
     try {
         await setOrganizationVerification(ORG_VERIFICATION_STATUS.REJECTED, reason);
+        invalidateAdminCache(orgDetailKey());
+        invalidateAdminCache(ADMIN_CACHE_KEYS.ORGANIZATIONS);
         await loadOrganization();
     } catch (error) {
         console.error(error);

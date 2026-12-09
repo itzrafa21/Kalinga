@@ -747,12 +747,43 @@
         <div class="page-back-slot">
           <a class="page-back" href="/admin/dashboard#organizations"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
         </div>
-        <div class="org-page__status" id="orgPageStatus">Loading organization?</div>
+        <div class="org-page__status" id="orgPageStatus" hidden>Loading organization…</div>
         <div class="org-page__body" id="orgPageBody" hidden></div>
         <footer class="org-page__footer" id="orgPageFooter" hidden>
           <div class="org-page__actions" id="orgPageActions"></div>
         </footer>
       </section>
+      <script>
+        (function () {
+          var id = document.body.getAttribute("data-org-id") || "";
+          if (!id) return;
+          var key = "kalinga-admin:organization-detail:" + id;
+          var raw = null;
+          try { raw = localStorage.getItem(key); } catch (e) {}
+          if (!raw) {
+            try { raw = sessionStorage.getItem(key); } catch (e) {}
+          }
+          if (!raw) return;
+          var payload = null;
+          try {
+            var entry = JSON.parse(raw);
+            payload = entry && entry.payload ? entry.payload : null;
+          } catch (e) {}
+          var html = payload && typeof payload.bodyHtml === "string" ? payload.bodyHtml : "";
+          if (!html.trim() || html.toLowerCase().indexOf("loading organization") !== -1) return;
+          var body = document.getElementById("orgPageBody");
+          var status = document.getElementById("orgPageStatus");
+          var footer = document.getElementById("orgPageFooter");
+          var actions = document.getElementById("orgPageActions");
+          if (body) {
+            body.innerHTML = html;
+            body.hidden = false;
+          }
+          if (actions && typeof payload.actionsHtml === "string") actions.innerHTML = payload.actionsHtml;
+          if (footer) footer.hidden = false;
+          if (status) status.hidden = true;
+        })();
+      </script>
     </div>
   </div>
 </div>

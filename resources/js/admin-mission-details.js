@@ -26,6 +26,8 @@ import {
 import {
     ADMIN_CACHE_KEYS,
     invalidateAdminCache,
+    readAdminCache,
+    writeAdminCache,
 } from "./admin-data-cache.js";
 import {
     ORG_CACHE_KEYS,
@@ -34,6 +36,43 @@ import {
 } from "./org-data-cache.js";
 
 const missionId = document.body.dataset.missionId || "";
+
+function missionAdminDetailKey() {
+    return `mission-detail:${missionId}`;
+}
+
+function detailBodyReady(bodyId) {
+    const body = document.getElementById(bodyId);
+    if (!body || body.hidden) return false;
+    const html = body.innerHTML || "";
+    if (!html.trim()) return false;
+    return !html.toLowerCase().includes("loading mission");
+}
+
+function persistMissionDetail(mission, orgDisplayName) {
+    const body = document.getElementById("missionPageBody");
+    const actions = document.getElementById("missionPageActions");
+    const bodyHtml = body?.innerHTML || "";
+    if (!bodyHtml.trim() || bodyHtml.toLowerCase().includes("loading mission")) return;
+    writeAdminCache(missionAdminDetailKey(), {
+        bodyHtml,
+        actionsHtml: actions?.innerHTML || "",
+        record: { mission, orgDisplayName },
+    });
+}
+
+function bindMissionPage() {
+    const body = document.getElementById("missionPageBody");
+    if (body) {
+        const activeTab =
+            body.querySelector(".org-detail-tab.active")?.getAttribute("data-org-tab") ||
+            "mission";
+        wireDetailTabs(body, activeTab);
+        wireMissionDocumentsDownloads(body);
+    }
+    document.getElementById("missionApproveBtn")?.addEventListener("click", approveMission);
+    document.getElementById("missionRejectBtn")?.addEventListener("click", openRejectModal);
+}
 
 function escapeHtml(text) {
     return String(text ?? "")
@@ -488,11 +527,22 @@ function renderMission(mission, orgDisplayName) {
         document.getElementById("missionApproveBtn")?.addEventListener("click", approveMission);
         document.getElementById("missionRejectBtn")?.addEventListener("click", openRejectModal);
     }
+    persistMissionDetail(mission, orgDisplayName);
 }
 
 async function loadMission() {
     if (!missionId) {
         setStatus("Mission not found.", true);
+        return;
+    }
+    const cached = readAdminCache(missionAdminDetailKey())?.payload;
+    const saved = cached?.record;
+    if (saved?.mission && detailBodyReady("missionPageBody")) {
+        bindMissionPage();
+        return;
+    }
+    if (saved?.mission) {
+        renderMission(saved.mission, saved.orgDisplayName || "");
         return;
     }
     try {
@@ -554,6 +604,7 @@ async function approveMission() {
             approvedBy: auth.currentUser?.email || "",
         });
 
+        invalidateAdminCache(missionAdminDetailKey());
         invalidateAdminCache(ADMIN_CACHE_KEYS.MISSIONS);
         invalidateAdminCache(ADMIN_CACHE_KEYS.DASHBOARD_STATS);
         invalidateOrgCache(submissionData.orgId, ORG_CACHE_KEYS.DASHBOARD);
@@ -632,6 +683,7 @@ async function confirmReject() {
             invalidateOrgCache(submissionData.orgId, missionDetailCacheKey(missionId));
         }
 
+        invalidateAdminCache(missionAdminDetailKey());
         invalidateAdminCache(ADMIN_CACHE_KEYS.MISSIONS);
         invalidateAdminCache(ADMIN_CACHE_KEYS.DASHBOARD_STATS);
 
