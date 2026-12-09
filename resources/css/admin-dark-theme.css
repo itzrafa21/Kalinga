@@ -487,6 +487,11 @@ body.admin-app .org-missions-table tbody td .text-muted {
   font-weight: inherit;
   color: inherit !important;
 }
+body.admin-app .table tbody td .small.text-muted,
+body.admin-app .org-missions-table tbody td .small.text-muted {
+  font-size: 14px !important;
+  font-weight: 400;
+}
 html[data-theme="dark"] body.admin-app .table tbody td,
 html[data-theme="dark"] body.admin-app .org-missions-table tbody td {
   color: #e2e8f0 !important;

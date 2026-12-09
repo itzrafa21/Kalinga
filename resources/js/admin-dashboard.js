@@ -1057,7 +1057,7 @@ function renderAdminCreatedAtCell(value) {
         hour: "numeric",
         minute: "2-digit",
     });
-    return `<div>${escapeHtml(datePart)}</div><div class="small text-muted">${escapeHtml(timePart)}</div>`;
+    return `<div>${escapeHtml(datePart)}</div><div>${escapeHtml(timePart)}</div>`;
 }
 
 const adminCreatedAtSortDir = {
