@@ -450,6 +450,8 @@ body.admin-app .badge.bg-secondary,
 body.admin-app .badge.bg-primary,
 body.admin-app .badge.bg-info,
 body.admin-app .badge.bg-dark,
+body.admin-app .table tbody td > .badge,
+body.admin-app .org-missions-table tbody td > .badge,
 body.admin-app .badge-pill.status-pill,
 body.admin-app .num-status-pill,
 body.admin-app .cat-status-pill {
@@ -460,6 +462,32 @@ body.admin-app .cat-status-pill {
   width: 6rem;
   padding: 0.35rem 0.85rem;
   line-height: 1.2;
+  font-size: 12px;
+  font-weight: 500;
   text-align: center;
   white-space: nowrap;
+}
+
+/* Table row details share one size and color; status pills keep their own */
+body.admin-app .table tbody td,
+body.admin-app .org-missions-table tbody td {
+  font-size: 12px;
+  font-weight: 500;
+  color: #000000;
+}
+body.admin-app .table tbody td strong,
+body.admin-app .table tbody td .small,
+body.admin-app .table tbody td small,
+body.admin-app .table tbody td .text-muted,
+body.admin-app .org-missions-table tbody td strong,
+body.admin-app .org-missions-table tbody td .small,
+body.admin-app .org-missions-table tbody td small,
+body.admin-app .org-missions-table tbody td .text-muted {
+  font-size: inherit !important;
+  font-weight: inherit;
+  color: inherit !important;
+}
+html[data-theme="dark"] body.admin-app .table tbody td,
+html[data-theme="dark"] body.admin-app .org-missions-table tbody td {
+  color: #e2e8f0 !important;
 }

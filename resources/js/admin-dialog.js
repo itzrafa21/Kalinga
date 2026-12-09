@@ -26,15 +26,15 @@ function ensureMarkup() {
   padding: 1.5rem; box-shadow: 0 20px 50px rgba(0,0,0,0.2);
 }
 .admin-dialog h2 {
-  margin: 0 0 0.5rem; font-size: 1.2rem; color: #0f2419; font-weight: 700;
+  margin: 0 0 0.5rem; font-size: 19px; color: #0f2419; font-weight: 700;
 }
 .admin-dialog-message {
-  margin: 0 0 1rem; font-size: 0.92rem; color: #64748b; line-height: 1.5;
+  margin: 0 0 1rem; font-size: 15px; color: #64748b; line-height: 1.5;
   white-space: pre-wrap; word-break: break-word;
 }
 .admin-dialog-input {
   width: 100%; min-height: 88px; padding: 0.65rem 0.75rem; margin: 0 0 0.35rem;
-  border: 1px solid #e2e8f0; border-radius: 10px; font: inherit; font-size: 0.9rem;
+  border: 1px solid #e2e8f0; border-radius: 10px; font: inherit; font-size: 14px;
   resize: vertical; box-sizing: border-box;
 }
 .admin-dialog-input:focus {
@@ -42,14 +42,14 @@ function ensureMarkup() {
 }
 .admin-dialog-input[hidden] { display: none !important; }
 .admin-dialog-error {
-  min-height: 1.1rem; margin: 0 0 0.75rem; font-size: 0.82rem; color: #b91c1c;
+  min-height: 1.1rem; margin: 0 0 0.75rem; font-size: 13px; color: #b91c1c;
 }
 .admin-dialog-actions {
   display: flex; gap: 0.65rem; justify-content: flex-end; flex-wrap: wrap;
 }
 .admin-dialog-actions button {
   border: none; border-radius: 10px; padding: 0.55rem 1rem;
-  font-size: 0.88rem; font-weight: 600; cursor: pointer; font-family: inherit;
+  font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit;
 }
 .admin-dialog-cancel { background: #f1f5f9; color: #334155; }
 .admin-dialog-cancel:hover { background: #e2e8f0; }

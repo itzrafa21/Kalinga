@@ -85,11 +85,11 @@
     }
     .org-page__header h1 {
       margin: 0;
-      font-size: 1.05rem;
+      font-size: 17px;
       font-weight: 700;
       letter-spacing: 0.04em;
     }
-    .org-page__header i { font-size: 1.1rem; }
+    .org-page__header i { font-size: 18px; }
     .org-page__status[hidden],
     .org-page__body[hidden],
     .org-page__footer[hidden] { display: none !important; }
@@ -113,7 +113,7 @@
     .org-section-label {
       grid-column: 1 / -1;
       padding: 0.25rem 0 0;
-      font-size: 0.78rem;
+      font-size: 12px;
       font-weight: 700;
       letter-spacing: 0.06em;
       text-transform: uppercase;
@@ -142,7 +142,7 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      font-size: 0.95rem;
+      font-size: 15px;
       margin-top: 0.05rem;
     }
     .org-detail-row__content {
@@ -157,13 +157,13 @@
     .org-detail-row__label {
       font-weight: 700;
       color: #64748b;
-      font-size: 0.74rem;
+      font-size: 12px;
       text-transform: uppercase;
       letter-spacing: 0.04em;
     }
     .org-detail-row__value {
       color: #0f172a;
-      font-size: 0.95rem;
+      font-size: 15px;
       font-weight: 500;
       text-align: left;
       line-height: 1.55;
@@ -206,7 +206,7 @@
     .org-identity-description p {
       margin: 0;
       color: #0f172a;
-      font-size: 0.92rem;
+      font-size: 15px;
       font-weight: 500;
       line-height: 1.45;
       white-space: pre-wrap;
@@ -254,7 +254,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.25rem;
+      font-size: 20px;
     }
     .org-identity-fallback--missing {
       background: #f8fafc;
@@ -291,7 +291,7 @@
       border: 1px solid #86efac;
       background: #ecfdf3;
       color: #166534;
-      font-size: 0.8rem;
+      font-size: 13px;
       font-weight: 700;
       font-family: inherit;
       cursor: pointer;
@@ -304,7 +304,7 @@
       cursor: wait;
     }
     .org-doc-upload-status {
-      font-size: 0.78rem;
+      font-size: 12px;
       color: #64748b;
     }
     .org-doc-upload-status.is-error {
@@ -320,13 +320,13 @@
     .org-identity-label {
       font-weight: 700;
       color: #64748b;
-      font-size: 0.74rem;
+      font-size: 12px;
       text-transform: uppercase;
       letter-spacing: 0.04em;
     }
     .org-identity-name {
       color: #0f172a;
-      font-size: 1.15rem;
+      font-size: 18px;
       font-weight: 700;
       line-height: 1.3;
       word-break: break-word;
@@ -339,7 +339,7 @@
       display: inline-block;
       padding: 0.25rem 0.75rem;
       border-radius: 999px;
-      font-size: 0.75rem;
+      font-size: 12px;
       font-weight: 700;
       letter-spacing: 0.03em;
       text-transform: uppercase;
@@ -353,7 +353,7 @@
     .org-inactivity-note {
       display: block;
       margin-top: 0.45rem;
-      font-size: 0.82rem;
+      font-size: 13px;
       font-weight: 600;
       letter-spacing: 0;
       text-transform: none;
@@ -379,7 +379,7 @@
       border: 1px solid #dbe4dc;
       background: #fff;
       color: #64748b;
-      font-size: 0.82rem;
+      font-size: 13px;
       font-weight: 600;
       font-family: inherit;
       cursor: pointer;
@@ -400,7 +400,7 @@
     .org-detail-panel__title {
       margin: 0;
       padding: 1rem 1.5rem 0.35rem;
-      font-size: 1rem;
+      font-size: 16px;
       font-weight: 700;
       color: #14532d;
     }
@@ -411,7 +411,7 @@
     .org-missions-desc {
       margin: 0 0 0.85rem;
       color: #64748b;
-      font-size: 0.9rem;
+      font-size: 14px;
     }
     .org-missions-table-wrap {
       margin: 0 1.5rem;
@@ -424,7 +424,7 @@
     .org-missions-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.9rem;
+      font-size: 14px;
     }
     .org-missions-table thead th {
       background: #386b57;
@@ -491,7 +491,7 @@
       word-break: break-word;
     }
     .org-doc-meta__sub {
-      font-size: 0.78rem;
+      font-size: 12px;
       color: #64748b;
     }
     .org-doc-meta a,
@@ -537,7 +537,7 @@
       border-radius: 8px;
       padding: 0.65rem 1.15rem;
       font-weight: 600;
-      font-size: 0.9rem;
+      font-size: 14px;
       cursor: pointer;
       font-family: inherit;
       display: inline-flex;
@@ -578,7 +578,7 @@
       border-radius: 8px;
       padding: 0.5rem 0.65rem;
       font: inherit;
-      font-size: 0.92rem;
+      font-size: 15px;
       color: #111;
       background: #fff;
     }
@@ -590,7 +590,7 @@
     .org-edit-hint {
       display: block;
       margin-top: 0.3rem;
-      font-size: 0.75rem;
+      font-size: 12px;
       color: #64748b;
     }
     .org-edit-select {
@@ -637,7 +637,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.05rem;
+      font-size: 17px;
       line-height: 1;
       cursor: pointer;
       padding: 0;
@@ -679,19 +679,19 @@
       padding: 1.5rem 1.5rem 1.25rem;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
     }
-    .reject-modal h2 { margin: 0 0 0.35rem; font-size: 1.15rem; color: #0f2419; }
-    .reject-modal-help { margin: 0 0 1rem; font-size: 0.9rem; color: #64748b; line-height: 1.45; }
-    .reject-modal label { display: block; font-size: 0.82rem; font-weight: 600; color: #334155; margin-bottom: 0.4rem; }
+    .reject-modal h2 { margin: 0 0 0.35rem; font-size: 18px; color: #0f2419; }
+    .reject-modal-help { margin: 0 0 1rem; font-size: 14px; color: #64748b; line-height: 1.45; }
+    .reject-modal label { display: block; font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 0.4rem; }
     .reject-modal textarea {
       width: 100%; min-height: 100px; padding: 0.65rem 0.75rem;
       border: 1px solid #e2e8f0; border-radius: 10px; font-family: inherit;
-      font-size: 0.9rem; resize: vertical; box-sizing: border-box;
+      font-size: 14px; resize: vertical; box-sizing: border-box;
     }
     .reject-modal textarea:focus { outline: none; border-color: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2); }
     .reject-modal-actions { display: flex; gap: 0.65rem; justify-content: flex-end; margin-top: 1.15rem; }
     .reject-modal-actions button {
       border: none; border-radius: 10px; padding: 0.55rem 1rem;
-      font-size: 0.88rem; font-weight: 600; cursor: pointer;
+      font-size: 14px; font-weight: 600; cursor: pointer;
     }
     .reject-modal-cancel { background: #f1f5f9; color: #334155; }
     .reject-modal-confirm { background: #ef4444; color: #fff; }
@@ -700,12 +700,12 @@
       padding: 1.75rem 1.5rem 1.25rem; text-align: center;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
     }
-    .success-modal-icon { font-size: 3rem; color: #16a34a; margin-bottom: 0.75rem; line-height: 1; }
-    .success-modal h2 { margin: 0 0 0.5rem; font-size: 1.25rem; color: #0f2419; }
-    .success-modal-message { margin: 0 0 1.25rem; font-size: 0.95rem; color: #64748b; line-height: 1.5; }
+    .success-modal-icon { font-size: 48px; color: #16a34a; margin-bottom: 0.75rem; line-height: 1; }
+    .success-modal h2 { margin: 0 0 0.5rem; font-size: 20px; color: #0f2419; }
+    .success-modal-message { margin: 0 0 1.25rem; font-size: 15px; color: #64748b; line-height: 1.5; }
     .success-modal-confirm {
       border: none; border-radius: 10px; padding: 0.6rem 1.75rem;
-      font-size: 0.95rem; font-weight: 600; cursor: pointer;
+      font-size: 15px; font-weight: 600; cursor: pointer;
       background: #16a34a; color: #fff;
     }
   </style>

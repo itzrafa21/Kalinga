@@ -166,7 +166,7 @@ function renderCampaign(c) {
           </div>
           <div class="org-page__col">
             <h2 class="org-page__section-title">Targets &amp; Logistics</h2>
-            ${rightRows || '<p style="color:#6b7280;font-size:0.9rem;">No target or logistics details.</p>'}
+            ${rightRows || '<p style="color:#6b7280;font-size:14px;">No target or logistics details.</p>'}
           </div>`;
         body.hidden = false;
     }

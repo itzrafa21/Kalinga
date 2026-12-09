@@ -25,12 +25,12 @@
   }
   .admin-logout-modal h2 {
     margin: 0 0 0.5rem;
-    font-size: 1.2rem;
+    font-size: 19px;
     color: #0f2419;
   }
   .admin-logout-modal p {
     margin: 0 0 1.15rem;
-    font-size: 0.92rem;
+    font-size: 15px;
     color: #64748b;
     line-height: 1.5;
   }
@@ -43,7 +43,7 @@
     border: none;
     border-radius: 10px;
     padding: 0.55rem 1rem;
-    font-size: 0.88rem;
+    font-size: 14px;
     font-weight: 600;
     cursor: pointer;
     font-family: inherit;

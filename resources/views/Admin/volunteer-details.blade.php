@@ -85,11 +85,11 @@
     }
     .org-page__header h1 {
       margin: 0;
-      font-size: 1.05rem;
+      font-size: 17px;
       font-weight: 700;
       letter-spacing: 0.04em;
     }
-    .org-page__header i { font-size: 1.1rem; }
+    .org-page__header i { font-size: 18px; }
     .org-page__status[hidden],
     .org-page__body[hidden],
     .org-page__footer[hidden] { display: none !important; }
@@ -110,7 +110,7 @@
     .org-section-label {
       grid-column: 1 / -1;
       padding: 0.85rem 1.5rem 0.35rem;
-      font-size: 0.72rem;
+      font-size: 12px;
       font-weight: 700;
       letter-spacing: 0.06em;
       text-transform: uppercase;
@@ -139,7 +139,7 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      font-size: 0.9rem;
+      font-size: 14px;
       margin-top: 0.1rem;
     }
     .org-detail-row__content {
@@ -154,11 +154,11 @@
     .org-detail-row__label {
       font-weight: 600;
       color: #333;
-      font-size: 0.92rem;
+      font-size: 15px;
     }
     .org-detail-row__value {
       color: #555;
-      font-size: 0.92rem;
+      font-size: 15px;
       text-align: justify;
       text-justify: inter-word;
       line-height: 1.55;
@@ -191,7 +191,7 @@
       border: 1px solid #dbe4dc;
       background: #fff;
       color: #64748b;
-      font-size: 0.82rem;
+      font-size: 13px;
       font-weight: 600;
       font-family: inherit;
       cursor: pointer;
@@ -212,7 +212,7 @@
     .org-detail-panel__title {
       margin: 0;
       padding: 1rem 1.5rem 0.35rem;
-      font-size: 1rem;
+      font-size: 16px;
       font-weight: 700;
       color: #14532d;
     }
@@ -220,7 +220,7 @@
       display: inline-block;
       padding: 0.25rem 0.75rem;
       border-radius: 999px;
-      font-size: 0.75rem;
+      font-size: 12px;
       font-weight: 700;
       letter-spacing: 0.03em;
       color: #fff;
@@ -248,7 +248,7 @@
       border-radius: 8px;
       padding: 0.5rem 0.65rem;
       font: inherit;
-      font-size: 0.92rem;
+      font-size: 15px;
       color: #111;
       background: #fff;
     }
@@ -261,7 +261,7 @@
       border-radius: 8px;
       padding: 0.65rem 1.15rem;
       font-weight: 600;
-      font-size: 0.9rem;
+      font-size: 14px;
       cursor: pointer;
       font-family: inherit;
       display: inline-flex;

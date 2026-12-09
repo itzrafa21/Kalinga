@@ -58,14 +58,14 @@
       gap: 0.45rem;
       color: var(--text);
       font-weight: 800;
-      font-size: 1.15rem;
+      font-size: 18px;
       text-decoration: none;
       margin-bottom: 1.35rem;
       letter-spacing: -0.02em;
     }
     .brand i {
       color: var(--green);
-      font-size: 1.2rem;
+      font-size: 19px;
     }
 
     .admin-card {
@@ -86,13 +86,13 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.15rem;
+      font-size: 18px;
       margin-bottom: 1rem;
     }
 
     .admin-card h1 {
       margin: 0 0 0.3rem;
-      font-size: 1.7rem;
+      font-size: 27px;
       font-weight: 800;
       letter-spacing: -0.03em;
       color: var(--text);
@@ -102,7 +102,7 @@
     .admin-sub {
       margin: 0 0 1.35rem;
       color: var(--muted);
-      font-size: 0.92rem;
+      font-size: 15px;
       line-height: 1.45;
     }
 
@@ -110,7 +110,7 @@
 
     label {
       display: block;
-      font-size: 0.88rem;
+      font-size: 14px;
       font-weight: 700;
       color: var(--label);
       margin-bottom: 0.4rem;
@@ -123,7 +123,7 @@
       border-radius: 12px;
       background: var(--white);
       padding: 0 14px;
-      font-size: 0.95rem;
+      font-size: 15px;
       font-family: inherit;
       color: var(--text);
       outline: none;
@@ -181,7 +181,7 @@
       background: var(--green);
       color: var(--white);
       font-weight: 700;
-      font-size: 0.98rem;
+      font-size: 16px;
       font-family: inherit;
       cursor: pointer;
       display: inline-flex;
@@ -199,7 +199,7 @@
     .admin-note {
       margin: 1.15rem 0 0;
       color: #9ca3af;
-      font-size: 0.82rem;
+      font-size: 13px;
       text-align: center;
     }
 
@@ -207,7 +207,7 @@
       border-radius: 12px;
       padding: 0.75rem 0.9rem;
       margin-bottom: 1rem;
-      font-size: 0.88rem;
+      font-size: 14px;
       line-height: 1.45;
       border: 1px solid transparent;
     }

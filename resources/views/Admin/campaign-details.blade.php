@@ -85,7 +85,7 @@
     }
     .org-page__header h1 {
       margin: 0;
-      font-size: 1.125rem;
+      font-size: 18px;
       font-weight: 700;
       letter-spacing: 0.02em;
     }
@@ -105,7 +105,7 @@
     }
     .org-page__col { min-width: 0; }
     .org-page__section-title {
-      font-size: 0.85rem;
+      font-size: 14px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
@@ -121,7 +121,7 @@
       padding: 2.5rem 1.5rem;
       text-align: center;
       color: #6b7280;
-      font-size: 0.95rem;
+      font-size: 15px;
       flex: 1;
     }
     .org-page__status.is-error { color: #b91c1c; }
@@ -142,20 +142,20 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      font-size: 0.8rem;
+      font-size: 13px;
       margin-top: 0.1rem;
     }
     .org-detail-text {
       display: flex;
       flex-direction: column;
       gap: 0.12rem;
-      font-size: 0.92rem;
+      font-size: 15px;
       line-height: 1.45;
       min-width: 0;
       word-break: break-word;
     }
     .org-detail-text strong {
-      font-size: 0.78rem;
+      font-size: 12px;
       color: #6b7280;
       font-weight: 600;
     }
@@ -176,7 +176,7 @@
       display: inline-block;
       padding: 0.25rem 0.65rem;
       border-radius: 999px;
-      font-size: 0.75rem;
+      font-size: 12px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.03em;
@@ -201,7 +201,7 @@
       border-radius: 8px;
       padding: 0.65rem 1.15rem;
       font-weight: 600;
-      font-size: 0.9rem;
+      font-size: 14px;
       cursor: pointer;
       font-family: inherit;
       display: inline-flex;
@@ -242,27 +242,27 @@
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
     }
     .success-modal { text-align: center; }
-    .success-modal-icon { font-size: 3rem; color: #16a34a; margin-bottom: 0.75rem; line-height: 1; }
-    .reject-modal h2, .success-modal h2 { margin: 0 0 0.5rem; font-size: 1.2rem; color: #0f2419; }
-    .reject-modal-help, .success-modal-message { margin: 0 0 1rem; font-size: 0.9rem; color: #64748b; line-height: 1.5; }
-    .reject-modal label { display: block; font-size: 0.85rem; font-weight: 600; color: #334155; margin-bottom: 0.35rem; }
+    .success-modal-icon { font-size: 48px; color: #16a34a; margin-bottom: 0.75rem; line-height: 1; }
+    .reject-modal h2, .success-modal h2 { margin: 0 0 0.5rem; font-size: 19px; color: #0f2419; }
+    .reject-modal-help, .success-modal-message { margin: 0 0 1rem; font-size: 14px; color: #64748b; line-height: 1.5; }
+    .reject-modal label { display: block; font-size: 14px; font-weight: 600; color: #334155; margin-bottom: 0.35rem; }
     .reject-modal textarea {
       width: 100%; border: 1px solid #cbd5e1; border-radius: 10px;
-      padding: 0.65rem 0.75rem; font-size: 0.9rem; font-family: inherit; resize: vertical;
+      padding: 0.65rem 0.75rem; font-size: 14px; font-family: inherit; resize: vertical;
     }
-    .reject-modal-error { min-height: 1.1rem; margin: 0.35rem 0 0.75rem; font-size: 0.82rem; color: #dc2626; }
+    .reject-modal-error { min-height: 1.1rem; margin: 0.35rem 0 0.75rem; font-size: 13px; color: #dc2626; }
     .reject-modal-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
     .reject-modal-cancel {
       border: none; border-radius: 8px; padding: 0.5rem 1rem;
-      font-size: 0.9rem; font-weight: 600; cursor: pointer; background: #f1f5f9; color: #334155;
+      font-size: 14px; font-weight: 600; cursor: pointer; background: #f1f5f9; color: #334155;
     }
     .reject-modal-confirm {
       border: none; border-radius: 8px; padding: 0.5rem 1.1rem;
-      font-size: 0.9rem; font-weight: 600; cursor: pointer; background: #ef4444; color: #fff;
+      font-size: 14px; font-weight: 600; cursor: pointer; background: #ef4444; color: #fff;
     }
     .success-modal-confirm {
       border: none; border-radius: 10px; padding: 0.6rem 1.75rem;
-      font-size: 0.95rem; font-weight: 600; cursor: pointer; background: #275735; color: #fff;
+      font-size: 15px; font-weight: 600; cursor: pointer; background: #275735; color: #fff;
     }
   </style>
 </head>

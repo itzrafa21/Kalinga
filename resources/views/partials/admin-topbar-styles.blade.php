@@ -34,7 +34,7 @@
   }
   .admin-topbar .org-topbar-title {
     margin: 0;
-    font-size: 1.05rem;
+    font-size: 17px;
     font-weight: 700;
     color: #166534;
     white-space: nowrap;
@@ -72,7 +72,7 @@
     color: #14532d;
   }
   .admin-topbar .org-topbar-theme-btn i {
-    font-size: 1.25rem;
+    font-size: 20px;
     line-height: 1;
   }
   .admin-topbar .org-topbar-theme-btn .org-theme-icon-sun {
@@ -173,11 +173,11 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.15rem;
+    font-size: 18px;
     margin-bottom: 0;
   }
   body.admin-app .stat-card .stat-val {
-    font-size: 1.85rem;
+    font-size: 30px;
     font-weight: 700;
     line-height: 1.2;
     padding-right: 48px;
@@ -186,7 +186,7 @@
     color: #111827;
   }
   body.admin-app .stat-card .stat-label {
-    font-size: 0.85rem;
+    font-size: 14px;
     font-weight: 500;
     margin-top: 0.35rem;
   }
@@ -283,7 +283,7 @@
     border-bottom: 2px solid #163d30;
   }
   body.admin-app .admin-card .table tbody td {
-    font-size: 0.85rem;
+    font-size: 14px;
     vertical-align: middle;
     padding: 8px 10px;
   }
@@ -323,7 +323,7 @@
   body.admin-app .filter-dropdown {
     border-radius: 8px;
     padding: 8px 12px;
-    font-size: 0.875rem;
+    font-size: 14px;
   }
   html:not([data-theme="dark"]) body.admin-app .search-box,
   html:not([data-theme="dark"]) body.admin-app .filter-dropdown {
