@@ -42,28 +42,6 @@
             margin-bottom: 1.5rem;
         }
 
-        .create-mission-back {
-            flex-shrink: 0;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 42px;
-            height: 42px;
-            border-radius: 12px;
-            border: 1px solid #e2e8f0;
-            background: #fff;
-            color: #1e3a2f;
-            text-decoration: none;
-            transition: background 0.15s, border-color 0.15s, transform 0.15s;
-        }
-
-        .create-mission-back:hover {
-            background: #f0fdf4;
-            border-color: #86efac;
-            color: #166534;
-            transform: translateX(-2px);
-        }
-
         .create-mission-hero-text h1 {
             margin: 0 0 0.35rem;
             font-size: 1.65rem;
@@ -795,11 +773,6 @@
                 align-items: flex-start;
             }
 
-            .create-mission-back {
-                width: 38px;
-                height: 38px;
-            }
-
             .create-mission-hero-text h1 {
                 font-size: 1.2rem;
             }
@@ -842,10 +815,10 @@
 <main class="org-main-content">
     <div class="container-fluid main-container">
         <div class="create-mission-page">
+            <a href="/organization/dashboard" class="page-back">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Back
+            </a>
             <header class="create-mission-hero">
-                <a href="/organization/dashboard" class="create-mission-back" aria-label="Back to dashboard">
-                    <i class="bi bi-arrow-left"></i>
-                </a>
                 <div class="create-mission-hero-text">
                     <p>Fill in the details below. Your mission will be submitted for admin approval before volunteers can see it.</p>
                 </div>

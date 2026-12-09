@@ -1998,7 +1998,6 @@ function renderMissionFrame(
   const editUrl = `/missions/edit?id=${encodeURIComponent(missionId)}`;
   const lastUpdated = formatLastUpdated(mission);
   const backHref = inHistory ? "/missions/history" : "/organization/dashboard";
-  const backLabel = inHistory ? "History" : "Mission Management";
   const autoAcceptNote = missionHasAutoAccept(mission)
     ? `<span class="md-hero-auto-accept">Auto accepting volunteers</span>`
     : "";
@@ -2021,7 +2020,7 @@ function renderMissionFrame(
     inHistory
   );
 
-  setMissionPageNav(backHref, backLabel, topEdit);
+  setMissionPageNav(backHref, topEdit);
 
   container.innerHTML = `
     <div class="md-page">
@@ -2439,7 +2438,6 @@ function renderRejectedMissionPage(container, mission, missionId, user, inHistor
   const isOwner = Boolean(user && orgId && orgId === user.uid);
   const editUrl = `/missions/edit?id=${encodeURIComponent(missionId)}`;
   const backHref = inHistory ? "/missions/history" : "/organization/dashboard";
-  const backLabel = inHistory ? "History" : "Mission Management";
   const footerActions = renderOwnerFooterActions(
     isOwner,
     editUrl,
@@ -2447,7 +2445,7 @@ function renderRejectedMissionPage(container, mission, missionId, user, inHistor
     mission
   );
 
-  setMissionPageNav(backHref, backLabel);
+  setMissionPageNav(backHref);
 
   container.innerHTML = `
     <div class="md-page">
@@ -2626,13 +2624,13 @@ function clearMissionPageNav() {
   if (navEl) navEl.innerHTML = "";
 }
 
-function setMissionPageNav(backHref, backLabel, topActionsHtml = "") {
+function setMissionPageNav(backHref, topActionsHtml = "") {
   const backEl = document.getElementById("mdPageBack");
   const navEl = document.getElementById("mdTopNav");
   if (backEl) {
     backEl.innerHTML = `
-      <a href="${backHref}" class="md-back">
-        <i class="ti ti-arrow-left" aria-hidden="true"></i> ${escapeHtml(backLabel)}
+      <a href="${backHref}" class="page-back">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i> Back
       </a>`;
   }
   if (navEl) {
@@ -2647,18 +2645,9 @@ function isMissionReadOnly(mission, inHistory) {
 }
 
 function renderOwnerFooterActions(isOwner, editUrl, inHistory, mission = null) {
-  if (!isOwner) return "";
+  if (!isOwner || isMissionReadOnly(mission, inHistory)) return "";
 
-  const backLink = inHistory
-    ? `<a href="/missions/history" class="md-btn md-btn-outline-g"><i class="ti ti-history" aria-hidden="true"></i> Back to history</a>`
-    : "";
-
-  if (isMissionReadOnly(mission, inHistory)) {
-    return backLink;
-  }
-
-  return `${backLink}
-    <a href="${editUrl}" class="md-btn md-btn-g"><i class="ti ti-edit" aria-hidden="true"></i> Edit mission</a>`;
+  return `<a href="${editUrl}" class="md-btn md-btn-g"><i class="ti ti-edit" aria-hidden="true"></i> Edit mission</a>`;
 }
 
 function saveMissionDetailCache(orgId, missionId, payload) {

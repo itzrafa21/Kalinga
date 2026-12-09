@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
   @vite(['resources/css/app.css', 'resources/js/admin-organization-details.js'])
   @include('partials.admin-topbar-styles')
+  @include('partials.page-back-styles')
   <style>
     * { box-sizing: border-box; }
     body {
@@ -653,13 +654,6 @@
       background: #b91c1c;
       color: #fff;
     }
-    .org-action--back {
-      background: #16a34a;
-      color: #fff;
-      border: none;
-      padding: 0.65rem 2.5rem;
-    }
-    .org-action--back:hover { background: #15803d; color: #fff; }
     .org-action:disabled { opacity: 0.6; cursor: not-allowed; }
 
     .reject-modal-overlay,
@@ -750,11 +744,13 @@
     ])
     <div class="content">
       <section class="org-page" aria-label="Organization details">
+        <div class="page-back-slot">
+          <a class="page-back" href="/admin/dashboard#organizations"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
+        </div>
         <div class="org-page__status" id="orgPageStatus">Loading organization?</div>
         <div class="org-page__body" id="orgPageBody" hidden></div>
         <footer class="org-page__footer" id="orgPageFooter" hidden>
           <div class="org-page__actions" id="orgPageActions"></div>
-          <a class="org-action org-action--back" href="/admin/dashboard#organizations">Back</a>
         </footer>
       </section>
     </div>

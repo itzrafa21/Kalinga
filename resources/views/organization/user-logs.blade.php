@@ -49,22 +49,6 @@
       border-color: #386b57;
       box-shadow: 0 0 0 3px rgba(56, 107, 87, 0.14);
     }
-    .btn-logs-back {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      padding: 0.55rem 1rem;
-      border-radius: 10px;
-      border: 1px solid #cbd5e1;
-      background: #fff;
-      color: #1e293b;
-      font-size: 0.88rem;
-      font-weight: 600;
-      text-decoration: none;
-    }
-    .btn-logs-back:hover {
-      background: #f8fafc;
-    }
     .user-logs-table-wrap {
       background: #fff;
       border-radius: 12px;
@@ -121,6 +105,7 @@
   @include('partials.org-topbar', ['pageTitle' => 'User Logs'])
 
   <main class="org-main-content main-content">
+    <a class="page-back" href="/organization/users"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
     <div class="logs-toolbar">
       <p>Recent user account and access activity for this organization.</p>
       <div class="logs-toolbar-actions">
@@ -131,9 +116,6 @@
           placeholder="Search user or action…"
           aria-label="Search user logs"
         >
-        <a href="/organization/users" class="btn-logs-back">
-          <i class="bi bi-arrow-left"></i> Back to Users
-        </a>
       </div>
     </div>
 

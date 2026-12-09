@@ -32,8 +32,8 @@
   @include('partials.org-topbar', ['pageTitle' => 'Settlement detail'])
   <main class="org-main-content main-content settlement-page">
     <div class="settlement-page__body">
-      <div class="stl-toolbar" style="margin-bottom:1rem;">
-        <a class="stl-btn stl-btn--secondary" href="/donation/settlements"><i class="bi bi-arrow-left"></i> Back to list</a>
+      <a class="page-back" href="/donation/settlements"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
+      <div class="stl-toolbar" style="margin-bottom:1rem; justify-content: flex-end;">
         <div id="detailActions"></div>
       </div>
       <div id="detailRoot">

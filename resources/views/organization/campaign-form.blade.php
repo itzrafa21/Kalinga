@@ -40,17 +40,6 @@
       overflow-y: auto;
       padding: 1.25rem 1.5rem 1.25rem;
     }
-    .back-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.25rem;
-      color: #166534;
-      font-weight: 650;
-      text-decoration: none;
-      font-size: 0.9rem;
-      margin-bottom: 0.75rem;
-    }
-    .back-link:hover { text-decoration: underline; }
     .page-title {
       margin: 0 0 0.3rem;
       font-size: 1.85rem;
@@ -625,7 +614,7 @@
 
   <main class="org-main-content main-content campaign-form-page">
     <div class="campaign-scroll">
-      <a class="back-link" href="/donation">← Back to Donations</a>
+      <a class="page-back" href="/donation"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
       <p class="page-subtitle">Campaigns are reviewed by an admin before volunteers can donate.</p>
       <div id="campaignFormStatus" class="status-msg" hidden></div>
 

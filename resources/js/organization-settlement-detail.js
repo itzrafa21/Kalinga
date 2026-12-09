@@ -127,7 +127,7 @@ async function load() {
         document.getElementById("detailRoot").innerHTML = `
           <div class="stl-card stl-error" role="alert">
             <p>${escapeHtml(err?.message || "Settlement not found.")}</p>
-            <a class="stl-btn stl-btn--secondary" href="/donation/settlements">Back to list</a>
+            <a class="page-back" href="/donation/settlements"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
           </div>`;
     }
 }

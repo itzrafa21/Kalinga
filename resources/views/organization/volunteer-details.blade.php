@@ -20,25 +20,6 @@
     .vd-page-head {
       margin-bottom: 1.25rem;
     }
-    .vd-back {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 13px;
-      font-weight: 600;
-      color: #166534;
-      text-decoration: none;
-      margin-bottom: 0.65rem;
-      padding: 6px 12px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.9);
-      border: 1px solid #c5d9ce;
-      transition: background 0.2s, color 0.2s;
-    }
-    .vd-back:hover {
-      background: #fff;
-      color: #15803d;
-    }
     .vd-page-title {
       margin: 0;
       font-size: 1.5rem;
@@ -367,8 +348,8 @@
 
   <main class="org-main-content main-content">
     <header class="vd-page-head">
-      <a href="/organization/volunteers" class="vd-back">
-        <i class="bi bi-arrow-left"></i> Back to volunteers
+      <a href="/organization/volunteers" class="page-back">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i> Back
       </a>
     </header>
 

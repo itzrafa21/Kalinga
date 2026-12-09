@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
   @vite(['resources/css/app.css', 'resources/js/admin-campaign-details.js'])
   @include('partials.admin-topbar-styles')
+  @include('partials.page-back-styles')
   <style>
     * { box-sizing: border-box; }
     body {
@@ -217,13 +218,6 @@
       border: none;
     }
     .org-action--verify:hover { background: #15803d; }
-    .org-action--back {
-      background: #16a34a;
-      color: #fff;
-      border: none;
-      padding: 0.65rem 2.5rem;
-    }
-    .org-action--back:hover { background: #15803d; color: #fff; }
     .org-action:disabled { opacity: 0.6; cursor: not-allowed; }
     .reject-modal-overlay, .success-modal-overlay {
       position: fixed;
@@ -303,11 +297,13 @@
     ])
     <div class="content">
       <section class="org-page" aria-label="Campaign details">
+        <div class="page-back-slot">
+          <a class="page-back" href="/admin/dashboard#campaigns"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
+        </div>
         <div class="org-page__status" id="campaignPageStatus">Loading campaign…</div>
         <div class="org-page__body" id="campaignPageBody" hidden></div>
         <footer class="org-page__footer" id="campaignPageFooter" hidden>
           <div class="org-page__actions" id="campaignPageActions"></div>
-          <a class="org-action org-action--back" href="/admin/dashboard#campaigns">Back</a>
         </footer>
       </section>
     </div>

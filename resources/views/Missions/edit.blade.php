@@ -117,28 +117,6 @@
     }
     .md-btn-outline-g { background: #fff; color: #15803d; border-color: #bbf7d0; }
     .md-btn-outline-g:hover { background: #f0fdf4; color: #15803d; }
-    .md-back {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 13px;
-      color: #166534;
-      font-weight: 600;
-      text-decoration: none;
-      padding: 8px 14px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.85);
-      border: 1px solid rgba(22, 163, 74, 0.15);
-      box-shadow: 0 1px 3px rgba(22, 101, 52, 0.08);
-      transition: background 0.2s, box-shadow 0.2s, transform 0.15s;
-    }
-    .md-back:hover {
-      background: #fff;
-      box-shadow: 0 4px 12px rgba(22, 101, 52, 0.12);
-      transform: translateX(-2px);
-      color: #166534;
-    }
-    .md-back i { font-size: 16px; }
     .md-hero {
       padding: 1.5rem 1.6rem 1.35rem;
       border-radius: 18px;
@@ -592,8 +570,8 @@
   <div class="md-wrap">
     <header class="md-page-head">
       <div id="mdPageBack">
-        <a href="/organization/dashboard" class="md-back" id="editMissionBack">
-          <i class="ti ti-arrow-left" aria-hidden="true"></i> Dashboard
+        <a href="/organization/dashboard" class="page-back" id="editMissionBack">
+          <i class="bi bi-arrow-left" aria-hidden="true"></i> Back
         </a>
       </div>
       <nav id="mdTopNav" class="md-topbar-actions" aria-label="Edit mission actions">

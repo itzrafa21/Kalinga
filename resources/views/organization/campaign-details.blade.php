@@ -39,17 +39,6 @@
       overflow-y: auto;
       padding: 1.25rem 1.5rem 1.5rem;
     }
-    .back-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.25rem;
-      color: #166534;
-      font-weight: 650;
-      text-decoration: none;
-      font-size: 0.9rem;
-      margin-bottom: 0.85rem;
-    }
-    .back-link:hover { text-decoration: underline; }
     .page-head {
       display: flex;
       align-items: center;
@@ -804,7 +793,7 @@
 
   <main class="org-main-content main-content campaign-details-page" id="mainContent">
     <div class="campaign-scroll">
-      <a class="back-link" href="/donation">← Back to donations</a>
+      <a class="page-back" href="/donation"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
       <div id="campaignDetailsStatus" class="status-msg" hidden></div>
 
       <div class="page-head">

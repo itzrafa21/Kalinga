@@ -189,27 +189,6 @@
       flex-wrap: wrap;
       gap: 12px;
     }
-    .md-back {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 13px;
-      color: #166534;
-      font-weight: 600;
-      text-decoration: none;
-      padding: 8px 14px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.85);
-      border: 1px solid rgba(22, 163, 74, 0.15);
-      box-shadow: 0 1px 3px rgba(22, 101, 52, 0.08);
-      transition: background 0.2s, box-shadow 0.2s, transform 0.15s;
-    }
-    .md-back:hover {
-      background: #fff;
-      box-shadow: 0 4px 12px rgba(22, 101, 52, 0.12);
-      transform: translateX(-2px);
-    }
-    .md-back i { font-size: 16px; }
     .md-topbar-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .md-hero {
       padding: 1.5rem 1.6rem 1.35rem;

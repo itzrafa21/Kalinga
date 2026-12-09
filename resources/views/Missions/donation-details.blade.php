@@ -40,12 +40,6 @@
       border: 1px solid transparent;
       cursor: pointer;
     }
-    .back-row .btn-outline-secondary {
-      background: #f8fafc;
-      color: #334155;
-      border-color: #cbd5e1;
-    }
-    .back-row .btn-outline-secondary:hover { background: #e2e8f0; }
     .back-row .btn-outline-success {
       background: #ecfdf3;
       color: #166534;
@@ -109,6 +103,9 @@
   @include('partials.org-topbar', ['pageTitle' => 'Donation Details'])
 
   <main class="org-main-content main-content">
+    <a href="/missions/create" class="page-back" id="donationPageBack">
+      <i class="bi bi-arrow-left" aria-hidden="true"></i> Back
+    </a>
     <div class="donation-view-card">
       <p class="desc">These are the GCash details from your Donation Center. Volunteers will use them for this mission.</p>
 
@@ -137,7 +134,6 @@
       </div>
 
       <div class="back-row">
-        <a href="/missions/create" class="btn btn-outline-secondary">← Back to create mission</a>
         <a href="/donation" class="btn btn-outline-success">Edit donation details</a>
         <button type="button" class="btn btn-success" id="useForMissionBtn" hidden>Use for this mission</button>
       </div>
@@ -226,12 +222,9 @@ function readDraft() {
 
 let data = readDraft();
 
-const backLink = document.querySelector(".back-row a.btn-outline-secondary");
+const backLink = document.getElementById("donationPageBack");
 if (backLink) {
   backLink.href = returnUrl;
-  backLink.textContent = returnUrl.includes("/missions/edit")
-    ? "← Back to edit mission"
-    : "← Back to create mission";
 }
 
 function markReturnToCreate() {

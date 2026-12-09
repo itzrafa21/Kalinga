@@ -33,7 +33,7 @@
   <main class="org-main-content main-content settlement-page">
     <div class="settlement-page__body">
       <div class="page-top">
-        <a class="stl-btn stl-btn--secondary" href="/donation/settlements"><i class="bi bi-arrow-left"></i> Back</a>
+        <a class="page-back" href="/donation/settlements"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
         <h1>Request settlement</h1>
         <p>Ask Kalinga to release donated funds for one of your published campaigns.</p>
       </div>

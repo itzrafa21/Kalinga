@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
   @vite(['resources/css/app.css', 'resources/js/admin-volunteer-details.js'])
   @include('partials.admin-topbar-styles')
+  @include('partials.page-back-styles')
   <style>
     * { box-sizing: border-box; }
     body {
@@ -268,15 +269,12 @@
       gap: 0.4rem;
       text-decoration: none;
     }
-    .org-action--back,
     .org-action--save {
       background: #16a34a;
       color: #fff;
       border: none;
       padding: 0.65rem 1.15rem;
     }
-    .org-action--back { padding: 0.65rem 2.5rem; }
-    .org-action--back:hover,
     .org-action--save:hover { background: #15803d; color: #fff; }
     .org-action--edit {
       background: #fff;
@@ -327,6 +325,9 @@
     ])
     <div class="content">
       <section class="org-page" aria-label="Volunteer details">
+        <div class="page-back-slot">
+          <a class="page-back" href="/admin/dashboard#volunteers"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
+        </div>
         <div class="org-page__status" id="volunteerPageStatus">Loading volunteer?</div>
         <div class="org-page__body" id="volunteerPageBody" hidden></div>
         <footer class="org-page__footer" id="volunteerPageFooter" hidden></footer>

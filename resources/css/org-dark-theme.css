@@ -261,8 +261,18 @@ html[data-theme="dark"] body.org-app .back-link {
   color: #cbd5e1 !important;
 }
 
-html[data-theme="dark"] body.org-app a:not(.btn):not(.btn-primary):not(.btn-table):not(.org-sidebar a) {
+html[data-theme="dark"] body.org-app a:not(.btn):not(.btn-primary):not(.btn-table):not(.org-sidebar a):not(.page-back) {
   color: #86efac;
+}
+
+html[data-theme="dark"] body.org-app .page-back {
+  background: #1e293b !important;
+  border-color: #475569 !important;
+  color: #e2e8f0 !important;
+}
+html[data-theme="dark"] body.org-app .page-back:hover {
+  background: #334155 !important;
+  color: #e2e8f0 !important;
 }
 
 html[data-theme="dark"] body.org-app input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),

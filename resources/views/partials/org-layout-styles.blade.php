@@ -326,3 +326,4 @@
   }
 
 </style>
+@include('partials.page-back-styles')

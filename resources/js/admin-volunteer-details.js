@@ -295,12 +295,11 @@ function paintVolunteer(volunteer, { preserveTab = true } = {}) {
   if (status) status.hidden = true;
   if (footer) {
     footer.hidden = false;
-    const back = `<a class="org-action org-action--back" href="/admin/dashboard#volunteers">Back</a>`;
     const actions = volunteerEditing
       ? `<button type="button" class="org-action org-action--ghost" id="volCancelEditBtn">Cancel</button>
          <button type="button" class="org-action org-action--save" id="volSaveBtn"><i class="fas fa-save"></i> Save changes</button>`
       : `<button type="button" class="org-action org-action--edit" id="volEditBtn"><i class="fas fa-pen"></i> Edit details</button>`;
-    footer.innerHTML = `<div class="org-page__actions">${actions}</div>${back}`;
+    footer.innerHTML = `<div class="org-page__actions">${actions}</div>`;
     document.getElementById("volEditBtn")?.addEventListener("click", () => {
       volunteerEditing = true;
       paintVolunteer(volunteer);

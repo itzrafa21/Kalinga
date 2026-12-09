@@ -293,11 +293,22 @@ html[data-theme="dark"] body.admin-app .org-page__header h1,
 html[data-theme="dark"] body.admin-app .org-page__header i {
   color: #ecfdf5 !important;
 }
-html[data-theme="dark"] body.admin-app .org-action--back,
 html[data-theme="dark"] body.admin-app .org-action:not(.org-action--verify):not(.org-action--save):not(.org-action--reject) {
   background: #334155 !important;
   border-color: #475569 !important;
   color: #e2e8f0 !important;
+}
+html[data-theme="dark"] body.admin-app .page-back {
+  background: #1e293b !important;
+  border-color: #475569 !important;
+  color: #e2e8f0 !important;
+}
+html[data-theme="dark"] body.admin-app .page-back:hover {
+  background: #334155 !important;
+  color: #e2e8f0 !important;
+}
+html[data-theme="dark"] body.admin-app .page-back-slot {
+  background: transparent !important;
 }
 html[data-theme="dark"] body.admin-app .org-action--reject {
   background: transparent !important;
@@ -308,7 +319,7 @@ html[data-theme="dark"] body.admin-app .org-action--reject:hover {
   background: #7f1d1d !important;
   color: #fecaca !important;
 }
-html[data-theme="dark"] body.admin-app a:not(.btn):not(.nav-item):not(.org-action) {
+html[data-theme="dark"] body.admin-app a:not(.btn):not(.nav-item):not(.org-action):not(.page-back) {
   color: #86efac;
 }
 
