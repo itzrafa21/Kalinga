@@ -6,6 +6,7 @@ import {
     resolveOrgSession,
     sessionCan,
     softRefreshOrgSession,
+    startOrgAccessRightsWatch,
     writeCachedOrgSession,
 } from "./org-session.js";
 import {
@@ -289,16 +290,13 @@ onAuthStateChanged(auth, async (user) => {
             return;
         }
 
-        const sessionAge = Date.now() - (Number(session.cachedAt) || 0);
-        const shouldSoftRefresh =
-            Boolean(session.fromCache) && sessionAge >= 5 * 60 * 1000;
-
         writeCachedOrgSession(session);
         applyModuleNavAccess(session);
-        if (shouldSoftRefresh) {
+        if (!session.isOwner) {
             softRefreshOrgSession(user, window.location.pathname, {
                 force: true,
             });
+            void startOrgAccessRightsWatch(user);
         }
 
         const profileUid = session.orgId;
@@ -335,4 +333,16 @@ onAuthStateChanged(auth, async (user) => {
         setUsersNavVisible(false);
         setOrgWelcomeName(user.displayName || user.email);
     }
+});
+
+// When access rights change live, refresh sidebar links without requiring logout.
+window.addEventListener("kalinga:org-access-updated", (event) => {
+    const session = event?.detail?.session;
+    if (!session) return;
+    applyModuleNavAccess(session);
+    setUsersNavVisible(Boolean(session.isOwner));
+    document.documentElement.setAttribute(
+        "data-org-owner",
+        session.isOwner ? "1" : "0"
+    );
 });

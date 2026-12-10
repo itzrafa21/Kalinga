@@ -1,4 +1,4 @@
-import { doc, getDoc } from "firebase/firestore";
+import { collection, doc, getDoc, onSnapshot } from "firebase/firestore";
 import { db } from "./firebase.js";
 import {
     accessRightsForRole,
@@ -13,8 +13,11 @@ const liveInflight = new Map();
 const softRefreshStarted = new Set();
 const SESSION_CACHE_PREFIX = "kalinga-org-session:";
 const LAST_AUTH_UID_KEY = "kalinga-org-session:lastAuthUid";
-/** Soft-refresh live rights only after this window — nav uses cache. */
-const SESSION_SOFT_REFRESH_MS = 5 * 60 * 1000;
+const ACCESS_UPDATED_EVENT = "kalinga:org-access-updated";
+
+/** @type {null | (() => void)} */
+let accessRightsWatchUnsub = null;
+let accessRightsWatchUid = "";
 
 function identityUid(user) {
     if (!user) return "";
@@ -105,6 +108,9 @@ export function clearOrgSessionCache(authUid) {
     } catch (err) {
         console.warn("[WARN] clearOrgSessionCache:", err);
     }
+    if (!authUid || authUid === accessRightsWatchUid) {
+        stopOrgAccessRightsWatch();
+    }
     clearOrgSession(authUid);
 }
 
@@ -132,6 +138,113 @@ export function applyCachedDenyAttributes(session) {
 
 export function revealOrgPageContent() {
     document.documentElement.removeAttribute("data-org-access-boot");
+}
+
+function publishOrgAccessUpdate(session) {
+    if (!session) return;
+    try {
+        window.dispatchEvent(
+            new CustomEvent(ACCESS_UPDATED_EVENT, { detail: { session } })
+        );
+    } catch (err) {
+        console.warn("[WARN] publishOrgAccessUpdate:", err);
+    }
+}
+
+function applyLiveAccessChange(session, pathname = window.location.pathname) {
+    if (!session) return;
+    applyCachedDenyAttributes(session);
+    publishOrgAccessUpdate(session);
+
+    const moduleId = moduleIdForPath(pathname);
+    const onDeniedScreen = Boolean(document.querySelector(".org-access-denied"));
+
+    if (
+        (moduleId === "users" || pathname.startsWith("/organization/users")) &&
+        !session.isOwner
+    ) {
+        blockPageContent();
+        return;
+    }
+
+    if (moduleId && !sessionCan(session, moduleId)) {
+        blockPageContent();
+        return;
+    }
+
+    // Rights were granted while this page showed Access Denied — reload to open it.
+    if (onDeniedScreen && (!moduleId || sessionCan(session, moduleId))) {
+        window.location.reload();
+    }
+}
+
+export function stopOrgAccessRightsWatch() {
+    if (typeof accessRightsWatchUnsub === "function") {
+        try {
+            accessRightsWatchUnsub();
+        } catch {
+            /* ignore */
+        }
+    }
+    accessRightsWatchUnsub = null;
+    accessRightsWatchUid = "";
+}
+
+/**
+ * Keep team-member access rights live so sidebar/page access update without logout.
+ */
+export async function startOrgAccessRightsWatch(user) {
+    const uid = identityUid(user);
+    if (!uid) return;
+    if (accessRightsWatchUid === uid && accessRightsWatchUnsub) return;
+
+    stopOrgAccessRightsWatch();
+    accessRightsWatchUid = uid;
+
+    let session = memory.get(uid) || readCachedOrgSession(uid);
+    if (!session || session.fromCache || !session.orgId) {
+        session = await resolveOrgSession(user, { force: true });
+    }
+    if (!session || session.isOwner || !session.orgId) return;
+
+    const rightsCol = collection(
+        db,
+        "organizations",
+        session.orgId,
+        "org_members",
+        uid,
+        "access_rights"
+    );
+
+    accessRightsWatchUnsub = onSnapshot(
+        rightsCol,
+        (snap) => {
+            const raw = {};
+            snap.forEach((entry) => {
+                raw[entry.id] = entry.data();
+            });
+            const accessRights = Object.keys(raw).length
+                ? normalizeAccessRights(raw)
+                : accessRightsForRole(session.member?.role || "staff");
+
+            const prev = memory.get(uid) || session;
+            const next = {
+                ...prev,
+                authUid: uid,
+                orgId: session.orgId,
+                isOwner: false,
+                accessRights,
+                fromCache: false,
+                cachedAt: Date.now(),
+            };
+            memory.set(uid, next);
+            writeCachedOrgSession(next);
+            applyLiveAccessChange(next);
+        },
+        (err) => {
+            console.warn("[WARN] access rights watch:", err);
+        }
+    );
 }
 
 /**
@@ -208,25 +321,20 @@ export async function resolveOrgSession(user, { force = false } = {}) {
 }
 
 /**
- * Non-blocking revalidation when cache is stale. Deduped across page scripts.
+ * Non-blocking revalidation of live rights. Deduped across page scripts.
+ * Team members always re-fetch so newly granted access appears without logout.
  */
 export function softRefreshOrgSession(
     user,
     pathname = window.location.pathname,
-    { force = false } = {}
+    { force = true } = {}
 ) {
     const uid = identityUid(user);
     if (!uid) return;
-
-    if (!force) {
-        const cached = readCachedOrgSession(uid) || memory.get(uid);
-        const age = Date.now() - (Number(cached?.cachedAt) || 0);
-        if (cached && age < SESSION_SOFT_REFRESH_MS) return;
-    }
     if (softRefreshStarted.has(uid)) return;
     softRefreshStarted.add(uid);
 
-    void resolveOrgSession(user, { force: true })
+    void resolveOrgSession(user, { force: Boolean(force) })
         .then((live) => {
             if (!live) {
                 clearOrgSessionCache(uid);
@@ -238,21 +346,15 @@ export function softRefreshOrgSession(
                 window.location.href = "/organization/login";
                 return;
             }
+            live = {
+                ...live,
+                fromCache: false,
+                cachedAt: Date.now(),
+            };
+            memory.set(uid, live);
             writeCachedOrgSession(live);
-            applyCachedDenyAttributes(live);
-
-            const moduleId = moduleIdForPath(pathname);
-            if (
-                (moduleId === "users" ||
-                    pathname.startsWith("/organization/users")) &&
-                !live.isOwner
-            ) {
-                blockPageContent();
-                return;
-            }
-            if (moduleId && !sessionCan(live, moduleId)) {
-                blockPageContent();
-            }
+            applyLiveAccessChange(live, pathname);
+            void startOrgAccessRightsWatch(user);
         })
         .catch((err) => {
             console.warn("[WARN] softRefreshOrgSession:", err);
@@ -339,14 +441,13 @@ export async function requireOrgPageAccess(user, pathname = window.location.path
         return null;
     }
 
-    const sessionAge = Date.now() - (Number(session.cachedAt) || 0);
-    const shouldSoftRefresh =
-        Boolean(session.fromCache) && sessionAge >= SESSION_SOFT_REFRESH_MS;
-
     writeCachedOrgSession(session);
     applyCachedDenyAttributes(session);
-    if (shouldSoftRefresh) {
+
+    // Team members: always refresh + watch rights so grants show without logout.
+    if (!session.isOwner) {
         softRefreshOrgSession(user, pathname, { force: true });
+        void startOrgAccessRightsWatch(user);
     }
 
     const moduleId = moduleIdForPath(pathname);
