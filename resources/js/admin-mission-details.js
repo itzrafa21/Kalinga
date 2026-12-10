@@ -587,6 +587,17 @@ async function loadMission() {
         renderMission(saved.mission, saved.orgDisplayName || "");
         return;
     }
+    const listed = readAdminCache(ADMIN_CACHE_KEYS.MISSIONS)?.payload;
+    const fromList = Array.isArray(listed)
+        ? listed.find((item) => item.id === missionId)
+        : null;
+    if (fromList) {
+        renderMission(
+            fromList,
+            fromList.displayOrgName || fromList.orgName || ""
+        );
+        return;
+    }
     try {
         const snap = await loadMissionSnap();
         if (!snap.exists()) {

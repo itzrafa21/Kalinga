@@ -78,15 +78,14 @@ function getCachedUserProfile(userId) {
 
 function showVolunteerTableLoading() {
     if (!volunteerTable) return;
-    volunteerTable.innerHTML = `
-        <tr class="missions-loading-row">
-            <td colspan="4">
-                <div class="missions-loading">
-                    <div class="missions-loading-spinner" aria-hidden="true"></div>
-                    <span>Loading volunteers…</span>
-                </div>
-            </td>
-        </tr>`;
+    // Keep hydrate/cache paint; cold path stays empty until rows render.
+    if (
+        volunteerTable.innerHTML.trim() &&
+        !isLoadingTableHtml(volunteerTable.innerHTML)
+    ) {
+        return;
+    }
+    volunteerTable.innerHTML = "";
 }
 
 async function enrichVolunteersFromProfiles(volunteers) {

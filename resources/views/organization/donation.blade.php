@@ -493,9 +493,7 @@
                 <th>Actions</th>
               </tr>
             </thead>
-            <tbody id="campaignsTableBody">
-              <tr><td colspan="5" class="empty-state">Loading…</td></tr>
-            </tbody>
+            <tbody id="campaignsTableBody"></tbody>
           </table>
         </div>
         <div class="org-table-footer">

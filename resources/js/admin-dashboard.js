@@ -1000,12 +1000,14 @@ async function loadOrganizationsData({ force = false } = {}) {
                     id: d.id,
                     ...d.data(),
                 }));
-                for (const org of orgs) {
-                    const next = await applyOrgInactivity(org.id, org, {
-                        recordUse: false,
-                    });
-                    Object.assign(org, next);
-                }
+                await Promise.all(
+                    orgs.map(async (org) => {
+                        const next = await applyOrgInactivity(org.id, org, {
+                            recordUse: false,
+                        });
+                        Object.assign(org, next);
+                    })
+                );
                 orgs.sort((a, b) => {
                     const diff = compareCreatedAtDesc(
                         a.createdAt || a.registeredAt || a.submittedAt,
@@ -1106,6 +1108,23 @@ function persistAdminListTable(cacheKey, tbodyId, searchId, filterId, sortKey) {
     if (!isDefaultAdminTableView(searchId, filterId, sortKey)) return;
     const tbody = document.getElementById(tbodyId);
     writeAdminTableHtml(cacheKey, tbody?.innerHTML || "");
+}
+
+function seedAdminMissionDetailCaches(missions = allAdminMissions) {
+    if (!Array.isArray(missions)) return;
+    for (const m of missions) {
+        const id = m?.id;
+        if (!id) continue;
+        const key = `mission-detail:${id}`;
+        const existing = readAdminCache(key)?.payload;
+        if (existing?.record?.mission) continue;
+        writeAdminCache(key, {
+            record: {
+                mission: m,
+                orgDisplayName: m.displayOrgName || m.orgName || "",
+            },
+        });
+    }
 }
 
 function formatAdminCreatedAt(value) {
@@ -1475,6 +1494,7 @@ async function loadMissionsData({ force = false } = {}) {
             Array.isArray(readAdminCache(ADMIN_CACHE_KEYS.MISSIONS)?.payload)
         ) {
             allAdminMissions = readAdminCache(ADMIN_CACHE_KEYS.MISSIONS).payload;
+            seedAdminMissionDetailCaches(allAdminMissions);
             if (adminTableAlreadyPainted("missionsTableBody")) {
                 initAdminMissionsPaginationControls();
                 applyAdminMissionsPagination();
@@ -1528,6 +1548,7 @@ async function loadMissionsData({ force = false } = {}) {
 
         allAdminMissions = Array.isArray(missions) ? missions : [];
         renderAdminMissionsTable(allAdminMissions);
+        seedAdminMissionDetailCaches(allAdminMissions);
         console.log("[SUCCESS] Missions data loaded:", allAdminMissions.length);
     } catch (error) {
         console.error("Error loading missions data:", error);
@@ -2160,9 +2181,6 @@ async function loadVolunteersData({ force = false } = {}) {
     const cached = readAdminCache(ADMIN_CACHE_KEYS.VOLUNTEERS);
     const hasCachedRows = Array.isArray(cached?.payload);
 
-    // Level badge colors come from Rules & Rewards — load config before any paint.
-    await loadPlatformConfig();
-
     if (!force && hasCachedRows) {
         allAdminVolunteers = cached.payload;
         const paintedCells = document.querySelector("#volunteersTableBody tr")?.children.length || 0;
@@ -2170,12 +2188,9 @@ async function loadVolunteersData({ force = false } = {}) {
         if (!adminTableAlreadyPainted("volunteersTableBody") || paintedCells > headerCells) {
             filterVolunteers();
         }
+        // Refine level badge colors after paint.
+        void loadPlatformConfig().then(() => filterVolunteers());
         return;
-    }
-
-    if (!hasCachedRows) {
-        tbody.innerHTML =
-            '<tr><td colspan="7" class="text-center text-muted">Loading volunteers…</td></tr>';
     }
 
     if (volunteersRefreshInFlight) {

@@ -19,7 +19,14 @@ import {
     requireOrgPageAccess,
     sessionCan,
 } from "./org-session.js";
-import { invalidateOrgCache, ORG_CACHE_KEYS } from "./org-data-cache.js";
+import {
+    invalidateOrgCache,
+    ORG_CACHE_KEYS,
+    LAST_ORG_UID_KEY,
+    readOrgCache,
+    writeOrgCache,
+    campaignDetailCacheKey,
+} from "./org-data-cache.js";
 import {
     CAMPAIGN_STATUS,
     campaignAcceptsGoods,
@@ -201,51 +208,54 @@ async function loadFirestoreDonations() {
     const rows = [];
     const errors = [];
 
-    // Actual donor receipts live under donation_campaigns/{id}/donors.
-    try {
-        const snap = await getDocs(
-            collection(db, "donation_campaigns", campaignId, "donors")
-        );
-        snap.docs.forEach((d) =>
-            rows.push(normalizeDonorDoc(d.id, d.data() || {}))
-        );
-    } catch (error) {
-        console.warn("[WARN] campaign donors:", error);
-        errors.push(error);
-    }
-
-    // Legacy / alternate receipt paths.
-    try {
-        const snap = await getDocs(
+    const queries = [
+        getDocs(collection(db, "donation_campaigns", campaignId, "donors"))
+            .then((snap) => {
+                snap.docs.forEach((d) =>
+                    rows.push(normalizeDonorDoc(d.id, d.data() || {}))
+                );
+            })
+            .catch((error) => {
+                console.warn("[WARN] campaign donors:", error);
+                errors.push(error);
+            }),
+        getDocs(
             collection(db, "donation_campaigns", campaignId, "transactions")
-        );
-        snap.docs.forEach((d) =>
-            rows.push(normalizeDonorDoc(d.id, d.data() || {}))
-        );
-    } catch (error) {
-        console.warn("[WARN] campaign transactions:", error);
-        errors.push(error);
-    }
+        )
+            .then((snap) => {
+                snap.docs.forEach((d) =>
+                    rows.push(normalizeDonorDoc(d.id, d.data() || {}))
+                );
+            })
+            .catch((error) => {
+                console.warn("[WARN] campaign transactions:", error);
+                errors.push(error);
+            }),
+    ];
 
     if (orgId) {
-        try {
-            const snap = await getDocs(
+        queries.push(
+            getDocs(
                 query(
                     collection(db, "donations"),
                     where("orgId", "==", orgId),
                     where("campaignId", "==", campaignId),
                     limit(100)
                 )
-            );
-            snap.docs.forEach((d) =>
-                rows.push(normalizeDonorDoc(d.id, d.data() || {}))
-            );
-        } catch (error) {
-            console.warn("[WARN] donations orgId+campaignId:", error);
-            errors.push(error);
-        }
+            )
+                .then((snap) => {
+                    snap.docs.forEach((d) =>
+                        rows.push(normalizeDonorDoc(d.id, d.data() || {}))
+                    );
+                })
+                .catch((error) => {
+                    console.warn("[WARN] donations orgId+campaignId:", error);
+                    errors.push(error);
+                })
+        );
     }
 
+    await Promise.all(queries);
     return { rows, errors };
 }
 
@@ -418,21 +428,23 @@ async function loadTransactions() {
     if (!list) return;
     list.innerHTML = '<li class="donation-empty">Loading…</li>';
 
-    let apiRows = [];
-    let firestoreRows = [];
+    const [apiResult, firestoreResult] = await Promise.allSettled([
+        loadApiDonations(),
+        loadFirestoreDonations(),
+    ]);
 
-    try {
-        const api = await loadApiDonations();
-        apiRows = api.donations;
-    } catch (error) {
-        console.warn("Donation API unavailable:", error);
+    const apiRows =
+        apiResult.status === "fulfilled" ? apiResult.value.donations || [] : [];
+    if (apiResult.status === "rejected") {
+        console.warn("Donation API unavailable:", apiResult.reason);
     }
 
-    try {
-        const loaded = await loadFirestoreDonations();
-        firestoreRows = loaded.rows || [];
-    } catch (error) {
-        console.warn("Firestore donations unavailable:", error);
+    const firestoreRows =
+        firestoreResult.status === "fulfilled"
+            ? firestoreResult.value.rows || []
+            : [];
+    if (firestoreResult.status === "rejected") {
+        console.warn("Firestore donations unavailable:", firestoreResult.reason);
     }
 
     const recentRows = campaignRecentDonations();
@@ -451,34 +463,30 @@ async function loadTransactions() {
     renderDonationRows(rows);
 }
 
-async function loadCampaign() {
-    const snap = await getDoc(doc(db, "donation_campaigns", campaignId));
-    if (!snap.exists()) {
-        setMessage("Campaign not found.", true);
-        return;
-    }
-    const c = snap.data() || {};
-    currentCampaign = c;
-    if (c.orgId !== orgId) {
+function paintCampaignChrome(c, { skipOwnershipCheck = false } = {}) {
+    if (!c) return false;
+    if (!skipOwnershipCheck && orgId && c.orgId && c.orgId !== orgId) {
         setMessage("You do not own this campaign.", true);
-        return;
+        return false;
     }
 
+    currentCampaign = c;
     const acceptsMoney = campaignAcceptsMoney(c);
     const acceptsGoods = campaignAcceptsGoods(c);
     const goods = normalizeInKindItems(c.inKindItems || []);
 
     document.getElementById("campaignTitle").textContent = c.title || "Campaign";
     document.getElementById("campaignCategory").textContent = c.category || "";
-    document.getElementById("campaignDescription").textContent = c.description || "";
-    document.getElementById("campaignStatus").textContent = campaignStatusLabel(c.status);
-    document.getElementById("campaignStatus").className = `status-pill status-${c.status}`;
+    document.getElementById("campaignDescription").textContent =
+        c.description || "";
+    document.getElementById("campaignStatus").textContent =
+        campaignStatusLabel(c.status);
+    document.getElementById("campaignStatus").className =
+        `status-pill status-${c.status}`;
     const modeEl = document.getElementById("campaignMode");
     if (modeEl) modeEl.textContent = donationModeLabel(resolveDonationMode(c));
-    document.getElementById("campaignDates").textContent = formatCampaignDateRange(
-        c.startDate,
-        c.endDate
-    );
+    document.getElementById("campaignDates").textContent =
+        formatCampaignDateRange(c.startDate, c.endDate);
     document.getElementById("campaignMission").textContent =
         c.relatedMissionName || "none";
 
@@ -569,6 +577,59 @@ async function loadCampaign() {
     }
 
     wireUpdateModal();
+    return true;
+}
+
+function persistCampaignDetailCache(c) {
+    if (!orgId || !campaignId || !c) return;
+    writeOrgCache(orgId, campaignDetailCacheKey(campaignId), {
+        campaignId,
+        campaign: { ...c, id: campaignId },
+        ready: true,
+    });
+}
+
+function tryEarlyCampaignDetailPaint() {
+    if (!campaignId || currentCampaign) return Boolean(currentCampaign);
+    let uid = "";
+    try {
+        uid = sessionStorage.getItem(LAST_ORG_UID_KEY) || "";
+    } catch {
+        uid = "";
+    }
+    if (!uid) return false;
+
+    const cached = readOrgCache(uid, campaignDetailCacheKey(campaignId));
+    if (cached?.payload?.campaign) {
+        return paintCampaignChrome(cached.payload.campaign, {
+            skipOwnershipCheck: true,
+        });
+    }
+
+    for (const listKey of [
+        ORG_CACHE_KEYS.DONATIONS,
+        ORG_CACHE_KEYS.CAMPAIGN_HISTORY,
+    ]) {
+        const listed = readOrgCache(uid, listKey)?.payload?.campaigns;
+        const fromList = Array.isArray(listed)
+            ? listed.find((item) => item.id === campaignId)
+            : null;
+        if (fromList) {
+            return paintCampaignChrome(fromList, { skipOwnershipCheck: true });
+        }
+    }
+    return false;
+}
+
+async function loadCampaign() {
+    const snap = await getDoc(doc(db, "donation_campaigns", campaignId));
+    if (!snap.exists()) {
+        setMessage("Campaign not found.", true);
+        return;
+    }
+    const c = { id: campaignId, ...(snap.data() || {}) };
+    if (!paintCampaignChrome(c)) return;
+    persistCampaignDetailCache(c);
     await Promise.all([loadTransactions(), loadCampaignUpdates()]);
 }
 
@@ -1147,6 +1208,8 @@ async function submitForApproval() {
     }
     await loadCampaign();
 }
+
+tryEarlyCampaignDetailPaint();
 
 onAuthStateChanged(auth, async (user) => {
     if (!user) {

@@ -1129,27 +1129,37 @@ async function loadMissionVolunteers(missionId, orgId, mission = null) {
     );
   };
 
+  const loaders = [
+    loadRootApplicationsForMission(missionId, orgId, upsert, mission),
+    loadUserApplicationsForMission(missionId, orgId, upsert, mission),
+    loadOrgRosterForMission(missionId, orgId, upsert),
+  ];
+
   if (orgId) {
-    try {
-      const appSnap = await getDocs(orgMissionApplicationsCol(orgId, missionId));
-      for (const docSnap of appSnap.docs) {
-        await pushApplicationRecord(
-          docSnap,
-          missionId,
-          orgId,
-          STORAGE_MISSIONS_SUB,
-          upsert,
-          mission
-        );
-      }
-    } catch (err) {
-      console.warn("[WARN] mission applications:", err);
-    }
+    loaders.push(
+      (async () => {
+        try {
+          const appSnap = await getDocs(
+            orgMissionApplicationsCol(orgId, missionId)
+          );
+          for (const docSnap of appSnap.docs) {
+            await pushApplicationRecord(
+              docSnap,
+              missionId,
+              orgId,
+              STORAGE_MISSIONS_SUB,
+              upsert,
+              mission
+            );
+          }
+        } catch (err) {
+          console.warn("[WARN] mission applications:", err);
+        }
+      })()
+    );
   }
 
-  await loadRootApplicationsForMission(missionId, orgId, upsert, mission);
-  await loadUserApplicationsForMission(missionId, orgId, upsert, mission);
-  await loadOrgRosterForMission(missionId, orgId, upsert);
+  await Promise.all(loaders);
 
   return Array.from(byUserId.values());
 }
@@ -2795,9 +2805,32 @@ async function refreshMissionDetails({ refresh = true, background = false } = {}
       }
 
     const isOwner = Boolean(user && orgId && orgId === user.uid);
-    let volunteers = isOwner
-      ? await loadMissionVolunteers(missionId, orgId, mission)
-      : [];
+
+    // Cold open: paint chrome immediately. Keep cached roster visible while refreshing.
+    if (!hasCache) {
+      renderMissionFrame(
+        container,
+        mission,
+        missionId,
+        user,
+        0,
+        [],
+        inHistory,
+        missionAnnouncementsCache || []
+      );
+    }
+
+    const [volunteersRaw, announcements, signedUpFallback] = await Promise.all([
+      isOwner
+        ? loadMissionVolunteers(missionId, orgId, mission)
+        : Promise.resolve([]),
+      loadMissionAnnouncements(missionId, orgId),
+      isOwner
+        ? Promise.resolve(null)
+        : countMissionSignups(missionId, orgId),
+    ]);
+
+    let volunteers = volunteersRaw;
     if (isOwner && !inHistory && missionHasAutoAccept(mission)) {
       // Mutates volunteer statuses in place — avoid a second full reload.
       await autoAcceptPendingMissionApplications(
@@ -2808,9 +2841,7 @@ async function refreshMissionDetails({ refresh = true, background = false } = {}
     }
     const signedUp = isOwner
       ? countApprovedVolunteers(volunteers)
-      : await countMissionSignups(missionId, orgId);
-
-    const announcements = await loadMissionAnnouncements(missionId, orgId);
+      : signedUpFallback;
     missionAnnouncementsCache = announcements;
 
     currentMissionContext = {

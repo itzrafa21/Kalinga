@@ -95,11 +95,6 @@ function applySearchFilter() {
 }
 
 async function loadUserLogs() {
-    const tbody = document.getElementById("userLogsTableBody");
-    if (tbody) {
-        tbody.innerHTML =
-            '<tr><td colspan="3" class="user-logs-empty">Loading logs…</td></tr>';
-    }
     if (!orgId) {
         allLogs = [];
         renderLogs(allLogs);

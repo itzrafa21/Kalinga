@@ -35,6 +35,7 @@ import {
     writeOrgCache,
     invalidateOrgCache,
     tableHtmlForCache,
+    campaignDetailCacheKey,
 } from "./org-data-cache.js";
 import {
     parseSortableDateMs,
@@ -142,6 +143,25 @@ function campaignsBodyAlreadyPainted(tbody = document.getElementById("campaignsT
     return !(normalized.includes("empty-state") && normalized.includes("loading"));
 }
 
+function seedCampaignDetailCaches(campaigns = allCampaigns) {
+    if (!orgId || !Array.isArray(campaigns)) return;
+    for (const c of campaigns) {
+        const campaignId = c?.id;
+        if (!campaignId) continue;
+        const key = campaignDetailCacheKey(campaignId);
+        const existing = readOrgCache(orgId, key)?.payload || {};
+        const hasReadyDetails =
+            existing.ready === true && Boolean(existing.campaign);
+        writeOrgCache(orgId, key, {
+            campaignId,
+            campaign: hasReadyDetails
+                ? existing.campaign
+                : { ...(existing.campaign || {}), ...c, id: campaignId },
+            ready: hasReadyDetails,
+        });
+    }
+}
+
 function persistCampaignTableHtml() {
     if (!orgId || campaignFilter !== "all") return;
     const tbody = document.getElementById("campaignsTableBody");
@@ -153,6 +173,7 @@ function persistCampaignTableHtml() {
         campaigns: allCampaigns,
         tableHtml,
     });
+    seedCampaignDetailCaches(allCampaigns);
 }
 
 function ensureDonationsPagination() {
@@ -319,18 +340,12 @@ function applyDonationsPayload(payload) {
 }
 
 async function loadCampaigns({ force = false } = {}) {
-    const tbody = document.getElementById("campaignsTableBody");
     if (!force) {
         const cached = readOrgCache(orgId, ORG_CACHE_KEYS.DONATIONS);
         if (cached?.payload) {
             applyDonationsPayload(cached.payload);
             return;
         }
-    }
-
-    if (tbody) {
-        tbody.innerHTML =
-            '<tr><td colspan="5" class="empty-state">Loading campaigns…</td></tr>';
     }
 
     const snap = await getDocs(
@@ -397,6 +412,7 @@ async function loadCampaigns({ force = false } = {}) {
 
     const payload = { campaigns: allCampaigns, monthRaised, donors };
     writeOrgCache(orgId, ORG_CACHE_KEYS.DONATIONS, payload);
+    seedCampaignDetailCaches(allCampaigns);
     applyDonationsPayload(payload);
 }
 

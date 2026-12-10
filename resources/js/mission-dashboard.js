@@ -141,14 +141,24 @@ async function refreshMissionDashboard(
             return;
         }
     }
-    if (syncStatuses) {
-        await updateMissionStatuses(user);
-    }
-    await loadMissions(user, {
+    // Never block first paint on status sync — refresh again if statuses change.
+    const loadPromise = loadMissions(user, {
         refresh: true,
         force,
         silent,
     });
+    if (syncStatuses) {
+        void updateMissionStatuses(user).then(async (updated) => {
+            if (updated > 0) {
+                await loadMissions(user, {
+                    refresh: true,
+                    force: true,
+                    silent: true,
+                });
+            }
+        });
+    }
+    await loadPromise;
 }
 
 onAuthStateChanged(auth, async (user) => {
@@ -556,15 +566,11 @@ async function countApprovedForMission(missionId, orgId) {
 function showMissionsLoading() {
     const tbody = document.getElementById("missionsBody");
     if (!tbody) return;
-    tbody.innerHTML = `
-        <tr class="missions-loading-row">
-            <td colspan="7">
-                <div class="missions-loading">
-                    <div class="missions-loading-spinner" aria-hidden="true"></div>
-                    <span>Loading missions…</span>
-                </div>
-            </td>
-        </tr>`;
+    // Keep hydrate/cache paint; cold path stays empty until rows render.
+    if (tbody.innerHTML.trim() && !isLoadingTableHtml(tbody.innerHTML)) {
+        return;
+    }
+    tbody.innerHTML = "";
 }
 
 function updateDashboardStats(missions) {
@@ -803,6 +809,33 @@ function saveDashboardCache(orgId) {
         tableHtml: tableHtmlForCache(tbody?.innerHTML),
         stats: getDashboardStatsSnapshot(allDashboardMissions),
     });
+
+    // Seed slim mission-detail caches so View details paints instantly.
+    for (const m of allDashboardMissions) {
+        const missionId = m?.id;
+        if (!missionId) continue;
+        const key = missionDetailCacheKey(missionId);
+        const existing = readOrgCache(orgId, key)?.payload || {};
+        const hasReadyDetails =
+            existing.ready === true && Boolean(existing.mission);
+        writeOrgCache(orgId, key, {
+            missionId,
+            mission: hasReadyDetails
+                ? existing.mission
+                : { ...(existing.mission || {}), ...m, id: missionId },
+            inHistory: false,
+            volunteers: Array.isArray(existing.volunteers)
+                ? existing.volunteers
+                : [],
+            signedUp:
+                existing.signedUp ??
+                m.signedUp ??
+                m.volunteersSignedUp ??
+                0,
+            announcements: existing.announcements,
+            ready: hasReadyDetails,
+        });
+    }
 }
 
 function applyCachedDashboardMissions(payload) {

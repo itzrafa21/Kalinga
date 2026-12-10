@@ -33,6 +33,11 @@ export function volunteerDetailCacheKey(userId) {
     return `volunteer-detail-${userId}`;
 }
 
+/** Per-campaign details page cache key (scoped under org uid). */
+export function campaignDetailCacheKey(campaignId) {
+    return `campaign-detail-${campaignId}`;
+}
+
 /** True when cached table HTML is a loading placeholder (must not persist or restore). */
 export function isLoadingTableHtml(html) {
     if (!html || typeof html !== "string") return true;

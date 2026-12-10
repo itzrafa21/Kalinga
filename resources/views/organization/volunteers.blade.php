@@ -574,16 +574,7 @@
               <th class="col-actions">Actions</th>
             </tr>
           </thead>
-          <tbody id="volunteerTableBody">
-            <tr class="missions-loading-row">
-              <td colspan="4">
-                <div class="missions-loading">
-                  <div class="missions-loading-spinner" aria-hidden="true"></div>
-                  <span>Loading volunteers…</span>
-                </div>
-              </td>
-            </tr>
-          </tbody>
+          <tbody id="volunteerTableBody"></tbody>
         </table>
       </div>
 

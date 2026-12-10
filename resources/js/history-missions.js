@@ -24,6 +24,7 @@ import {
     writeOrgCache,
     isLoadingTableHtml,
     tableHtmlForCache,
+    missionDetailCacheKey,
 } from "./org-data-cache.js";
 import {
     parseSortableDateMs,
@@ -895,6 +896,34 @@ function saveHistoryCache(orgId) {
         tableHtml: html || tableHtmlForCache(historyEmptyHtml()),
         ready: true,
     });
+
+    // Seed slim mission-detail caches so View details paints instantly.
+    for (const item of historyItems) {
+        const missionId = item?.missionId;
+        if (!missionId || !item.mission) continue;
+        const key = missionDetailCacheKey(missionId);
+        const existing = readOrgCache(orgId, key)?.payload || {};
+        const hasReadyDetails =
+            existing.ready === true && Boolean(existing.mission);
+        writeOrgCache(orgId, key, {
+            missionId,
+            mission: hasReadyDetails
+                ? existing.mission
+                : {
+                      ...(existing.mission || {}),
+                      ...item.mission,
+                      id: missionId,
+                  },
+            inHistory: true,
+            volunteers: Array.isArray(existing.volunteers)
+                ? existing.volunteers
+                : [],
+            signedUp:
+                existing.signedUp ?? item.actualVolunteers ?? 0,
+            announcements: existing.announcements,
+            ready: hasReadyDetails,
+        });
+    }
 }
 
 function isReadyHistoryCache(payload) {

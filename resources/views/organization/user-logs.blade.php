@@ -128,9 +128,7 @@
             <th>Actions</th>
           </tr>
         </thead>
-        <tbody id="userLogsTableBody">
-          <tr><td colspan="3" class="user-logs-empty">Loading logs…</td></tr>
-        </tbody>
+        <tbody id="userLogsTableBody"></tbody>
       </table>
     </div>
   </main>

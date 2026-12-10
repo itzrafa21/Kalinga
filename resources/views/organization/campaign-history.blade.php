@@ -292,16 +292,7 @@
             <th class="col-actions">Actions</th>
           </tr>
         </thead>
-        <tbody id="campaignHistoryTableBody">
-          <tr>
-            <td colspan="7">
-              <div class="missions-loading">
-                <i class="bi bi-arrow-repeat"></i>
-                <span>Loading campaign history…</span>
-              </div>
-            </td>
-          </tr>
-        </tbody>
+        <tbody id="campaignHistoryTableBody"></tbody>
       </table>
     </div>
     <div class="org-table-footer">

@@ -32,6 +32,7 @@ import {
     readOrgCache,
     writeOrgCache,
     tableHtmlForCache,
+    campaignDetailCacheKey,
 } from "./org-data-cache.js";
 import {
     wireOrgTableRowClick,
@@ -66,6 +67,25 @@ function historyBodyAlreadyPainted(tbody = document.getElementById("campaignHist
     return !html.includes("missions-loading") && !html.includes("loading campaign history");
 }
 
+function seedCampaignDetailCaches(campaigns = historyCampaigns) {
+    if (!orgId || !Array.isArray(campaigns)) return;
+    for (const c of campaigns) {
+        const campaignId = c?.id;
+        if (!campaignId) continue;
+        const key = campaignDetailCacheKey(campaignId);
+        const existing = readOrgCache(orgId, key)?.payload || {};
+        const hasReadyDetails =
+            existing.ready === true && Boolean(existing.campaign);
+        writeOrgCache(orgId, key, {
+            campaignId,
+            campaign: hasReadyDetails
+                ? existing.campaign
+                : { ...(existing.campaign || {}), ...c, id: campaignId },
+            ready: hasReadyDetails,
+        });
+    }
+}
+
 function persistCampaignHistoryTableHtml() {
     const query = (document.getElementById("campaignHistorySearch")?.value || "").trim();
     if (!orgId || query || historySortField !== "date" || historyDateSortDir !== "desc") return;
@@ -78,6 +98,7 @@ function persistCampaignHistoryTableHtml() {
         campaigns: historyCampaigns,
         tableHtml,
     });
+    seedCampaignDetailCaches(historyCampaigns);
 }
 
 function ensureCampaignHistoryPagination() {
@@ -250,17 +271,6 @@ async function loadCampaignHistory() {
         applySearch({ keepPage: historyBodyAlreadyPainted() });
         return;
     }
-    if (tbody) {
-        tbody.innerHTML = `
-          <tr>
-            <td colspan="7">
-              <div class="missions-loading">
-                <i class="bi bi-arrow-repeat"></i>
-                <span>Loading campaign history…</span>
-              </div>
-            </td>
-          </tr>`;
-    }
     try {
         const snap = await getDocs(
             query(collection(db, "donation_campaigns"), where("orgId", "==", orgId))
@@ -270,6 +280,7 @@ async function loadCampaignHistory() {
         writeOrgCache(orgId, ORG_CACHE_KEYS.CAMPAIGN_HISTORY, {
             campaigns: historyCampaigns,
         });
+        seedCampaignDetailCaches(historyCampaigns);
         console.log(
             "[INFO] Campaign history:",
             historyCampaigns.length,

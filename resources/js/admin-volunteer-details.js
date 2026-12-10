@@ -662,8 +662,6 @@ async function loadVolunteer() {
     return;
   }
 
-  await loadPlatformConfig();
-
   const cached = readAdminCache(volunteerDetailKey())?.payload;
   const savedView = cached?.record?.view;
   if (savedView && detailBodyReady("volunteerPageBody")) {
@@ -680,6 +678,7 @@ async function loadVolunteer() {
       actionsHost.innerHTML = cached.footerHtml;
     }
     bindVolunteerActions(savedView);
+    void loadPlatformConfig();
     void loadVolunteerActivity(volunteerId);
     return;
   }
@@ -687,11 +686,13 @@ async function loadVolunteer() {
     currentVolunteerRaw = cached.record.raw || null;
     volunteerGlobal = cached.record.global || null;
     paintVolunteer(savedView);
+    void loadPlatformConfig();
     void loadVolunteerActivity(volunteerId);
     return;
   }
 
   setStatus("Loading volunteer…");
+  void loadPlatformConfig();
 
   try {
     const snap = await getDoc(doc(db, "users", volunteerId));
