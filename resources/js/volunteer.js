@@ -20,6 +20,7 @@ import {
     applicationDedupeKey,
     syncMissionVolunteerRoster,
 } from "./application-storage.js";
+import { wireOrgTableRowClick } from "./org-table-behavior.js";
 import {
     ORG_CACHE_KEYS,
     readOrgCache,
@@ -651,6 +652,7 @@ onAuthStateChanged(auth, async (user) => {
 
     const actor = access.actor;
     currentUser = actor;
+    wireOrgTableRowClick("#volunteerTableBody");
 
     const cached = readOrgCache(actor.uid, ORG_CACHE_KEYS.VOLUNTEERS);
     if (cached?.payload) {
@@ -1329,7 +1331,7 @@ function displayVolunteers(applicants) {
             <td class="col-email">${escapeHtml(a.email || "N/A")}</td>
             <td class="col-phone">${escapeHtml(a.phone || "N/A")}</td>
             <td class="col-actions">
-                <a href="${viewUrl}" class="mission-action-btn">View details</a>
+                <a href="${viewUrl}" class="btn btn-sm btn-outline-info" title="View volunteer">View</a>
             </td>`;
         volunteerTable.appendChild(row);
     });

@@ -325,5 +325,109 @@
     color: #86efac;
   }
 
+  /* List tables: match admin row-click + View button behavior */
+  body.org-app #missionsBody tr:has(a.btn-outline-info),
+  body.org-app #historyMissionsBody tr:has(a.btn-outline-info),
+  body.org-app #volunteerTableBody tr:has(a.btn-outline-info),
+  body.org-app #campaignsTableBody tr:has(a.btn-outline-info),
+  body.org-app #campaignHistoryTableBody tr:has(a.btn-outline-info) {
+    cursor: pointer;
+  }
+  body.org-app a.btn-outline-info {
+    --bs-btn-color: #15803d;
+    --bs-btn-border-color: #16a34a;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #16a34a;
+    --bs-btn-hover-border-color: #15803d;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.25rem 0.65rem;
+    border-radius: 6px;
+    border: 1px solid #16a34a;
+    background: transparent;
+    color: #15803d !important;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  body.org-app a.btn-outline-info:hover,
+  body.org-app a.btn-outline-info:focus {
+    color: #fff !important;
+    background: #16a34a !important;
+    border-color: #15803d !important;
+    text-decoration: none;
+  }
+  html[data-theme="dark"] body.org-app a.btn-outline-info {
+    color: #86efac !important;
+    border-color: #4ade80 !important;
+    background: transparent !important;
+  }
+  html[data-theme="dark"] body.org-app a.btn-outline-info:hover,
+  html[data-theme="dark"] body.org-app a.btn-outline-info:focus {
+    color: #fff !important;
+    background: #16a34a !important;
+    border-color: #4ade80 !important;
+  }
+  body.org-app .org-table-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 1rem;
+    font-size: 0.85rem;
+    color: #64748b;
+  }
+  body.org-app .org-table-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  body.org-app .org-table-page-size-label {
+    font-size: 0.85rem;
+    color: #64748b;
+  }
+  body.org-app .org-table-page-size,
+  body.org-app .org-table-page-btn {
+    padding: 6px 12px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    background: #fff;
+    font-family: inherit;
+  }
+  body.org-app .org-table-page-btn {
+    font-weight: 600;
+    cursor: pointer;
+    color: #1e3a2f;
+  }
+  body.org-app .org-table-page-btn:hover:not(:disabled) {
+    background: #eef6f1;
+    border-color: #86efac;
+  }
+  body.org-app .org-table-page-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  body.org-app .org-table-page-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  html[data-theme="dark"] body.org-app .org-table-footer,
+  html[data-theme="dark"] body.org-app .org-table-page-size-label {
+    color: #94a3b8;
+  }
+  html[data-theme="dark"] body.org-app .org-table-page-size,
+  html[data-theme="dark"] body.org-app .org-table-page-btn {
+    background: #1e293b;
+    border-color: #475569;
+    color: #e2e8f0;
+  }
+
 </style>
 @include('partials.page-back-styles')

@@ -33,12 +33,18 @@ import {
     writeOrgCache,
     tableHtmlForCache,
 } from "./org-data-cache.js";
+import {
+    wireOrgTableRowClick,
+    createOrgTablePagination,
+} from "./org-table-behavior.js";
 
 let orgId = null;
 let historyCampaigns = [];
+let filteredHistoryCampaigns = [];
 let historyCreatedSortDir = "asc";
 let historyDateSortDir = "desc";
 let historySortField = "date";
+let campaignHistoryPagination = null;
 
 function statusPillInfo(c) {
     const status = String(c.status || "").toLowerCase();
@@ -74,7 +80,23 @@ function persistCampaignHistoryTableHtml() {
     });
 }
 
-function renderHistory(list) {
+function ensureCampaignHistoryPagination() {
+    if (campaignHistoryPagination) return campaignHistoryPagination;
+    campaignHistoryPagination = createOrgTablePagination({
+        getItems: () => filteredHistoryCampaigns,
+        renderPage: (pageItems) => paintCampaignHistoryPage(pageItems),
+        pageSizeSelectId: "campaignHistoryPageSize",
+        prevBtnId: "campaignHistoryPrevPage",
+        nextBtnId: "campaignHistoryNextPage",
+        pageInfoId: "campaignHistoryPageInfo",
+        countTextId: "campaignHistoryCountText",
+        noun: "campaigns",
+        initialPageSize: 10,
+    });
+    return campaignHistoryPagination;
+}
+
+function paintCampaignHistoryPage(list) {
     const tbody = document.getElementById("campaignHistoryTableBody");
     if (!tbody) return;
     if (!list.length) {
@@ -137,13 +159,18 @@ function renderHistory(list) {
                   <span class="mission-status ${pill.cls}">${escapeHtml(pill.label)}</span>
                 </td>
                 <td class="col-actions">
-                  <a class="mission-action-btn" href="/donation/campaigns/${encodeURIComponent(c.id)}">View</a>
+                  <a class="btn btn-sm btn-outline-info" href="/donation/campaigns/${encodeURIComponent(c.id)}" title="View campaign">View</a>
                 </td>
               </tr>
             `;
         })
         .join("");
     persistCampaignHistoryTableHtml();
+}
+
+function renderHistory(list, { keepPage = false } = {}) {
+    filteredHistoryCampaigns = Array.isArray(list) ? list : [];
+    ensureCampaignHistoryPagination().paint({ keepPage });
 }
 
 function campaignCreatedAtMs(c) {
@@ -170,7 +197,7 @@ function sortHistoryList(list) {
     return sorted;
 }
 
-function applySearch() {
+function applySearch({ keepPage = false } = {}) {
     const q = (document.getElementById("campaignHistorySearch")?.value || "")
         .trim()
         .toLowerCase();
@@ -182,7 +209,7 @@ function applySearch() {
             return title.includes(q) || category.includes(q);
         });
     }
-    renderHistory(sortHistoryList(list));
+    renderHistory(sortHistoryList(list), { keepPage });
 }
 
 function initHistoryDateSort() {
@@ -192,7 +219,7 @@ function initHistoryDateSort() {
             historyCreatedSortDir = d === "desc" ? "desc" : "asc";
             historySortField = "created";
         },
-        onSort: () => applySearch(),
+        onSort: () => applySearch({ keepPage: true }),
     });
     wireDateSortHeader(document.getElementById("campaignHistoryDateSortHeader"), {
         getDir: () => historyDateSortDir,
@@ -200,7 +227,7 @@ function initHistoryDateSort() {
             historyDateSortDir = d === "desc" ? "desc" : "asc";
             historySortField = "date";
         },
-        onSort: () => applySearch(),
+        onSort: () => applySearch({ keepPage: true }),
     });
 }
 
@@ -220,8 +247,7 @@ async function loadCampaignHistory() {
     const cached = readOrgCache(orgId, ORG_CACHE_KEYS.CAMPAIGN_HISTORY);
     if (Array.isArray(cached?.payload?.campaigns)) {
         historyCampaigns = cached.payload.campaigns;
-        if (historyBodyAlreadyPainted()) return;
-        applySearch();
+        applySearch({ keepPage: historyBodyAlreadyPainted() });
         return;
     }
     if (tbody) {
@@ -267,9 +293,11 @@ async function loadCampaignHistory() {
 
 document
     .getElementById("campaignHistorySearch")
-    ?.addEventListener("input", applySearch);
+    ?.addEventListener("input", () => applySearch());
 
 initHistoryDateSort();
+ensureCampaignHistoryPagination();
+wireOrgTableRowClick("#campaignHistoryTableBody");
 
 onAuthStateChanged(auth, async (user) => {
     if (!user) {

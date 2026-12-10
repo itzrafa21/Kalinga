@@ -41,13 +41,19 @@ import {
     compareDateMs,
     wireDateSortHeader,
 } from "./table-date-sort.js";
+import {
+    wireOrgTableRowClick,
+    createOrgTablePagination,
+} from "./org-table-behavior.js";
 
 let orgId = null;
 let allCampaigns = [];
+let filteredDonationCampaigns = [];
 let campaignFilter = "all";
 let primaryShareCampaignId = "";
 /** @type {'asc'|'desc'} */
 let donationDateSortDir = "asc";
+let donationsPagination = null;
 
 function formatDisplayDate(iso) {
     const raw = String(iso || "").trim();
@@ -101,6 +107,19 @@ function filteredCampaigns() {
                 c.status === CAMPAIGN_STATUS.PENDING
         );
     }
+    const term = (
+        document.getElementById("donationCampaignSearch")?.value || ""
+    )
+        .trim()
+        .toLowerCase();
+    if (term) {
+        list = list.filter((c) => {
+            const haystack = [c.title, c.category, c.status, resolveDonationMode(c)]
+                .join(" ")
+                .toLowerCase();
+            return haystack.includes(term);
+        });
+    }
     return list.sort((a, b) =>
         compareDateMs(
             parseSortableDateMs(a.startDate || a.endDate),
@@ -136,16 +155,32 @@ function persistCampaignTableHtml() {
     });
 }
 
-function renderCampaignRows() {
+function ensureDonationsPagination() {
+    if (donationsPagination) return donationsPagination;
+    donationsPagination = createOrgTablePagination({
+        getItems: () => filteredDonationCampaigns,
+        renderPage: (pageItems) => paintDonationCampaignPage(pageItems),
+        pageSizeSelectId: "donationsPageSize",
+        prevBtnId: "donationsPrevPage",
+        nextBtnId: "donationsNextPage",
+        pageInfoId: "donationsPageInfo",
+        countTextId: "donationsCountText",
+        noun: "campaigns",
+        initialPageSize: 10,
+    });
+    return donationsPagination;
+}
+
+function paintDonationCampaignPage(campaigns) {
     const tbody = document.getElementById("campaignsTableBody");
     const shareCta = document.getElementById("shareCta");
     if (!tbody) return;
 
-    const campaigns = filteredCampaigns();
     if (!campaigns.length) {
         tbody.innerHTML =
             '<tr><td colspan="5" class="empty-state">No campaigns in this view yet. Create your first campaign.</td></tr>';
         if (shareCta) shareCta.classList.remove("is-visible");
+        persistCampaignTableHtml();
         return;
     }
 
@@ -196,7 +231,7 @@ function renderCampaignRows() {
           </td>
           <td>
             <div class="row-actions">
-              <a class="btn-table solid" href="/donation/campaigns/${encodeURIComponent(c.id)}">View</a>
+              <a class="btn btn-sm btn-outline-info" href="/donation/campaigns/${encodeURIComponent(c.id)}" title="View campaign">View</a>
               <button type="button" class="btn-icon" data-more-toggle="${escapeHtml(c.id)}" aria-label="More actions">
                 <i class="bi bi-three-dots"></i>
               </button>
@@ -214,8 +249,13 @@ function renderCampaignRows() {
         })
         .join("");
 
-    syncShareCampaign(campaigns, shareCta);
+    syncShareCampaign(filteredDonationCampaigns, shareCta);
     persistCampaignTableHtml();
+}
+
+function renderCampaignRows({ keepPage = false } = {}) {
+    filteredDonationCampaigns = filteredCampaigns();
+    ensureDonationsPagination().paint({ keepPage });
 }
 
 function syncShareCampaign(campaigns = filteredCampaigns(), shareCta = document.getElementById("shareCta")) {
@@ -275,11 +315,7 @@ function applyDonationsPayload(payload) {
         Number(payload?.monthRaised) || 0,
         Number(payload?.donors) || 0
     );
-    if (campaignsBodyAlreadyPainted()) {
-        syncShareCampaign();
-        return;
-    }
-    renderCampaignRows();
+    renderCampaignRows({ keepPage: campaignsBodyAlreadyPainted() });
 }
 
 async function loadCampaigns({ force = false } = {}) {
@@ -365,13 +401,20 @@ async function loadCampaigns({ force = false } = {}) {
 }
 
 function wireUi() {
+    ensureDonationsPagination();
+    wireOrgTableRowClick("#campaignsTableBody");
+
     wireDateSortHeader(document.getElementById("donationDateSortHeader"), {
         getDir: () => donationDateSortDir,
         setDir: (d) => {
             donationDateSortDir = d === "desc" ? "desc" : "asc";
         },
-        onSort: () => renderCampaignRows(),
+        onSort: () => renderCampaignRows({ keepPage: true }),
     });
+
+    document
+        .getElementById("donationCampaignSearch")
+        ?.addEventListener("input", () => renderCampaignRows());
 
     document.querySelectorAll("[data-campaign-filter]").forEach((btn) => {
         btn.addEventListener("click", () => {

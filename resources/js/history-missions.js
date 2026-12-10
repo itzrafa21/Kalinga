@@ -30,6 +30,7 @@ import {
     compareDateMs,
     wireDateSortHeader,
 } from "./table-date-sort.js";
+import { wireOrgTableRowClick } from "./org-table-behavior.js";
 
 let CURRENT_USER = null;
 let historySearchListenerAttached = false;
@@ -138,6 +139,7 @@ function bootHistoryPage() {
         );
         CURRENT_USER = actor;
         initHistoryDateSort();
+        wireOrgTableRowClick("#historyMissionsBody");
 
         const cached = readOrgCache(actor.uid, ORG_CACHE_KEYS.HISTORY);
         const ready = isReadyHistoryCache(cached?.payload);
@@ -647,7 +649,7 @@ function buildHistoryRow(item) {
                 <span class="mission-status ${statusClass}">${escapeHtml(statusLabel)}</span>
             </td>
             <td class="col-actions">
-                <a href="${detailsUrl}" class="mission-action-btn">View details</a>
+                <a href="${detailsUrl}" class="btn btn-sm btn-outline-info" title="View mission">View</a>
             </td>
         </tr>`;
 }

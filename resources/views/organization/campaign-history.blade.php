@@ -304,6 +304,23 @@
         </tbody>
       </table>
     </div>
+    <div class="org-table-footer">
+      <span id="campaignHistoryCountText">Showing 0 campaigns</span>
+      <div class="org-table-pagination">
+        <label class="org-table-page-size-label" for="campaignHistoryPageSize">Rows per page</label>
+        <select id="campaignHistoryPageSize" class="org-table-page-size" aria-label="Rows per page">
+          <option value="10" selected>10</option>
+          <option value="20">20</option>
+          <option value="30">30</option>
+          <option value="50">50</option>
+        </select>
+        <div class="org-table-page-nav">
+          <button type="button" class="org-table-page-btn" id="campaignHistoryPrevPage" disabled>Previous</button>
+          <span id="campaignHistoryPageInfo">Page 1 of 1</span>
+          <button type="button" class="org-table-page-btn" id="campaignHistoryNextPage" disabled>Next</button>
+        </div>
+      </div>
+    </div>
     @include('partials.org-cache-hydrate')
   </main>
 </body>

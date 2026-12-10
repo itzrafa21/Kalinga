@@ -200,6 +200,36 @@
       background: #166534;
       color: #fff;
     }
+    .campaigns-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.85rem;
+    }
+    .campaigns-search {
+      min-width: min(100%, 240px);
+      flex: 1 1 220px;
+      max-width: 320px;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      background: #fff;
+      color: #111827;
+    }
+    .campaigns-search:focus {
+      outline: none;
+      border-color: #16a34a;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.15);
+    }
+    html[data-theme="dark"] .campaigns-search {
+      background: #1e293b;
+      border-color: #475569;
+      color: #e2e8f0;
+    }
     .table-wrap {
       background: #fff;
       border-radius: 12px;
@@ -438,6 +468,16 @@
           </div>
         </div>
 
+        <div class="campaigns-toolbar">
+          <input
+            type="search"
+            id="donationCampaignSearch"
+            class="campaigns-search"
+            placeholder="Search campaigns…"
+            aria-label="Search campaigns"
+          >
+        </div>
+
         <div class="table-wrap">
           <table class="campaigns-table">
             <thead>
@@ -457,6 +497,23 @@
               <tr><td colspan="5" class="empty-state">Loading…</td></tr>
             </tbody>
           </table>
+        </div>
+        <div class="org-table-footer">
+          <span id="donationsCountText">Showing 0 campaigns</span>
+          <div class="org-table-pagination">
+            <label class="org-table-page-size-label" for="donationsPageSize">Rows per page</label>
+            <select id="donationsPageSize" class="org-table-page-size" aria-label="Rows per page">
+              <option value="10" selected>10</option>
+              <option value="20">20</option>
+              <option value="30">30</option>
+              <option value="50">50</option>
+            </select>
+            <div class="org-table-page-nav">
+              <button type="button" class="org-table-page-btn" id="donationsPrevPage" disabled>Previous</button>
+              <span id="donationsPageInfo">Page 1 of 1</span>
+              <button type="button" class="org-table-page-btn" id="donationsNextPage" disabled>Next</button>
+            </div>
+          </div>
         </div>
         @include('partials.org-cache-hydrate')
       </section>

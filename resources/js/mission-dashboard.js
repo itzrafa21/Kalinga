@@ -37,10 +37,16 @@ import {
     compareDateMs,
     wireDateSortHeader,
 } from "./table-date-sort.js";
+import {
+    wireOrgTableRowClick,
+    createOrgTablePagination,
+} from "./org-table-behavior.js";
 
 let CURRENT_USER = null;
 let allDashboardMissions = [];
+let filteredDashboardMissions = [];
 let statusSyncTimer = null;
+let dashboardMissionsPagination = null;
 /** @type {'created'|'date'} */
 let missionSortField = "date";
 /** @type {'asc'|'desc'} */
@@ -166,6 +172,8 @@ onAuthStateChanged(auth, async (user) => {
 
     initMissionFilters();
     initMissionDateSort();
+    ensureDashboardMissionsPagination();
+    wireOrgTableRowClick("#missionsBody");
 
     // Hide create actions when the user cannot create missions.
     if (!sessionCan(access.session, "missions", "create")) {
@@ -633,14 +641,30 @@ function renderMissionsTable(missions) {
                         <span class="mission-status ${getMissionStatusClass(statusLabel)}">${escapeMissionCell(statusLabel)}</span>
                     </td>
                     <td class="col-actions">
-                        <a href="${detailsUrl}" class="mission-action-btn">View details</a>
+                        <a href="${detailsUrl}" class="btn btn-sm btn-outline-info" title="View mission">View</a>
                     </td>
                 </tr>`;
         })
         .join("");
 }
 
-function applyMissionFilters() {
+function ensureDashboardMissionsPagination() {
+    if (dashboardMissionsPagination) return dashboardMissionsPagination;
+    dashboardMissionsPagination = createOrgTablePagination({
+        getItems: () => filteredDashboardMissions,
+        renderPage: (pageItems) => renderMissionsTable(pageItems),
+        pageSizeSelectId: "dashboardMissionsPageSize",
+        prevBtnId: "dashboardMissionsPrevPage",
+        nextBtnId: "dashboardMissionsNextPage",
+        pageInfoId: "dashboardMissionsPageInfo",
+        countTextId: "dashboardMissionsCountText",
+        noun: "missions",
+        initialPageSize: 10,
+    });
+    return dashboardMissionsPagination;
+}
+
+function applyMissionFilters({ keepPage = false } = {}) {
     const searchEl = document.getElementById("missionSearch");
     const filterEl = document.getElementById("missionStatusFilter");
     const term = (searchEl?.value || "").toLowerCase().trim();
@@ -687,7 +711,8 @@ function applyMissionFilters() {
         );
     });
 
-    renderMissionsTable(list);
+    filteredDashboardMissions = list;
+    ensureDashboardMissionsPagination().paint({ keepPage });
 }
 
 function initMissionDateSort() {
