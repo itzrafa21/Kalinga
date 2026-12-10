@@ -342,6 +342,53 @@ html[data-theme="dark"] body.admin-app .org-ver-doc-btn--ghost {
   border-color: #475569 !important;
   color: #e2e8f0 !important;
 }
+html[data-theme="dark"] body.admin-app .org-missions-table-wrap {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  box-shadow: none !important;
+}
+html[data-theme="dark"] body.admin-app .org-missions-table thead th {
+  background: #386b57 !important;
+  color: #ffffff !important;
+  border-bottom-color: #163d30 !important;
+}
+html[data-theme="dark"] body.admin-app .org-missions-table tbody td {
+  background: #1e293b !important;
+  border-bottom-color: #334155 !important;
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] body.admin-app .org-missions-table tbody tr:nth-child(even) td {
+  background: #0f172a !important;
+}
+html[data-theme="dark"] body.admin-app .org-missions-table tbody tr:hover td,
+html[data-theme="dark"] body.admin-app .org-missions-table tbody tr:nth-child(even):hover td {
+  background: rgba(148, 163, 184, 0.1) !important;
+}
+html[data-theme="dark"] body.admin-app .org-missions-table .mission-date-main,
+html[data-theme="dark"] body.admin-app .org-missions-table .volunteer-progress,
+html[data-theme="dark"] body.admin-app .org-missions-table td.col-created,
+html[data-theme="dark"] body.admin-app .org-missions-table td.col-date {
+  color: #e2e8f0 !important;
+}
+html[data-theme="dark"] body.admin-app .org-missions-table .mission-time-sub,
+html[data-theme="dark"] body.admin-app .org-missions-table td.col-location {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] body.admin-app .org-missions-table .mission-name-link {
+  color: #86efac !important;
+}
+html[data-theme="dark"] body.admin-app .org-missions-footer,
+html[data-theme="dark"] body.admin-app .org-missions-page-size-label,
+html[data-theme="dark"] body.admin-app #orgMissionsPageInfo,
+html[data-theme="dark"] body.admin-app #orgMissionsCountText {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] body.admin-app .org-missions-page-size,
+html[data-theme="dark"] body.admin-app .org-missions-page-btn {
+  background: #1e293b !important;
+  border-color: #475569 !important;
+  color: #e2e8f0 !important;
+}
 html[data-theme="dark"] body.admin-app .org-rep-card,
 html[data-theme="dark"] body.admin-app .org-info-card,
 html[data-theme="dark"] body.admin-app .org-identity-card,

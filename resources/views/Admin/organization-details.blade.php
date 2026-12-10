@@ -842,25 +842,36 @@
       background: #fff;
       border: 1px solid #d8e8df;
       border-radius: 12px;
-      box-shadow: 0 2px 10px rgba(56, 107, 87, 0.07);
+      box-shadow: 0 2px 12px rgba(56, 107, 87, 0.08);
       overflow-x: auto;
     }
     .org-missions-table {
       width: 100%;
+      min-width: 860px;
       border-collapse: collapse;
-      font-size: 14px;
+      table-layout: fixed;
+      font-size: 0.85rem;
+    }
+    .org-missions-table th,
+    .org-missions-table td {
+      padding: 8px 10px;
+      font-size: 0.85rem;
+      vertical-align: middle;
     }
     .org-missions-table thead th {
-      background: #386b57;
-      color: #fff;
-      font-size: 12px;
+      padding: 12px 14px;
+      background: #386b57 !important;
+      color: #ffffff !important;
+      font-size: 14px;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.03em;
-      padding: 12px 14px;
       text-align: left;
       white-space: nowrap;
+      border: none;
       border-bottom: 2px solid #163d30;
+      border-right: none;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
     .org-missions-table thead th:first-child {
       border-radius: 11px 0 0 0;
@@ -869,28 +880,169 @@
       border-radius: 0 11px 0 0;
     }
     .org-missions-table tbody td {
-      padding: 12px 14px;
+      font-weight: 400;
       color: #374151;
-      border-bottom: 1px solid #c5d9ce;
-      vertical-align: middle;
+      text-align: left;
+      word-break: break-word;
       background: #fff;
+      border-bottom: 1px solid #c5d9ce;
     }
-    .org-missions-table tbody tr:last-child td {
-      border-bottom: none;
+    .org-missions-table th.col-volunteers,
+    .org-missions-table td.col-volunteers,
+    .org-missions-table th.col-status,
+    .org-missions-table td.col-status,
+    .org-missions-table th.col-actions,
+    .org-missions-table td.col-actions {
+      text-align: center;
     }
+    .org-missions-table td.col-actions {
+      white-space: nowrap;
+    }
+    .org-missions-table td.col-mission .mission-name-link {
+      display: block;
+    }
+    .org-missions-table .mission-name-link {
+      color: #166534;
+      font-size: 14px;
+      font-weight: 600;
+      text-transform: uppercase;
+      text-decoration: none;
+    }
+    .org-missions-table .mission-name-link:hover {
+      color: #15803d;
+      text-decoration: underline;
+    }
+    .org-missions-table td.col-date,
+    .org-missions-table td.col-created {
+      font-weight: 500;
+      color: #1e3a2f;
+      white-space: normal;
+    }
+    .org-missions-table .mission-date-main {
+      font-size: 12px;
+      font-weight: 500;
+      color: #1e3a2f;
+    }
+    .org-missions-table .mission-time-sub {
+      font-size: 12px;
+      font-weight: 400;
+      color: #64748b;
+      margin-top: 0.1rem;
+    }
+    .org-missions-table td.col-location {
+      font-size: 12px;
+      color: #4b5563;
+    }
+    .org-missions-table .volunteer-progress {
+      font-size: 12px;
+      font-weight: 600;
+      color: #1e3a2f;
+    }
+    .org-missions-table .mission-action-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 12px;
+      border-radius: 6px;
+      background: #275735;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background 0.2s;
+    }
+    .org-missions-table .mission-action-btn:hover {
+      background: #1d923e;
+      color: #fff;
+    }
+    .org-missions-table .mission-status {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    .org-missions-table .mission-status--open { background: #ecfdf5; color: #047857; }
+    .org-missions-table .mission-status--ongoing { background: #cffafe; color: #0e7490; }
+    .org-missions-table .mission-status--completed { background: #dcfce7; color: #15803d; }
+    .org-missions-table .mission-status--pending { background: #fef3c7; color: #b45309; }
+    .org-missions-table .mission-status--rejected { background: #fee2e2; color: #b91c1c; }
+    .org-missions-table .mission-status--default { background: #f3f4f6; color: #4b5563; }
     .org-missions-table tbody tr:hover td {
-      background: #f8fbf9;
+      background: #eef6f1;
+    }
+    .org-missions-table tbody tr:nth-child(even) td {
+      background: #f6faf8;
+    }
+    .org-missions-table tbody tr:nth-child(even):hover td {
+      background: #e8f3ec;
+    }
+    .org-missions-table tbody tr:last-child td:first-child {
+      border-radius: 0 0 0 11px;
+    }
+    .org-missions-table tbody tr:last-child td:last-child {
+      border-radius: 0 0 11px 0;
     }
     .org-missions-empty {
       text-align: center;
       color: #64748b;
       padding: 1.75rem 1rem !important;
     }
-    .org-missions-table .btn {
+    .org-missions-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.85rem;
+      margin: 0.85rem 1.5rem 0;
+      font-size: 0.85rem;
+      color: #64748b;
+    }
+    .org-missions-pagination {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .org-missions-page-size-label {
+      font-size: 0.85rem;
+      color: #64748b;
+      margin-right: 0.15rem;
+    }
+    .org-missions-page-size,
+    .org-missions-page-btn {
+      padding: 6px 12px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      background: #fff;
+      font-family: inherit;
+    }
+    .org-missions-page-btn {
+      font-weight: 600;
+      cursor: pointer;
+      color: #1e3a2f;
+    }
+    .org-missions-page-btn:hover:not(:disabled) {
+      background: #eef6f1;
+      border-color: #86efac;
+    }
+    .org-missions-page-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .org-missions-page-nav {
       display: inline-flex;
       align-items: center;
-      gap: 0.35rem;
-      text-decoration: none;
+      gap: 0.5rem;
+    }
+    #orgMissionsPageInfo {
+      font-size: 0.85rem;
+      color: #64748b;
+      min-width: 6rem;
+      text-align: center;
     }
     .org-doc-image-preview {
       width: 72px;
@@ -1224,6 +1376,25 @@
               var slot = toolbar.querySelector(".page-back-slot");
               if (slot) toolbar.insertBefore(tabs, slot);
               else toolbar.insertBefore(tabs, toolbar.firstChild);
+            }
+            var missionsTable = body.querySelector("table.org-missions-table") || document.getElementById("orgMissionsTableBody") && document.getElementById("orgMissionsTableBody").closest("table");
+            if (missionsTable) {
+              missionsTable.id = "orgMissionsTable";
+              missionsTable.classList.add("org-missions-table");
+              var colgroup = missionsTable.querySelector("colgroup");
+              if (!colgroup) {
+                colgroup = document.createElement("colgroup");
+                missionsTable.insertBefore(colgroup, missionsTable.firstChild);
+              }
+              colgroup.innerHTML = '<col style="width:12%"><col style="width:12%"><col style="width:20%"><col style="width:18%"><col style="width:12%"><col style="width:12%"><col style="width:14%">';
+              var thead = missionsTable.querySelector("thead");
+              if (!thead) {
+                thead = document.createElement("thead");
+                var tbodyEl = missionsTable.querySelector("tbody");
+                if (tbodyEl) missionsTable.insertBefore(thead, tbodyEl);
+                else missionsTable.appendChild(thead);
+              }
+              thead.innerHTML = '<tr><th class="col-created" scope="col">Created At</th><th class="col-date" scope="col">Date</th><th class="col-mission" scope="col">Mission</th><th class="col-location" scope="col">Location</th><th class="col-volunteers" scope="col">Volunteers</th><th class="col-status" scope="col">Status</th><th class="col-actions" scope="col">Actions</th></tr>';
             }
           }
           if (actions && typeof payload.actionsHtml === "string") actions.innerHTML = payload.actionsHtml;

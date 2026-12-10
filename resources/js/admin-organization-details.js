@@ -57,11 +57,18 @@ function detailBodyReady(bodyId) {
 function orgMissionsBodyIsPlaceholder(tbody = document.getElementById("orgMissionsTableBody")) {
     const html = (tbody?.innerHTML || "").toLowerCase();
     if (!html.trim()) return true;
-    return (
+    if (
         html.includes("loading mission") ||
         html.includes("open this tab to load") ||
         html.includes("failed to load missions")
-    );
+    ) {
+        return true;
+    }
+    // Force refresh when cached markup still uses the old 6-column layout.
+    if (!html.includes("col-location") || !html.includes("mission-action-btn")) {
+        return true;
+    }
+    return false;
 }
 
 function detailPageRoot(body) {
@@ -135,6 +142,7 @@ function restoreOrganizationPage(data) {
             page.querySelector(".org-detail-tab.active")?.getAttribute("data-org-tab") ||
             "organization";
         wireOrganizationTabs(page, activeTab);
+        ensureOrgMissionsTableHeader();
         wireOrganizationDocumentViews(body);
         wireOrganizationDocumentUploads(body);
         wireOrgMultiFields(body);
@@ -146,6 +154,10 @@ function restoreOrganizationPage(data) {
 }
 let orgMissionsLoaded = false;
 let orgMissionsLoading = false;
+/** @type {any[]} */
+let orgMissionsItems = [];
+let orgMissionsPageSize = 10;
+let orgMissionsCurrentPage = 1;
 /** @type {Record<string, any>|null} */
 let currentOrgData = null;
 let orgEditing = false;
@@ -1361,56 +1373,343 @@ function toOrgMissionDateMs(value) {
     return Number.isNaN(ms) ? 0 : ms;
 }
 
-function formatOrgMissionDate(value) {
-    const ms = toOrgMissionDateMs(value);
-    if (!ms) return "—";
-    return new Date(ms).toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-    });
+function formatOrgMissionTimeLabel(t) {
+    if (!t || t === "N/A") return "";
+    const raw = String(t).trim();
+    if (/am|pm/i.test(raw)) return raw;
+    const match = raw.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+    if (!match) return raw;
+    let h = parseInt(match[1], 10);
+    const minutes = match[2];
+    if (Number.isNaN(h) || h < 0 || h > 23) return raw;
+    const period = h >= 12 ? "PM" : "AM";
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return `${h12}:${minutes} ${period}`;
 }
 
-function orgMissionStatusBadge(status) {
-    const normalized = String(status || "pending").trim().toLowerCase();
-    let cls = "bg-secondary";
-    if (normalized === "open" || normalized === "approved" || normalized === "published") {
-        cls = "bg-success";
-    } else if (normalized === "pending" || normalized === "submitted") {
-        cls = "bg-warning text-dark";
-    } else if (normalized === "rejected" || normalized === "cancelled" || normalized === "canceled") {
-        cls = "bg-danger";
-    } else if (normalized === "active" || normalized === "ongoing" || normalized === "upcoming") {
-        cls = "bg-primary";
-    } else if (normalized === "completed" || normalized === "done") {
-        cls = "bg-info text-dark";
-    } else if (normalized === "closed" || normalized === "full") {
-        cls = "bg-dark";
+function getOrgMissionCreatedAtParts(value) {
+    const ms = toOrgMissionDateMs(value);
+    if (!ms) return { datePart: "—", timePart: "" };
+    const d = new Date(ms);
+    return {
+        datePart: d.toLocaleDateString(undefined, {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+        }),
+        timePart: d.toLocaleTimeString(undefined, {
+            hour: "numeric",
+            minute: "2-digit",
+        }),
+    };
+}
+
+function renderOrgMissionCreatedAtCellHtml(value) {
+    const { datePart, timePart } = getOrgMissionCreatedAtParts(value);
+    if (!timePart) {
+        return `<div class="mission-date-main">${escapeHtml(datePart)}</div>`;
     }
-    return `<span class="badge ${cls}">${escapeHtml(status || "pending")}</span>`;
+    return `
+        <div class="mission-date-main">${escapeHtml(datePart)}</div>
+        <div class="mission-time-sub">${escapeHtml(timePart)}</div>`;
+}
+
+function renderOrgMissionScheduleCellHtml(mission) {
+    const rawDate = mission.date || mission.endDate;
+    if (!rawDate) {
+        return `<div class="mission-date-main">N/A</div>`;
+    }
+    const parsed = new Date(`${rawDate}T12:00:00`);
+    const datePart = Number.isNaN(parsed.getTime())
+        ? String(rawDate)
+        : parsed.toLocaleDateString(undefined, {
+              year: "numeric",
+              month: "short",
+              day: "numeric",
+          });
+    const start = formatOrgMissionTimeLabel(mission.startTime);
+    const end = formatOrgMissionTimeLabel(mission.endTime);
+    let timePart = "";
+    if (start && end) timePart = `${start} – ${end}`;
+    else if (start) timePart = start;
+    else if (end) timePart = end;
+    if (!timePart) {
+        return `<div class="mission-date-main">${escapeHtml(datePart)}</div>`;
+    }
+    return `
+        <div class="mission-date-main">${escapeHtml(datePart)}</div>
+        <div class="mission-time-sub">${escapeHtml(timePart)}</div>`;
+}
+
+function readOrgMissionVolunteerCount(mission = {}) {
+    const keys = [
+        "approvedVolunteers",
+        "volunteersJoined",
+        "actualVolunteers",
+        "volunteerCount",
+        "currentVolunteers",
+        "acceptedCount",
+        "approvedCount",
+    ];
+    for (const key of keys) {
+        const n = Number(mission[key]);
+        if (Number.isFinite(n) && n >= 0) return n;
+    }
+    return null;
+}
+
+function orgMissionStatusPill(status) {
+    const normalized = String(status || "pending").trim().toLowerCase();
+    let cls = "mission-status--default";
+    if (normalized === "open" || normalized === "approved" || normalized === "published") {
+        cls = "mission-status--open";
+    } else if (normalized === "ongoing" || normalized === "active" || normalized === "upcoming") {
+        cls = "mission-status--ongoing";
+    } else if (normalized === "completed" || normalized === "done") {
+        cls = "mission-status--completed";
+    } else if (normalized === "pending" || normalized === "submitted") {
+        cls = "mission-status--pending";
+    } else if (
+        normalized === "rejected" ||
+        normalized === "cancelled" ||
+        normalized === "canceled"
+    ) {
+        cls = "mission-status--rejected";
+    } else if (normalized === "closed" || normalized === "full") {
+        cls = "mission-status--default";
+    }
+    const label =
+        normalized === "submitted"
+            ? "Pending"
+            : String(status || "Pending").replace(/^\w/, (c) => c.toUpperCase());
+    return `<span class="mission-status ${cls}">${escapeHtml(label)}</span>`;
+}
+
+function getOrgMissionsTable() {
+    return (
+        document.getElementById("orgMissionsTable") ||
+        document.querySelector("#orgPageBody table.org-missions-table") ||
+        document.getElementById("orgMissionsTableBody")?.closest("table") ||
+        null
+    );
+}
+
+function ensureOrgMissionsFooter() {
+    const panel =
+        document.querySelector('#orgPageBody [data-org-panel="missions"]') ||
+        document.querySelector('.org-page [data-org-panel="missions"]');
+    if (!panel) return;
+    const fields = panel.querySelector(".org-fields--missions") || panel;
+    if (document.getElementById("orgMissionsPageSize")) {
+        initOrgMissionsPaginationControls();
+        return;
+    }
+    const footer = document.createElement("div");
+    footer.className = "org-missions-footer";
+    footer.innerHTML = `
+        <span id="orgMissionsCountText">Showing 0 missions</span>
+        <div class="org-missions-pagination">
+          <label class="org-missions-page-size-label" for="orgMissionsPageSize">Rows per page</label>
+          <select id="orgMissionsPageSize" class="org-missions-page-size" aria-label="Rows per page">
+            <option value="10" selected>10</option>
+            <option value="20">20</option>
+            <option value="30">30</option>
+            <option value="50">50</option>
+          </select>
+          <div class="org-missions-page-nav">
+            <button type="button" class="org-missions-page-btn" id="orgMissionsPrevPage" disabled>Previous</button>
+            <span id="orgMissionsPageInfo">Page 1 of 1</span>
+            <button type="button" class="org-missions-page-btn" id="orgMissionsNextPage" disabled>Next</button>
+          </div>
+        </div>`;
+    fields.appendChild(footer);
+    initOrgMissionsPaginationControls();
+}
+
+function orgMissionsHeaderIsStale(table = getOrgMissionsTable()) {
+    if (!table) return true;
+    const headers = Array.from(table.querySelectorAll("thead th")).map((th) =>
+        (th.textContent || "").trim().toLowerCase()
+    );
+    const expected = [
+        "created at",
+        "date",
+        "mission",
+        "location",
+        "volunteers",
+        "status",
+        "actions",
+    ];
+    if (headers.length !== expected.length) return true;
+    return expected.some((label, index) => headers[index] !== label);
+}
+
+function ensureOrgMissionsTableHeader() {
+    const table = getOrgMissionsTable();
+    if (!table) return false;
+    table.id = "orgMissionsTable";
+    table.classList.add("org-missions-table");
+
+    let colgroup = table.querySelector("colgroup");
+    if (!colgroup) {
+        colgroup = document.createElement("colgroup");
+        table.insertBefore(colgroup, table.firstChild);
+    }
+    colgroup.innerHTML = `
+        <col style="width: 12%">
+        <col style="width: 12%">
+        <col style="width: 20%">
+        <col style="width: 18%">
+        <col style="width: 12%">
+        <col style="width: 12%">
+        <col style="width: 14%">`;
+
+    let thead = table.querySelector("thead");
+    if (!thead) {
+        thead = document.createElement("thead");
+        const tbody = table.querySelector("tbody");
+        if (tbody) table.insertBefore(thead, tbody);
+        else table.appendChild(thead);
+    }
+    thead.innerHTML = `
+        <tr>
+          <th class="col-created" scope="col">Created At</th>
+          <th class="col-date" scope="col">Date</th>
+          <th class="col-mission" scope="col">Mission</th>
+          <th class="col-location" scope="col">Location</th>
+          <th class="col-volunteers" scope="col">Volunteers</th>
+          <th class="col-status" scope="col">Status</th>
+          <th class="col-actions" scope="col">Actions</th>
+        </tr>`;
+    return true;
+}
+
+function updateOrgMissionsPaginationUi(total) {
+    const totalPages = Math.max(1, Math.ceil(total / orgMissionsPageSize));
+    if (orgMissionsCurrentPage > totalPages) orgMissionsCurrentPage = totalPages;
+    if (orgMissionsCurrentPage < 1) orgMissionsCurrentPage = 1;
+
+    const start = (orgMissionsCurrentPage - 1) * orgMissionsPageSize;
+    const end = start + orgMissionsPageSize;
+    const prevBtn = document.getElementById("orgMissionsPrevPage");
+    const nextBtn = document.getElementById("orgMissionsNextPage");
+    const pageInfo = document.getElementById("orgMissionsPageInfo");
+    const countEl = document.getElementById("orgMissionsCountText");
+    const sizeSelect = document.getElementById("orgMissionsPageSize");
+
+    if (prevBtn) prevBtn.disabled = orgMissionsCurrentPage <= 1 || total === 0;
+    if (nextBtn) nextBtn.disabled = orgMissionsCurrentPage >= totalPages || total === 0;
+    if (pageInfo) {
+        pageInfo.textContent = `Page ${orgMissionsCurrentPage} of ${totalPages}`;
+    }
+    if (sizeSelect && String(sizeSelect.value) !== String(orgMissionsPageSize)) {
+        sizeSelect.value = String(orgMissionsPageSize);
+    }
+    if (countEl) {
+        if (total === 0) {
+            countEl.textContent = "Showing 0 missions";
+        } else {
+            const from = start + 1;
+            const to = Math.min(end, total);
+            countEl.textContent =
+                total === 1
+                    ? "Showing 1 mission"
+                    : `Showing ${from}–${to} of ${total} missions`;
+        }
+    }
+    return { start, end, totalPages };
+}
+
+function initOrgMissionsPaginationControls() {
+    const sizeSelect = document.getElementById("orgMissionsPageSize");
+    const prevBtn = document.getElementById("orgMissionsPrevPage");
+    const nextBtn = document.getElementById("orgMissionsNextPage");
+
+    if (sizeSelect && !sizeSelect.dataset.bound) {
+        sizeSelect.dataset.bound = "1";
+        sizeSelect.addEventListener("change", () => {
+            orgMissionsPageSize = parseInt(sizeSelect.value, 10) || 10;
+            orgMissionsCurrentPage = 1;
+            renderOrgMissionsTable(orgMissionsItems);
+        });
+    }
+
+    if (prevBtn && !prevBtn.dataset.bound) {
+        prevBtn.dataset.bound = "1";
+        prevBtn.addEventListener("click", () => {
+            if (orgMissionsCurrentPage > 1) {
+                orgMissionsCurrentPage--;
+                renderOrgMissionsTable(orgMissionsItems);
+            }
+        });
+    }
+
+    if (nextBtn && !nextBtn.dataset.bound) {
+        nextBtn.dataset.bound = "1";
+        nextBtn.addEventListener("click", () => {
+            const totalPages = Math.max(
+                1,
+                Math.ceil(orgMissionsItems.length / orgMissionsPageSize)
+            );
+            if (orgMissionsCurrentPage < totalPages) {
+                orgMissionsCurrentPage++;
+                renderOrgMissionsTable(orgMissionsItems);
+            }
+        });
+    }
 }
 
 function renderOrgMissionsTable(missions) {
     const tbody = document.getElementById("orgMissionsTableBody");
     if (!tbody) return;
-    if (!missions.length) {
+    ensureOrgMissionsTableHeader();
+    ensureOrgMissionsFooter();
+    orgMissionsItems = Array.isArray(missions) ? missions : [];
+    const total = orgMissionsItems.length;
+    const { start, end } = updateOrgMissionsPaginationUi(total);
+    const pageItems = orgMissionsItems.slice(start, end);
+
+    if (!total) {
         tbody.innerHTML =
-            '<tr><td colspan="6" class="org-missions-empty">No missions found for this organization.</td></tr>';
+            '<tr><td colspan="7" class="org-missions-empty">No missions found for this organization.</td></tr>';
         return;
     }
-    tbody.innerHTML = missions
+    tbody.innerHTML = pageItems
         .map((mission) => {
+            const missionId = mission.id || "";
             const name = mission.missionName || mission.name || "Untitled mission";
             const status = resolveMissionDisplayStatus(mission);
+            const statusKey = String(status || "").trim().toLowerCase();
+            const totalNeeded = parseInt(mission.volunteers, 10) || 0;
+            const actual =
+                statusKey === "rejected"
+                    ? null
+                    : readOrgMissionVolunteerCount(mission);
+            const volunteerDisplay =
+                statusKey === "rejected"
+                    ? "—"
+                    : `${actual ?? 0}/${totalNeeded} volunteers`;
+            const detailsUrl = `/admin/missions/${encodeURIComponent(missionId)}${
+                mission.orgId || orgId
+                    ? `?orgId=${encodeURIComponent(mission.orgId || orgId)}`
+                    : ""
+            }`;
             return `
-              <tr>
-                <td class="text-nowrap">${escapeHtml(formatOrgMissionDate(mission.createdAt || mission.submittedAt))}</td>
-                <td><strong>${escapeHtml(name)}</strong></td>
-                <td>${escapeHtml(mission.type || "General")}</td>
-                <td class="text-nowrap">${escapeHtml(mission.date || "—")}</td>
-                <td>${orgMissionStatusBadge(status)}</td>
-                <td>
-                  <a class="btn btn-sm btn-outline-info" href="/admin/missions/${encodeURIComponent(mission.id)}${mission.orgId || orgId ? `?orgId=${encodeURIComponent(mission.orgId || orgId)}` : ""}" title="View mission">View</a>
+              <tr class="history-mission-row" data-mission-id="${escapeHtml(missionId)}">
+                <td class="col-created">${renderOrgMissionCreatedAtCellHtml(
+                    mission.createdAt || mission.submittedAt || mission.approvedAt
+                )}</td>
+                <td class="col-date">${renderOrgMissionScheduleCellHtml(mission)}</td>
+                <td class="col-mission">
+                  <a href="${detailsUrl}" class="mission-name-link">${escapeHtml(name)}</a>
+                </td>
+                <td class="col-location">${escapeHtml(mission.location || "N/A")}</td>
+                <td class="col-volunteers">
+                  <span class="volunteer-progress">${escapeHtml(volunteerDisplay)}</span>
+                </td>
+                <td class="col-status">${orgMissionStatusPill(status)}</td>
+                <td class="col-actions">
+                  <a href="${detailsUrl}" class="mission-action-btn">View details</a>
                 </td>
               </tr>`;
         })
@@ -1420,16 +1719,18 @@ function renderOrgMissionsTable(missions) {
 async function loadOrganizationMissions({ force = false } = {}) {
     const tbody = document.getElementById("orgMissionsTableBody");
     if (!tbody || !orgId) return;
-    if (orgMissionsLoaded && !force) return;
+    ensureOrgMissionsTableHeader();
+    const headerStale = orgMissionsHeaderIsStale();
+    if (orgMissionsLoaded && !force && !headerStale) return;
     if (orgMissionsLoading) return;
-    if (!force && !orgMissionsBodyIsPlaceholder(tbody)) {
+    if (!force && !headerStale && !orgMissionsBodyIsPlaceholder(tbody)) {
         orgMissionsLoaded = true;
         return;
     }
 
     orgMissionsLoading = true;
     tbody.innerHTML =
-        '<tr><td colspan="6" class="org-missions-empty">Loading missions…</td></tr>';
+        '<tr><td colspan="7" class="org-missions-empty">Loading missions…</td></tr>';
 
     try {
         const byId = new Map();
@@ -1486,13 +1787,16 @@ async function loadOrganizationMissions({ force = false } = {}) {
                 toOrgMissionDateMs(b.createdAt || b.submittedAt || b.approvedAt) -
                 toOrgMissionDateMs(a.createdAt || a.submittedAt || a.approvedAt)
         );
+        orgMissionsCurrentPage = 1;
         renderOrgMissionsTable(missions);
         orgMissionsLoaded = true;
         persistOrganizationDetail();
     } catch (error) {
         console.error("[ERROR] loadOrganizationMissions:", error);
+        orgMissionsItems = [];
+        updateOrgMissionsPaginationUi(0);
         tbody.innerHTML =
-            '<tr><td colspan="6" class="org-missions-empty text-danger">Failed to load missions.</td></tr>';
+            '<tr><td colspan="7" class="org-missions-empty text-danger">Failed to load missions.</td></tr>';
     } finally {
         orgMissionsLoading = false;
     }
@@ -1521,7 +1825,11 @@ function wireOrganizationTabs(root, initialTab = "organization") {
         });
         syncOrgEditButtonForTab(key);
         if (key === "missions") {
-            void loadOrganizationMissions();
+            ensureOrgMissionsTableHeader();
+            ensureOrgMissionsFooter();
+            void loadOrganizationMissions({
+                force: orgMissionsHeaderIsStale(),
+            });
         }
     };
 
@@ -1575,21 +1883,48 @@ function renderOrganization(data, initialTab = "organization") {
             <div class="org-fields org-fields--missions">
                 <p class="org-missions-desc">Live, history, and submitted missions for this organization.</p>
                 <div class="org-missions-table-wrap">
-                  <table class="org-missions-table">
+                  <table class="org-missions-table" id="orgMissionsTable">
+                    <colgroup>
+                      <col style="width: 12%">
+                      <col style="width: 12%">
+                      <col style="width: 20%">
+                      <col style="width: 18%">
+                      <col style="width: 12%">
+                      <col style="width: 12%">
+                      <col style="width: 14%">
+                    </colgroup>
                     <thead>
                       <tr>
-                        <th>Created At</th>
-                        <th>Mission</th>
-                        <th>Type</th>
-                        <th>Date</th>
-                        <th>Status</th>
-                        <th>Actions</th>
+                        <th class="col-created" scope="col">Created At</th>
+                        <th class="col-date" scope="col">Date</th>
+                        <th class="col-mission" scope="col">Mission</th>
+                        <th class="col-location" scope="col">Location</th>
+                        <th class="col-volunteers" scope="col">Volunteers</th>
+                        <th class="col-status" scope="col">Status</th>
+                        <th class="col-actions" scope="col">Actions</th>
                       </tr>
                     </thead>
                     <tbody id="orgMissionsTableBody">
-                      <tr><td colspan="6" class="org-missions-empty">Open this tab to load missions…</td></tr>
+                      <tr><td colspan="7" class="org-missions-empty">Open this tab to load missions…</td></tr>
                     </tbody>
                   </table>
+                </div>
+                <div class="org-missions-footer">
+                  <span id="orgMissionsCountText">Showing 0 missions</span>
+                  <div class="org-missions-pagination">
+                    <label class="org-missions-page-size-label" for="orgMissionsPageSize">Rows per page</label>
+                    <select id="orgMissionsPageSize" class="org-missions-page-size" aria-label="Rows per page">
+                      <option value="10" selected>10</option>
+                      <option value="20">20</option>
+                      <option value="30">30</option>
+                      <option value="50">50</option>
+                    </select>
+                    <div class="org-missions-page-nav">
+                      <button type="button" class="org-missions-page-btn" id="orgMissionsPrevPage" disabled>Previous</button>
+                      <span id="orgMissionsPageInfo">Page 1 of 1</span>
+                      <button type="button" class="org-missions-page-btn" id="orgMissionsNextPage" disabled>Next</button>
+                    </div>
+                  </div>
                 </div>
             </div>
         </section>`;
@@ -1779,6 +2114,11 @@ async function loadOrganization() {
     const hasRepIdSidesRow = bodyHtml.includes("org-rep-id-sides");
     const hasOrgOverview = bodyHtml.includes("org-overview-layout");
     const hasVerificationDocs = bodyHtml.includes("org-ver-docs");
+    const hasHistoryStyleMissions =
+        bodyHtml.includes("col-location") &&
+        bodyHtml.includes("mission-action-btn") &&
+        /<th[^>]*>\s*Location\s*<\/th>/i.test(bodyHtml) &&
+        !/>\s*Type\s*</i.test(bodyHtml);
     if (
         cached?.record &&
         detailBodyReady("orgPageBody") &&
@@ -1787,7 +2127,8 @@ async function loadOrganization() {
         hasRepAuthUnderProfile &&
         hasRepIdSidesRow &&
         hasOrgOverview &&
-        hasVerificationDocs
+        hasVerificationDocs &&
+        hasHistoryStyleMissions
     ) {
         restoreOrganizationPage(cached.record);
         return;
