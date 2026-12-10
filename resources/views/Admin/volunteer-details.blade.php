@@ -358,6 +358,18 @@
       align-items: center;
       gap: 0.65rem;
     }
+    .vol-page-actions-slot .page-back {
+      margin: 0;
+      min-height: 0;
+      padding: 0.65rem 1.15rem;
+      font-size: 14px;
+      line-height: 1.2;
+      align-self: center;
+    }
+    .vol-page-actions-slot .org-page__actions,
+    .vol-page-actions-slot .org-action {
+      align-items: center;
+    }
     .org-page__actions { display: flex; flex-wrap: wrap; gap: 0.65rem; }
     .org-edit-input {
       width: 100%;
