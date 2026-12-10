@@ -8,9 +8,9 @@ const MAPBOX_TOKEN =
     import.meta.env.VITE_MAPBOX_ACCESS_TOKEN?.trim() ||
     "pk.eyJ1Ijoia2FuZWVlY3Jhc2giLCJhIjoiY21nd2c4amVqMGMwMDJrc2R0ZXhxcTA2ZiJ9._ihHfQRKW2oW9wGup1yTNw";
 const SEARCH_BOX_BASE = "https://api.mapbox.com/search/searchbox/v1";
-/** Metro Manila — [longitude, latitude]. Do not use Number(null) coords (becomes 0,0 in the ocean). */
-const DEFAULT_CENTER = [120.9842, 14.5995];
-const DEFAULT_ZOOM = 11;
+/** Cebu City — [longitude, latitude]. Do not use Number(null) coords (becomes 0,0 in the ocean). */
+const DEFAULT_CENTER = [123.8854, 10.3157];
+const DEFAULT_ZOOM = 12;
 
 let searchSessionToken = null;
 
