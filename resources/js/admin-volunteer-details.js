@@ -418,7 +418,7 @@ function deriveVolunteerStatus(volunteer) {
   if (volunteer.missionsJoined >= 5 || volunteer.totalPoints >= 150) {
     return "Top Performer";
   }
-  return volunteer.missionsJoined > 0 ? "Active" : "Registered";
+  return "Active";
 }
 
 function statusBadgeClass(status) {
@@ -430,7 +430,7 @@ function statusBadgeClass(status) {
     case "Inactive":
       return "inactive";
     default:
-      return "registered";
+      return "active";
   }
 }
 

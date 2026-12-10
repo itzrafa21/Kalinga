@@ -339,6 +339,51 @@
 }
 .org-status-badge.registered { background: #6c757d; }
 
+/* Missions / organizations table status columns */
+.admin-mission-status,
+.admin-org-status,
+.admin-campaign-status,
+.admin-volunteer-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-weight: 600;
+  border: 0;
+}
+.admin-mission-status--pending,
+.admin-org-status--pending,
+.admin-campaign-status--pending {
+  background: #FEF3C7 !important;
+  color: #92400E !important;
+}
+.admin-mission-status--open,
+.admin-volunteer-status--active {
+  background: #DBEAFE !important;
+  color: #1E40AF !important;
+}
+.admin-mission-status--completed,
+.admin-org-status--verified,
+.admin-campaign-status--published,
+.admin-volunteer-status--top {
+  background: #D1FAE5 !important;
+  color: #065F46 !important;
+}
+.admin-mission-status--rejected,
+.admin-org-status--rejected,
+.admin-campaign-status--rejected,
+.admin-volunteer-status--inactive {
+  background: #FEE2E2 !important;
+  color: #991B1B !important;
+}
+.admin-mission-status--closed,
+.admin-mission-status--default,
+.admin-org-status--default,
+.admin-campaign-status--default {
+  background: #E5E7EB !important;
+  color: #374151 !important;
+}
+
 .org-details-modal__footer {
   padding: 1.25rem;
   text-align: center;

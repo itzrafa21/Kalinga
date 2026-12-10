@@ -964,12 +964,12 @@
       line-height: 1.2;
       white-space: nowrap;
     }
-    .org-missions-table .mission-status--open { background: #ecfdf5; color: #047857; }
-    .org-missions-table .mission-status--ongoing { background: #cffafe; color: #0e7490; }
-    .org-missions-table .mission-status--completed { background: #dcfce7; color: #15803d; }
-    .org-missions-table .mission-status--pending { background: #fef3c7; color: #b45309; }
-    .org-missions-table .mission-status--rejected { background: #fee2e2; color: #b91c1c; }
-    .org-missions-table .mission-status--default { background: #f3f4f6; color: #4b5563; }
+    .org-missions-table .mission-status--pending { background: #FEF3C7; color: #92400E; }
+    .org-missions-table .mission-status--open,
+    .org-missions-table .mission-status--ongoing { background: #DBEAFE; color: #1E40AF; }
+    .org-missions-table .mission-status--completed { background: #D1FAE5; color: #065F46; }
+    .org-missions-table .mission-status--rejected { background: #FEE2E2; color: #991B1B; }
+    .org-missions-table .mission-status--default { background: #E5E7EB; color: #374151; }
     .org-missions-table tbody tr:hover td {
       background: #eef6f1;
     }

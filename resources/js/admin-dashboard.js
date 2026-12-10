@@ -787,15 +787,32 @@ function loadTabData(tabName, { force = false } = {}) {
 
 function orgStatusBadgeClass(key) {
     switch (key) {
+        case "pending":
+            return "admin-org-status admin-org-status--pending";
         case "verified":
-            return "bg-success";
+            return "admin-org-status admin-org-status--verified";
         case "rejected":
         case "deactivated":
-            return "bg-danger";
-        case "pending":
-            return "bg-warning text-dark";
+            return "admin-org-status admin-org-status--rejected";
         default:
-            return "bg-secondary";
+            return "admin-org-status admin-org-status--default";
+    }
+}
+
+function adminCampaignStatusClass(status) {
+    const key = String(status || "").trim().toLowerCase();
+    switch (key) {
+        case "pending_approval":
+        case "pending":
+            return "admin-campaign-status admin-campaign-status--pending";
+        case "published":
+            return "admin-campaign-status admin-campaign-status--published";
+        case "rejected":
+            return "admin-campaign-status admin-campaign-status--rejected";
+        case "draft":
+        case "closed":
+        default:
+            return "admin-campaign-status admin-campaign-status--default";
     }
 }
 
@@ -2030,21 +2047,19 @@ function deriveVolunteerStatus(volunteer) {
     if (volunteer.missionsJoined >= 5 || volunteer.totalPoints >= 150) {
         return "Top Performer";
     }
-    return volunteer.missionsJoined > 0 ? "Active" : "Registered";
+    return "Active";
 }
 
 function getVolunteerStatusBadgeClass(status) {
     switch (status) {
         case "Top Performer":
-            return "bg-success";
+            return "admin-volunteer-status admin-volunteer-status--top";
         case "Active":
-            return "bg-primary";
-        case "Registered":
-            return "bg-secondary";
+            return "admin-volunteer-status admin-volunteer-status--active";
         case "Inactive":
-            return "bg-danger";
+            return "admin-volunteer-status admin-volunteer-status--inactive";
         default:
-            return "bg-secondary";
+            return "admin-volunteer-status admin-volunteer-status--active";
     }
 }
 
@@ -2815,7 +2830,7 @@ function renderCampaignsTable(list) {
         }</td>
         <td class="text-nowrap">${escapeHtml(c.startDate || "—")}</td>
         <td class="text-nowrap">${escapeHtml(c.endDate || "—")}</td>
-        <td><span class="badge ${status === "published" ? "bg-success" : status === "pending_approval" ? "bg-warning text-dark" : status === "rejected" ? "bg-danger" : "bg-secondary"}">${escapeHtml(campaignStatusLabel(status))}</span></td>
+        <td><span class="badge ${adminCampaignStatusClass(status)}">${escapeHtml(campaignStatusLabel(status))}</span></td>
         <td class="text-nowrap">${viewBtn}</td>
       </tr>`;
         })
@@ -2853,14 +2868,7 @@ window.viewCampaign = async function (campaignId) {
     if (!modal || !bodyEl) return;
 
     const status = String(c.status || "draft");
-    const statusBadgeClass =
-        status === "published"
-            ? "bg-success"
-            : status === "pending_approval"
-              ? "bg-warning text-dark"
-              : status === "rejected"
-                ? "bg-danger"
-                : "bg-secondary";
+    const statusBadgeClass = adminCampaignStatusClass(status);
 
     if (titleEl) titleEl.textContent = c.title || "Campaign Details";
 
@@ -3069,33 +3077,32 @@ function filterVolunteers() {
 function getStatusBadgeClass(status) {
     const normalized = String(status || "").trim().toLowerCase();
     switch (normalized) {
-        case "open":
-        case "approved":
-        case "published":
-            return "bg-success";
         case "pending":
         case "pending_approval":
         case "submitted":
-            return "bg-warning text-dark";
-        case "rejected":
-        case "cancelled":
-        case "canceled":
-            return "bg-danger";
+            return "admin-mission-status admin-mission-status--pending";
+        case "open":
+        case "approved":
+        case "published":
         case "active":
         case "ongoing":
         case "in progress":
         case "in_progress":
         case "upcoming":
         case "scheduled":
-            return "bg-primary";
+            return "admin-mission-status admin-mission-status--open";
         case "completed":
         case "done":
-            return "bg-info text-dark";
+            return "admin-mission-status admin-mission-status--completed";
+        case "rejected":
+        case "cancelled":
+        case "canceled":
+            return "admin-mission-status admin-mission-status--rejected";
         case "closed":
         case "full":
-            return "bg-dark";
+            return "admin-mission-status admin-mission-status--closed";
         default:
-            return "bg-secondary";
+            return "admin-mission-status admin-mission-status--default";
     }
 }
 

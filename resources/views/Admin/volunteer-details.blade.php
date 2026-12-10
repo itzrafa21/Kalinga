@@ -306,12 +306,10 @@
       font-size: 12px;
       font-weight: 700;
       letter-spacing: 0.02em;
-      color: #fff;
     }
-    .vol-status-badge.top-performer { background: #16a34a; }
-    .vol-status-badge.active { background: #16a34a; }
-    .vol-status-badge.registered { background: #64748b; }
-    .vol-status-badge.inactive { background: #ef4444; }
+    .vol-status-badge.top-performer { background: #D1FAE5; color: #065F46; }
+    .vol-status-badge.active { background: #DBEAFE; color: #1E40AF; }
+    .vol-status-badge.inactive { background: #FEE2E2; color: #991B1B; }
     .vol-level-badge {
       display: inline-flex;
       align-items: center;
