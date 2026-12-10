@@ -27,6 +27,7 @@ import {
     ORG_VERIFICATION_STATUS,
     syncOrganizationNameToSubmissions,
 } from "./org-verification.js";
+import { resolveMissionDisplayStatus } from "./mission-status.js";
 import {
     ORG_CLOUDINARY,
     cloudinaryUrlWithTransform,
@@ -1243,7 +1244,7 @@ function renderOrgMissionsTable(missions) {
     tbody.innerHTML = missions
         .map((mission) => {
             const name = mission.missionName || mission.name || "Untitled mission";
-            const status = mission.status || "pending";
+            const status = resolveMissionDisplayStatus(mission);
             return `
               <tr>
                 <td class="text-nowrap">${escapeHtml(formatOrgMissionDate(mission.createdAt || mission.submittedAt))}</td>

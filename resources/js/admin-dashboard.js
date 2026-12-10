@@ -21,6 +21,7 @@ import {
     collectionGroup,
 } from "firebase/firestore";
 import { computeMissionPointsPayload } from "./mission-type-points.js";
+import { resolveMissionDisplayStatus } from "./mission-status.js";
 import {
     loadPlatformConfig,
     getMissionTypes,
@@ -1278,8 +1279,6 @@ function filterAdminMissionsTable() {
         let statusMatch = true;
         if (filterType === "pending") {
             statusMatch = status === "pending";
-        } else if (filterType === "approved") {
-            statusMatch = status === "open" || status === "approved";
         } else if (filterType === "rejected") {
             statusMatch = status === "rejected";
         } else if (filterType === "active") {
@@ -1370,22 +1369,26 @@ function renderAdminMissionsTable(missions) {
     );
     tbody.innerHTML = sortedMissions
         .map((mission) => {
-            const statusBadge = getStatusBadgeClass(mission.status);
-            const normalizedStatus = (mission.status || "").toLowerCase();
+            const displayStatus = resolveMissionDisplayStatus(mission);
+            const statusBadge = getStatusBadgeClass(displayStatus);
+            const normalizedStatus = displayStatus.toLowerCase();
+            const storedStatus = String(mission.status || "").toLowerCase();
+            const isPending =
+                normalizedStatus === "pending" || storedStatus === "pending";
 
             return `
-                <tr class="admin-mission-row ${normalizedStatus === "pending" ? "table-warning" : ""}"
+                <tr class="admin-mission-row ${isPending ? "table-warning" : ""}"
                     data-status="${normalizedStatus}">
                     <td class="text-nowrap">${renderAdminCreatedAtCell(mission.createdAt || mission.submittedAt)}</td>
                     <td>
                         <strong>${mission.missionName || mission.name}</strong>
-                        ${normalizedStatus === "pending" ? '<br><small class="text-muted"><i class="bi bi-hourglass-split"></i> Awaiting approval</small>' : ""}
+                        ${isPending ? '<br><small class="text-muted"><i class="bi bi-hourglass-split"></i> Awaiting approval</small>' : ""}
                     </td>
                     <td>${escapeHtml(mission.displayOrgName || mission.orgName || "Unknown")}</td>
                     <td><span class="badge" style="${getMissionTypeBadgeStyle(mission.type)}">${escapeHtml(mission.type || "General")}</span></td>
                     <td class="text-nowrap">${escapeHtml(mission.date || "Not set")}</td>
                     <td>${mission.location || "Not specified"}</td>
-                    <td><span class="badge ${statusBadge}">${mission.status || "pending"}</span></td>
+                    <td><span class="badge ${statusBadge}">${escapeHtml(displayStatus)}</span></td>
                     <td>
                         <a class="btn btn-sm btn-outline-info" href="/admin/missions/${encodeURIComponent(mission.id)}${mission.orgId ? `?orgId=${encodeURIComponent(mission.orgId)}` : ""}" title="View mission">View</a>
                     </td>

@@ -16,6 +16,7 @@ import {
     computeMissionDurationHours,
     resolveMissionPoints,
 } from "./mission-type-points.js";
+import { resolveMissionDisplayStatus } from "./mission-status.js";
 import { fetchOrganizationDisplayName } from "./org-verification.js";
 import {
     normalizeMissionDocuments,
@@ -347,12 +348,8 @@ async function loadMissionSnap() {
 }
 
 function renderMission(mission, orgDisplayName) {
-    const statusKey = String(
-        mission.status || mission.workflowStatus || "pending"
-    ).toLowerCase();
-    const statusLabel = String(mission.status || mission.workflowStatus || "Pending")
-        .replace(/_/g, " ")
-        .toUpperCase();
+    const statusLabel = resolveMissionDisplayStatus(mission);
+    const statusKey = statusLabel.toLowerCase();
     const orgHtml = mission.orgId
         ? `<a href="/admin/organizations/${encodeURIComponent(mission.orgId)}">${escapeHtml(orgDisplayName)}</a>`
         : escapeHtml(orgDisplayName);

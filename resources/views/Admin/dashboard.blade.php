@@ -830,7 +830,6 @@
             <select class="form-select filter-dropdown" id="missionFilter">
               <option value="all">All Missions</option>
               <option value="pending">Pending Approval</option>
-              <option value="approved">Approved</option>
               <option value="rejected">Rejected</option>
               <option value="active">Active</option>
               <option value="completed">Completed</option>
