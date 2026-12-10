@@ -309,6 +309,51 @@
       margin-top: 0.5rem;
     }
     .map-wrap #map { margin-top: 0; }
+    .mission-coverage-radius {
+      margin-top: 0.85rem;
+      padding: 0.85rem 1rem;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      background: #f8fafc;
+    }
+    .mission-coverage-radius__label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #14532d;
+      margin-bottom: 0.2rem;
+    }
+    .mission-coverage-radius__help {
+      margin: 0 0 0.65rem;
+      font-size: 0.8rem;
+      color: #64748b;
+    }
+    .mission-coverage-radius__slider-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .mission-coverage-radius__slider-row input[type="range"] {
+      flex: 1;
+      min-width: 0;
+      accent-color: #16a34a;
+      cursor: pointer;
+    }
+    .mission-coverage-radius__value {
+      min-width: 4.5rem;
+      text-align: right;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #14532d;
+      white-space: nowrap;
+    }
+    .mission-coverage-radius__scale {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 0.35rem;
+      font-size: 0.72rem;
+      color: #94a3b8;
+    }
     .map-pin-hint {
       position: absolute;
       top: 12px;
@@ -691,6 +736,31 @@
           <input type="hidden" id="latitude" name="latitude">
           <input type="hidden" id="longitude" name="longitude">
           <div id="map"></div>
+          <div class="mission-coverage-radius">
+            <label class="mission-coverage-radius__label" for="coverageRadiusMeters">Coverage radius</label>
+            <p class="mission-coverage-radius__help">Area around the pin where this mission applies. Shown as a circle on the map.</p>
+            <div class="mission-coverage-radius__slider-row">
+              <input
+                type="range"
+                id="coverageRadiusMeters"
+                name="coverageRadiusMeters"
+                min="50"
+                max="5000"
+                step="50"
+                value="500"
+                required
+                aria-valuemin="50"
+                aria-valuemax="5000"
+                aria-valuenow="500"
+                aria-describedby="coverageRadiusValue"
+              >
+              <span class="mission-coverage-radius__value" id="coverageRadiusValue">500 m</span>
+            </div>
+            <div class="mission-coverage-radius__scale" aria-hidden="true">
+              <span>50 m</span>
+              <span>5 km</span>
+            </div>
+          </div>
         </section>
 
         <section class="md-card" aria-labelledby="section-volunteers">

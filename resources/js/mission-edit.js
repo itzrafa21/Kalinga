@@ -477,6 +477,26 @@ onAuthStateChanged(auth, async (user) => {
     document.getElementById("longitude").value = mission.longitude || "";
     document.getElementById("volunteers").value = mission.volunteers || 0;
 
+    const coverageRadiusEl = document.getElementById("coverageRadiusMeters");
+    if (coverageRadiusEl) {
+      const storedRadius = Number(mission.coverageRadiusMeters);
+      const clamped =
+        Number.isFinite(storedRadius) && storedRadius > 0
+          ? Math.min(5000, Math.max(50, Math.round(storedRadius)))
+          : 500;
+      coverageRadiusEl.value = String(clamped);
+      coverageRadiusEl.setAttribute("aria-valuenow", String(clamped));
+      const valueEl = document.getElementById("coverageRadiusValue");
+      if (valueEl) {
+        valueEl.textContent =
+          clamped >= 1000 && clamped % 1000 === 0
+            ? `${clamped / 1000} km`
+            : clamped >= 1000
+              ? `${(clamped / 1000).toFixed(1)} km`
+              : `${clamped} m`;
+      }
+    }
+
     const autoAcceptEl = document.getElementById("autoAcceptVolunteers");
     if (autoAcceptEl) {
         autoAcceptEl.checked = mission.autoAcceptVolunteers === true;
@@ -491,6 +511,10 @@ onAuthStateChanged(auth, async (user) => {
 
     if (typeof window.restoreMissionMapPin === "function") {
       window.restoreMissionMapPin();
+    } else if (typeof window.setMissionCoverageRadiusMeters === "function") {
+      window.setMissionCoverageRadiusMeters(
+        document.getElementById("coverageRadiusMeters")?.value || 500
+      );
     }
 
     if (mission.missionImage) {
@@ -524,6 +548,23 @@ onAuthStateChanged(auth, async (user) => {
       });
       return;
     }
+
+    const coverageRadiusRaw = Number(
+      document.getElementById("coverageRadiusMeters")?.value
+    );
+    if (
+      !Number.isFinite(coverageRadiusRaw) ||
+      coverageRadiusRaw < 50 ||
+      coverageRadiusRaw > 5000
+    ) {
+      await orgAlert(
+        "Set a coverage radius between 50 and 5,000 meters.",
+        { title: "Coverage radius required" }
+      );
+      document.getElementById("coverageRadiusMeters")?.focus();
+      return;
+    }
+    const coverageRadiusMeters = Math.round(coverageRadiusRaw);
 
     const locationLabel =
       document.getElementById("location").value?.trim() ||
@@ -579,6 +620,7 @@ onAuthStateChanged(auth, async (user) => {
       location: locationLabel,
       latitude: latVal,
       longitude: lngVal,
+      coverageRadiusMeters,
       volunteers: document.getElementById("volunteers").value,
       autoAcceptVolunteers:
         document.getElementById("autoAcceptVolunteers")?.checked === true,

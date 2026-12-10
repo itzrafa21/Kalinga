@@ -422,6 +422,21 @@ function renderMission(mission, orgDisplayName) {
         detailRow("fa-map-marker-alt", "Location", showText(mission.location), {
             fullWidth: true,
         }),
+        detailRow(
+            "fa-circle-notch",
+            "Coverage radius",
+            (() => {
+                const meters = Number(mission.coverageRadiusMeters);
+                if (!Number.isFinite(meters) || meters <= 0) return "—";
+                if (meters >= 1000 && meters % 1000 === 0) {
+                    return escapeHtml(`${meters / 1000} km`);
+                }
+                if (meters >= 1000) {
+                    return escapeHtml(`${(meters / 1000).toFixed(1)} km`);
+                }
+                return escapeHtml(`${Math.round(meters)} m`);
+            })()
+        ),
         detailRow("fa-paper-plane", "Submitted", formatSubmittedAt(mission)),
     ]
         .filter(Boolean)

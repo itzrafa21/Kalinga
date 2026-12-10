@@ -167,20 +167,43 @@ function formatDurationHuman(mission) {
   return `${m} min`;
 }
 
+function formatCoverageRadiusLabel(mission) {
+  const meters = Number(mission?.coverageRadiusMeters);
+  if (!Number.isFinite(meters) || meters <= 0) return "";
+  if (meters >= 1000 && meters % 1000 === 0) {
+    const km = meters / 1000;
+    return `Coverage: ${km} km`;
+  }
+  if (meters >= 1000) {
+    return `Coverage: ${(meters / 1000).toFixed(1)} km`;
+  }
+  return `Coverage: ${Math.round(meters)} m`;
+}
+
 function splitLocation(mission) {
   const raw = (mission.location || "").trim();
-  if (!raw) return { line1: "Location TBD", line2: "" };
+  const coverage = formatCoverageRadiusLabel(mission);
+  if (!raw) {
+    return {
+      line1: "Location TBD",
+      line2: coverage,
+    };
+  }
   if (mission.locationSub) {
-    return { line1: raw, line2: mission.locationSub };
+    return {
+      line1: raw,
+      line2: [mission.locationSub, coverage].filter(Boolean).join(" · "),
+    };
   }
   const idx = raw.indexOf(",");
   if (idx > 0) {
+    const line2Parts = [raw.slice(idx + 1).trim(), coverage].filter(Boolean);
     return {
       line1: raw.slice(0, idx).trim(),
-      line2: raw.slice(idx + 1).trim(),
+      line2: line2Parts.join(" · "),
     };
   }
-  return { line1: raw, line2: "" };
+  return { line1: raw, line2: coverage };
 }
 
 function pointsBreakdown(mission) {

@@ -89,6 +89,8 @@ function saveCreateFormDraft() {
         location: document.getElementById("location")?.value || "",
         latitude: document.getElementById("latitude")?.value || "",
         longitude: document.getElementById("longitude")?.value || "",
+        coverageRadiusMeters:
+            document.getElementById("coverageRadiusMeters")?.value || "500",
         image: image && image.length < 1500000 ? image : "",
     };
     const hasContent = draft.name || draft.description || draft.date || draft.location || draft.volunteers;
@@ -127,6 +129,7 @@ function restoreCreateFormDraft() {
     const location = document.getElementById("location");
     const latitude = document.getElementById("latitude");
     const longitude = document.getElementById("longitude");
+    const coverageRadius = document.getElementById("coverageRadiusMeters");
 
     if (name) name.value = draft.name || "";
     if (description) description.value = draft.description || "";
@@ -148,6 +151,26 @@ function restoreCreateFormDraft() {
     if (location) location.value = draft.location || "";
     if (latitude) latitude.value = draft.latitude || "";
     if (longitude) longitude.value = draft.longitude || "";
+    if (coverageRadius) {
+        const radius = Number(draft.coverageRadiusMeters);
+        const clamped =
+            Number.isFinite(radius) && radius > 0
+                ? Math.min(5000, Math.max(50, Math.round(radius)))
+                : 500;
+        coverageRadius.value = String(clamped);
+        const valueEl = document.getElementById("coverageRadiusValue");
+        if (valueEl) {
+            valueEl.textContent =
+                clamped >= 1000 && clamped % 1000 === 0
+                    ? `${clamped / 1000} km`
+                    : clamped >= 1000
+                      ? `${(clamped / 1000).toFixed(1)} km`
+                      : `${clamped} m`;
+        }
+        if (typeof window.setMissionCoverageRadiusMeters === "function") {
+            window.setMissionCoverageRadiusMeters(clamped);
+        }
+    }
 
     if (draft.image) {
         restoredMissionImageDataUrl = draft.image;
@@ -483,6 +506,23 @@ function initializeFormSubmission() {
                 return;
             }
 
+            const coverageRadiusRaw = Number(
+                document.getElementById("coverageRadiusMeters")?.value
+            );
+            if (
+                !Number.isFinite(coverageRadiusRaw) ||
+                coverageRadiusRaw < 50 ||
+                coverageRadiusRaw > 5000
+            ) {
+                await orgAlert(
+                    "Set a coverage radius between 50 and 5,000 meters.",
+                    { title: "Coverage radius required" }
+                );
+                document.getElementById("coverageRadiusMeters")?.focus();
+                return;
+            }
+            const coverageRadiusMeters = Math.round(coverageRadiusRaw);
+
             const location =
                 document.getElementById("location")?.value?.trim() ||
                 `Pinned location (${latVal.toFixed(5)}, ${lngVal.toFixed(5)})`;
@@ -493,6 +533,7 @@ function initializeFormSubmission() {
             console.log("  - Location:", location);
             console.log("  - Latitude:", latitude);
             console.log("  - Longitude:", longitude);
+            console.log("  - Coverage radius (m):", coverageRadiusMeters);
 
             const missionType = document.getElementById("type")?.value?.trim() || "";
             if (!missionType) {
@@ -566,6 +607,7 @@ const pointsFields = await computeMissionPointsPayload(schedule);
                 location: location || "N/A",
                 latitude: latitude || "N/A",
                 longitude: longitude || "N/A",
+                coverageRadiusMeters,
                 volunteers: document.getElementById("volunteers")?.value || "1",          
                 autoAcceptVolunteers:
                     document.getElementById("autoAcceptVolunteers")?.checked === true,

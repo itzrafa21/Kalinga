@@ -364,6 +364,62 @@ function ensureMapWrapWithHint(mapContainer) {
     return wrap;
 }
 
+const DEFAULT_COVERAGE_RADIUS_METERS = 500;
+const MIN_COVERAGE_RADIUS_METERS = 50;
+const MAX_COVERAGE_RADIUS_METERS = 5000;
+const COVERAGE_SOURCE_ID = "mission-coverage-radius";
+const COVERAGE_FILL_ID = "mission-coverage-radius-fill";
+const COVERAGE_LINE_ID = "mission-coverage-radius-line";
+
+function clampCoverageRadiusMeters(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n <= 0) return DEFAULT_COVERAGE_RADIUS_METERS;
+    return Math.min(
+        MAX_COVERAGE_RADIUS_METERS,
+        Math.max(MIN_COVERAGE_RADIUS_METERS, Math.round(n))
+    );
+}
+
+function formatCoverageRadiusDisplay(meters) {
+    const value = clampCoverageRadiusMeters(meters);
+    if (value >= 1000 && value % 1000 === 0) return `${value / 1000} km`;
+    if (value >= 1000) return `${(value / 1000).toFixed(1)} km`;
+    return `${value} m`;
+}
+
+/** Approximate a geodesic circle as a GeoJSON polygon (lng/lat rings). */
+function circlePolygon(lng, lat, radiusMeters, steps = 64) {
+    const coords = [];
+    const earthRadius = 6371000;
+    const latRad = (lat * Math.PI) / 180;
+    const lngRad = (lng * Math.PI) / 180;
+    const angular = radiusMeters / earthRadius;
+
+    for (let i = 0; i <= steps; i++) {
+        const bearing = (i / steps) * 2 * Math.PI;
+        const destLat = Math.asin(
+            Math.sin(latRad) * Math.cos(angular) +
+                Math.cos(latRad) * Math.sin(angular) * Math.cos(bearing)
+        );
+        const destLng =
+            lngRad +
+            Math.atan2(
+                Math.sin(bearing) * Math.sin(angular) * Math.cos(latRad),
+                Math.cos(angular) - Math.sin(latRad) * Math.sin(destLat)
+            );
+        coords.push([(destLng * 180) / Math.PI, (destLat * 180) / Math.PI]);
+    }
+
+    return {
+        type: "Feature",
+        properties: {},
+        geometry: {
+            type: "Polygon",
+            coordinates: [coords],
+        },
+    };
+}
+
 /**
  * @param {{
  *   map?: string,
@@ -372,10 +428,11 @@ function ensureMapWrapWithHint(mapContainer) {
  *   location?: string,
  *   latitude?: string,
  *   longitude?: string,
+ *   coverageRadius?: string,
  *   restoreGlobalName?: string,
  *   autoInit?: boolean,
  * }} [options]
- * @returns {{ map: import("mapbox-gl").Map, resize: () => void, restorePin: () => Promise<void>, destroy: () => void } | null}
+ * @returns {{ map: import("mapbox-gl").Map, resize: () => void, restorePin: () => Promise<void>, destroy: () => void, setCoverageRadiusMeters: (meters: number) => void } | null}
  */
 export function initLocationMap(options = {}) {
     if (typeof mapboxgl === "undefined") {
@@ -390,7 +447,11 @@ export function initLocationMap(options = {}) {
         location: options.location || "location",
         latitude: options.latitude || "latitude",
         longitude: options.longitude || "longitude",
+        coverageRadius: options.coverageRadius || "coverageRadiusMeters",
     };
+    const coverageEnabled =
+        options.enableCoverage === true ||
+        Boolean(document.getElementById(ids.coverageRadius));
 
     const mapContainer = document.getElementById(ids.map);
     if (!mapContainer) return null;
@@ -417,6 +478,122 @@ export function initLocationMap(options = {}) {
 
     let marker = null;
     let destroyed = false;
+    let pinLngLat = null;
+    let coverageRadiusMeters = coverageEnabled
+        ? clampCoverageRadiusMeters(
+              document.getElementById(ids.coverageRadius)?.value ||
+                  DEFAULT_COVERAGE_RADIUS_METERS
+          )
+        : 0;
+
+    function readCoverageRadiusFromUI() {
+        const el = document.getElementById(ids.coverageRadius);
+        if (!el) return coverageRadiusMeters;
+        return clampCoverageRadiusMeters(el.value);
+    }
+
+    function writeCoverageRadiusToUI(meters) {
+        const value = clampCoverageRadiusMeters(meters);
+        coverageRadiusMeters = value;
+        const el = document.getElementById(ids.coverageRadius);
+        if (el && String(el.value) !== String(value)) {
+            el.value = String(value);
+            el.dispatchEvent(new Event("input", { bubbles: true }));
+            el.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        if (el) {
+            el.setAttribute("aria-valuenow", String(value));
+        }
+        const valueEl = document.getElementById("coverageRadiusValue");
+        if (valueEl) valueEl.textContent = formatCoverageRadiusDisplay(value);
+        return value;
+    }
+
+    function ensureCoverageLayers() {
+        if (!coverageEnabled || destroyed || !map.isStyleLoaded()) return;
+        if (!map.getSource(COVERAGE_SOURCE_ID)) {
+            map.addSource(COVERAGE_SOURCE_ID, {
+                type: "geojson",
+                data: {
+                    type: "FeatureCollection",
+                    features: [],
+                },
+            });
+        }
+        if (!map.getLayer(COVERAGE_FILL_ID)) {
+            map.addLayer({
+                id: COVERAGE_FILL_ID,
+                type: "fill",
+                source: COVERAGE_SOURCE_ID,
+                paint: {
+                    "fill-color": "#16a34a",
+                    "fill-opacity": 0.18,
+                },
+            });
+        }
+        if (!map.getLayer(COVERAGE_LINE_ID)) {
+            map.addLayer({
+                id: COVERAGE_LINE_ID,
+                type: "line",
+                source: COVERAGE_SOURCE_ID,
+                paint: {
+                    "line-color": "#15803d",
+                    "line-width": 2,
+                    "line-opacity": 0.9,
+                },
+            });
+        }
+    }
+
+    function clearCoverageCircle() {
+        if (!coverageEnabled || destroyed || !map.getSource(COVERAGE_SOURCE_ID))
+            return;
+        map.getSource(COVERAGE_SOURCE_ID).setData({
+            type: "FeatureCollection",
+            features: [],
+        });
+    }
+
+    function updateCoverageCircle({ fit = false } = {}) {
+        if (!coverageEnabled || destroyed) return;
+        ensureCoverageLayers();
+        if (!pinLngLat) {
+            clearCoverageCircle();
+            return;
+        }
+        const radius = clampCoverageRadiusMeters(coverageRadiusMeters);
+        const feature = circlePolygon(pinLngLat.lng, pinLngLat.lat, radius);
+        const source = map.getSource(COVERAGE_SOURCE_ID);
+        if (source) {
+            source.setData({
+                type: "FeatureCollection",
+                features: [feature],
+            });
+        }
+        if (fit && feature.geometry?.coordinates?.[0]?.length) {
+            try {
+                const bounds = feature.geometry.coordinates[0].reduce(
+                    (b, coord) => b.extend(coord),
+                    new mapboxgl.LngLatBounds(
+                        feature.geometry.coordinates[0][0],
+                        feature.geometry.coordinates[0][0]
+                    )
+                );
+                map.fitBounds(bounds, { padding: 48, maxZoom: 16, duration: 500 });
+            } catch {
+                map.flyTo({
+                    center: [pinLngLat.lng, pinLngLat.lat],
+                    zoom: 14,
+                });
+            }
+        }
+    }
+
+    function setCoverageRadiusMeters(meters, { fit = false } = {}) {
+        if (!coverageEnabled) return;
+        writeCoverageRadiusToUI(meters);
+        updateCoverageCircle({ fit });
+    }
 
     function setLocationUI(label, lat, lng) {
         if (destroyed) return;
@@ -438,9 +615,17 @@ export function initLocationMap(options = {}) {
     }
 
     function bindMarkerDrag(m) {
+        m.on("drag", () => {
+            if (destroyed) return;
+            const { lng, lat } = m.getLngLat();
+            pinLngLat = { lng, lat };
+            updateCoverageCircle({ fit: false });
+        });
         m.on("dragend", async () => {
             if (destroyed) return;
             const { lng, lat } = m.getLngLat();
+            pinLngLat = { lng, lat };
+            updateCoverageCircle({ fit: false });
             try {
                 const picked = await reverseLookup(lng, lat);
                 setLocationUI(formatPinnedLabel(lat, lng, picked), lat, lng);
@@ -458,6 +643,12 @@ export function initLocationMap(options = {}) {
             .setLngLat([lng, lat])
             .addTo(map);
         bindMarkerDrag(marker);
+        pinLngLat = { lng, lat };
+        if (coverageEnabled) {
+            coverageRadiusMeters = readCoverageRadiusFromUI();
+            writeCoverageRadiusToUI(coverageRadiusMeters);
+            updateCoverageCircle({ fit: true });
+        }
 
         let label = displayLabel;
         if (label == null) {
@@ -485,9 +676,30 @@ export function initLocationMap(options = {}) {
         // Ignore corrupted unset pins previously stored as 0,0 (Gulf of Guinea)
         if (existingLat === 0 && existingLng === 0) return;
 
+        if (coverageEnabled) {
+            coverageRadiusMeters = readCoverageRadiusFromUI();
+            writeCoverageRadiusToUI(coverageRadiusMeters);
+        }
         const label = existingLocation || null;
         await applyMapPoint(existingLng, existingLat, label);
-        if (!destroyed) map.flyTo({ center: [existingLng, existingLat], zoom: 14 });
+    }
+
+    function wireCoverageRadiusControls() {
+        if (!coverageEnabled) return;
+        const input = document.getElementById(ids.coverageRadius);
+        input?.addEventListener("input", () => {
+            if (destroyed) return;
+            coverageRadiusMeters = readCoverageRadiusFromUI();
+            writeCoverageRadiusToUI(coverageRadiusMeters);
+            updateCoverageCircle({ fit: false });
+        });
+        input?.addEventListener("change", () => {
+            if (destroyed) return;
+            setCoverageRadiusMeters(readCoverageRadiusFromUI(), {
+                fit: Boolean(pinLngLat),
+            });
+        });
+        writeCoverageRadiusToUI(coverageRadiusMeters);
     }
 
     const resize = () => {
@@ -501,8 +713,10 @@ export function initLocationMap(options = {}) {
 
     map.on("load", () => {
         if (destroyed) return;
+        if (coverageEnabled) ensureCoverageLayers();
         resize();
         window.addEventListener("resize", resize);
+        wireCoverageRadiusControls();
         restorePin();
     });
 
@@ -517,6 +731,9 @@ export function initLocationMap(options = {}) {
 
     const restoreGlobalName = options.restoreGlobalName || "restoreMissionMapPin";
     window[restoreGlobalName] = restorePin;
+    if (coverageEnabled) {
+        window.setMissionCoverageRadiusMeters = setCoverageRadiusMeters;
+    }
 
     function destroy() {
         if (destroyed) return;
@@ -533,8 +750,12 @@ export function initLocationMap(options = {}) {
             /* ignore */
         }
         marker = null;
+        pinLngLat = null;
         if (window[restoreGlobalName] === restorePin) {
             delete window[restoreGlobalName];
+        }
+        if (window.setMissionCoverageRadiusMeters === setCoverageRadiusMeters) {
+            delete window.setMissionCoverageRadiusMeters;
         }
         try {
             map.remove();
@@ -548,7 +769,13 @@ export function initLocationMap(options = {}) {
         }
     }
 
-    return { map, resize, restorePin, destroy };
+    return {
+        map,
+        resize,
+        restorePin,
+        destroy,
+        setCoverageRadiusMeters,
+    };
 }
 
 export function initMissionLocationMap() {
@@ -559,6 +786,8 @@ export function initMissionLocationMap() {
         location: "location",
         latitude: "latitude",
         longitude: "longitude",
+        coverageRadius: "coverageRadiusMeters",
+        enableCoverage: true,
         restoreGlobalName: "restoreMissionMapPin",
     });
 }
