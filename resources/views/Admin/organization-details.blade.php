@@ -357,6 +357,177 @@
       color: #94a3b8;
       border-style: dashed;
     }
+    .org-ver-docs {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      padding: 1.15rem 1.5rem 1.75rem;
+    }
+    .org-ver-docs-progress {
+      background: #fff;
+      border: 1px solid #e5ebe6;
+      border-radius: 14px;
+      padding: 1rem 1.15rem 1.05rem;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .org-ver-docs-progress__head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.7rem;
+    }
+    .org-ver-docs-progress__title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: #14532d;
+    }
+    .org-ver-docs-progress__count {
+      font-size: 13px;
+      font-weight: 600;
+      color: #64748b;
+    }
+    .org-ver-docs-progress__bar {
+      height: 8px;
+      border-radius: 999px;
+      background: #e8f0eb;
+      overflow: hidden;
+    }
+    .org-ver-docs-progress__bar > span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: #166534;
+      transition: width 0.2s ease;
+    }
+    .org-ver-docs-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .org-ver-doc-card {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+      background: #fff;
+      border: 1px solid #e5ebe6;
+      border-radius: 14px;
+      padding: 0.95rem 1.1rem;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .org-ver-doc-card__icon {
+      flex-shrink: 0;
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: #ecfdf3;
+      color: #166534;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+    }
+    .org-ver-doc-card__copy {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+    .org-ver-doc-card__title-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+    .org-ver-doc-card__title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .org-ver-doc-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.12rem 0.5rem;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      line-height: 1.3;
+    }
+    .org-ver-doc-badge--required {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+    .org-ver-doc-badge--optional {
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+    .org-ver-doc-card__status {
+      font-size: 13px;
+      color: #64748b;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .org-ver-doc-card.has-file .org-ver-doc-card__status {
+      color: #334155;
+      font-weight: 600;
+    }
+    .org-ver-doc-card__actions {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 0.45rem;
+    }
+    .org-ver-doc-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      min-height: 36px;
+      padding: 0.4rem 0.85rem;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    .org-ver-doc-btn--upload {
+      border: 1px solid #86efac;
+      background: #ecfdf3;
+      color: #166534;
+    }
+    .org-ver-doc-btn--upload:hover {
+      background: #dcfce7;
+    }
+    .org-ver-doc-btn--ghost {
+      border: 1px solid #d1d5db;
+      background: #fff;
+      color: #334155;
+    }
+    .org-ver-doc-btn--ghost:hover {
+      background: #f8fafc;
+    }
+    .org-ver-doc-btn:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+    @media (max-width: 720px) {
+      .org-ver-doc-card {
+        flex-wrap: wrap;
+      }
+      .org-ver-doc-card__actions {
+        width: 100%;
+        justify-content: flex-start;
+        padding-left: 3.3rem;
+      }
+    }
     .org-doc-meta {
       display: inline-flex;
       flex-direction: column;

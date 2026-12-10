@@ -138,6 +138,7 @@ function restoreOrganizationPage(data) {
         wireOrganizationDocumentViews(body);
         wireOrganizationDocumentUploads(body);
         wireOrgMultiFields(body);
+        syncOrgEditButtonForTab(activeTab);
     }
     if (status) status.hidden = true;
     if (footer) footer.hidden = false;
@@ -1091,6 +1092,133 @@ function fieldsPanel(title, rowsHtml) {
         </div>`;
 }
 
+function orgDocItemHasFile(docItem) {
+    if (!docItem || typeof docItem !== "object") return false;
+    const mediaSrc = resolveDocMediaSrc(docItem);
+    const url = viewableDocUrl(mediaSrc);
+    const name = String(docItem.name || "").trim();
+    return Boolean(url || mediaSrc || name);
+}
+
+function verificationDocCardHtml({
+    key,
+    title,
+    required = false,
+    docItem = null,
+    extras = null,
+    imageOnly = false,
+} = {}) {
+    const docKey = String(key || "").trim();
+    const list = [
+        ...normalizeOrgDocList(docItem),
+        ...normalizeOrgDocList(extras),
+    ].filter((item, index, arr) => {
+        const signature = `${item.name || ""}|${item.url || ""}|${item.base64 || ""}|${item.size || ""}`;
+        return (
+            arr.findIndex((other) => {
+                const otherSig = `${other.name || ""}|${other.url || ""}|${other.base64 || ""}|${other.size || ""}`;
+                return otherSig === signature;
+            }) === index
+        );
+    });
+    const primary = list[0] || null;
+    const mediaSrc = resolveDocMediaSrc(primary);
+    const url = viewableDocUrl(mediaSrc);
+    const rawName = String(primary?.name || "").trim();
+    const displayName = rawName || (url || mediaSrc ? "Document" : "");
+    const sizeLabel = formatBytes(primary?.size);
+    const hasFile = Boolean(url || mediaSrc || displayName);
+    const statusText = hasFile
+        ? [displayName, sizeLabel].filter(Boolean).join(" - ")
+        : "No file yet";
+    const badge = required
+        ? `<span class="org-ver-doc-badge org-ver-doc-badge--required">Required</span>`
+        : `<span class="org-ver-doc-badge org-ver-doc-badge--optional">Optional</span>`;
+    const accept = imageOnly ? "image/*" : "image/*,.pdf,.doc,.docx";
+    const sourceUrl = url ? preferredDocumentViewUrl(url) : "";
+    const href = sourceUrl
+        ? buildDocumentViewHref(sourceUrl, displayName || title)
+        : "";
+
+    let actionsHtml = `
+        <input type="file" id="orgDocUpload-${escapeHtml(docKey)}" class="org-doc-upload-input" data-org-doc-key="${escapeHtml(docKey)}" accept="${accept}">`;
+    if (hasFile && sourceUrl) {
+        actionsHtml += `
+        <button type="button" class="org-ver-doc-btn org-ver-doc-btn--ghost org-doc-view" data-doc-url="${escapeHtml(sourceUrl)}" data-doc-name="${escapeHtml(displayName || title)}" data-doc-href="${escapeHtml(href)}" data-view-name="${escapeHtml(displayName || title)}">View</button>
+        <button type="button" class="org-ver-doc-btn org-ver-doc-btn--ghost" data-org-doc-trigger="${escapeHtml(docKey)}">Replace</button>`;
+    } else if (hasFile) {
+        actionsHtml += `
+        <button type="button" class="org-ver-doc-btn org-ver-doc-btn--ghost" data-org-doc-trigger="${escapeHtml(docKey)}">Replace</button>`;
+    } else {
+        actionsHtml += `
+        <button type="button" class="org-ver-doc-btn org-ver-doc-btn--upload" data-org-doc-trigger="${escapeHtml(docKey)}">
+          <i class="fas fa-upload" aria-hidden="true"></i> Upload file
+        </button>`;
+    }
+    actionsHtml += `
+        <span class="org-doc-upload-status" data-org-doc-status="${escapeHtml(docKey)}" hidden></span>`;
+
+    return `
+        <article class="org-ver-doc-card${hasFile ? " has-file" : ""}">
+            <div class="org-ver-doc-card__icon" aria-hidden="true"><i class="fas fa-file-alt"></i></div>
+            <div class="org-ver-doc-card__copy">
+                <div class="org-ver-doc-card__title-row">
+                    <span class="org-ver-doc-card__title">${escapeHtml(title)}</span>
+                    ${badge}
+                </div>
+                <span class="org-ver-doc-card__status">${escapeHtml(statusText)}</span>
+            </div>
+            <div class="org-ver-doc-card__actions">${actionsHtml}</div>
+        </article>`;
+}
+
+function verificationDocumentsPanelHtml(docs = {}) {
+    const requiredItems = [
+        normalizeOrgDocList(docs.registration)[0] || null,
+        normalizeOrgDocList(docs.addressProof)[0] || null,
+    ];
+    const uploadedRequired = requiredItems.filter((item) => orgDocItemHasFile(item)).length;
+    const requiredTotal = requiredItems.length;
+    const pct =
+        requiredTotal > 0
+            ? Math.max(0, Math.min(100, Math.round((uploadedRequired / requiredTotal) * 100)))
+            : 0;
+
+    return `
+        <div class="org-ver-docs">
+            <div class="org-ver-docs-progress">
+                <div class="org-ver-docs-progress__head">
+                    <h3 class="org-ver-docs-progress__title">Verification documents</h3>
+                    <span class="org-ver-docs-progress__count">${uploadedRequired} of ${requiredTotal} required uploaded</span>
+                </div>
+                <div class="org-ver-docs-progress__bar" role="progressbar" aria-valuemin="0" aria-valuemax="${requiredTotal}" aria-valuenow="${uploadedRequired}" aria-label="Required documents uploaded">
+                    <span style="width: ${pct}%"></span>
+                </div>
+            </div>
+            <div class="org-ver-docs-list">
+                ${verificationDocCardHtml({
+                    key: "registration",
+                    title: "Certificate of registration",
+                    required: true,
+                    docItem: docs.registration,
+                })}
+                ${verificationDocCardHtml({
+                    key: "addressProof",
+                    title: "Proof of official address",
+                    required: true,
+                    docItem: docs.addressProof,
+                })}
+                ${verificationDocCardHtml({
+                    key: "typeSpecific",
+                    title: "Additional documents",
+                    required: false,
+                    docItem: docs.typeSpecific,
+                    extras: docs.typeSpecificFiles,
+                })}
+            </div>
+        </div>`;
+}
+
 function repFieldHtml(label, valueHtml) {
     return `
         <div class="org-rep-field">
@@ -1370,6 +1498,12 @@ async function loadOrganizationMissions({ force = false } = {}) {
     }
 }
 
+function syncOrgEditButtonForTab(tabKey) {
+    const editBtn = document.getElementById("orgEditBtn");
+    if (!editBtn) return;
+    editBtn.hidden = tabKey === "missions";
+}
+
 function wireOrganizationTabs(root, initialTab = "organization") {
     const tabs = Array.from(root.querySelectorAll("[data-org-tab]"));
     const panels = Array.from(root.querySelectorAll("[data-org-panel]"));
@@ -1385,6 +1519,7 @@ function wireOrganizationTabs(root, initialTab = "organization") {
             const active = panel.getAttribute("data-org-panel") === key;
             panel.hidden = !active;
         });
+        syncOrgEditButtonForTab(key);
         if (key === "missions") {
             void loadOrganizationMissions();
         }
@@ -1409,31 +1544,6 @@ function renderOrganization(data, initialTab = "organization") {
     const name = data.name || data.orgName || "";
     const address = data.completeAddress || data.address || "";
     const hasReview = Boolean(String(data.rejectionReason || "").trim());
-
-    const documentsRows = [
-        detailRow(
-            "fa-file-contract",
-            "Certificate of Registration",
-            documentMetaHtml(docs.registration, "registration"),
-            { fullWidth: true }
-        ),
-        detailRow(
-            "fa-file-alt",
-            "Proof of Official Address",
-            documentMetaHtml(docs.addressProof, "addressProof"),
-            { fullWidth: true }
-        ),
-        detailRow(
-            "fa-folder-open",
-            "Additional Documents",
-            documentListMetaHtml(
-                docs.typeSpecific,
-                "typeSpecific",
-                docs.typeSpecificFiles
-            ),
-            { fullWidth: true }
-        ),
-    ].join("");
 
     const reviewReasonLabel =
         statusKey === "deactivated" ? "Deactivation reason" : "Rejection reason";
@@ -1495,7 +1605,7 @@ function renderOrganization(data, initialTab = "organization") {
         </section>
         ${missionsPanelHtml}
         <section class="org-detail-panel" data-org-panel="documents" role="tabpanel" hidden>
-            ${fieldsPanel("Documents", documentsRows)}
+            ${verificationDocumentsPanelHtml(docs)}
         </section>
         ${
             hasReview
@@ -1544,6 +1654,7 @@ function renderOrganization(data, initialTab = "organization") {
             const editBtn = `<button type="button" class="org-action org-action--edit" id="orgEditBtn"><i class="fas fa-pen"></i> Edit details</button>`;
             actions.innerHTML = `${editBtn}${rejectBtn}${verifyBtn}`;
             bindOrganizationActions();
+            syncOrgEditButtonForTab(startTab);
         }
     }
     persistOrganizationDetail(data);
@@ -1667,6 +1778,7 @@ async function loadOrganization() {
         bodyHtml.includes("org-rep-card--auth");
     const hasRepIdSidesRow = bodyHtml.includes("org-rep-id-sides");
     const hasOrgOverview = bodyHtml.includes("org-overview-layout");
+    const hasVerificationDocs = bodyHtml.includes("org-ver-docs");
     if (
         cached?.record &&
         detailBodyReady("orgPageBody") &&
@@ -1674,7 +1786,8 @@ async function loadOrganization() {
         !hasStaleRepAvatar &&
         hasRepAuthUnderProfile &&
         hasRepIdSidesRow &&
-        hasOrgOverview
+        hasOrgOverview &&
+        hasVerificationDocs
     ) {
         restoreOrganizationPage(cached.record);
         return;

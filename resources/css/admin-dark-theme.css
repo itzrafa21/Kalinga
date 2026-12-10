@@ -308,6 +308,40 @@ html[data-theme="dark"] body.admin-app .org-detail-row__icon {
   border-color: #334155 !important;
   color: #e2e8f0 !important;
 }
+html[data-theme="dark"] body.admin-app .org-ver-docs-progress,
+html[data-theme="dark"] body.admin-app .org-ver-doc-card {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+  box-shadow: none !important;
+}
+html[data-theme="dark"] body.admin-app .org-ver-docs-progress__title,
+html[data-theme="dark"] body.admin-app .org-ver-doc-card__title {
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] body.admin-app .org-ver-docs-progress__count,
+html[data-theme="dark"] body.admin-app .org-ver-doc-card__status {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] body.admin-app .org-ver-doc-card.has-file .org-ver-doc-card__status {
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] body.admin-app .org-ver-docs-progress__bar {
+  background: #1e293b !important;
+}
+html[data-theme="dark"] body.admin-app .org-ver-doc-card__icon {
+  background: #14532d !important;
+  color: #86efac !important;
+}
+html[data-theme="dark"] body.admin-app .org-ver-doc-btn--upload {
+  background: #14532d !important;
+  border-color: #166534 !important;
+  color: #ecfdf5 !important;
+}
+html[data-theme="dark"] body.admin-app .org-ver-doc-btn--ghost {
+  background: #1e293b !important;
+  border-color: #475569 !important;
+  color: #e2e8f0 !important;
+}
 html[data-theme="dark"] body.admin-app .org-rep-card,
 html[data-theme="dark"] body.admin-app .org-info-card,
 html[data-theme="dark"] body.admin-app .org-identity-card,
