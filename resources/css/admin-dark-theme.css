@@ -225,9 +225,14 @@ html[data-theme="dark"] body.admin-app .stat-icon {
 
 /* Tabs / filters */
 html[data-theme="dark"] body.admin-app .main-tabs,
-html[data-theme="dark"] body.admin-app .org-detail-tabs {
+html[data-theme="dark"] body.admin-app .org-detail-tabs,
+html[data-theme="dark"] body.admin-app .org-detail-toolbar {
   background: #1e293b !important;
   border-bottom-color: #334155 !important;
+}
+html[data-theme="dark"] body.admin-app .org-detail-toolbar .org-detail-tabs {
+  background: transparent !important;
+  border-bottom-color: transparent !important;
 }
 html[data-theme="dark"] body.admin-app .main-tab,
 html[data-theme="dark"] body.admin-app .org-detail-tab,

@@ -50,10 +50,37 @@ function detailBodyReady(bodyId) {
     return !html.toLowerCase().includes("loading mission");
 }
 
+function detailPageRoot(body) {
+    return body?.closest?.(".org-page") || body;
+}
+
+function mountDetailTabsInToolbar(body) {
+    const page = detailPageRoot(body);
+    const toolbar = page?.querySelector?.(".org-detail-toolbar");
+    if (!body || !toolbar) return;
+    const tabs = body.querySelector(".org-detail-tabs");
+    if (!tabs) return;
+    toolbar.querySelectorAll(".org-detail-tabs").forEach((el) => {
+        if (el !== tabs) el.remove();
+    });
+    const slot = toolbar.querySelector(".page-back-slot");
+    if (slot) toolbar.insertBefore(tabs, slot);
+    else toolbar.prepend(tabs);
+}
+
+function cachedDetailBodyHtml(body) {
+    if (!body) return "";
+    const page = detailPageRoot(body);
+    const toolbarTabs = page?.querySelector?.(".org-detail-toolbar .org-detail-tabs");
+    const panelsHtml = body.innerHTML || "";
+    if (!toolbarTabs || body.contains(toolbarTabs)) return panelsHtml;
+    return toolbarTabs.outerHTML + panelsHtml;
+}
+
 function persistMissionDetail(mission, orgDisplayName) {
     const body = document.getElementById("missionPageBody");
     const actions = document.getElementById("missionPageActions");
-    const bodyHtml = body?.innerHTML || "";
+    const bodyHtml = cachedDetailBodyHtml(body);
     if (!bodyHtml.trim() || bodyHtml.toLowerCase().includes("loading mission")) return;
     writeAdminCache(missionAdminDetailKey(), {
         bodyHtml,
@@ -65,10 +92,12 @@ function persistMissionDetail(mission, orgDisplayName) {
 function bindMissionPage() {
     const body = document.getElementById("missionPageBody");
     if (body) {
+        mountDetailTabsInToolbar(body);
+        const page = detailPageRoot(body);
         const activeTab =
-            body.querySelector(".org-detail-tab.active")?.getAttribute("data-org-tab") ||
+            page.querySelector(".org-detail-tab.active")?.getAttribute("data-org-tab") ||
             "mission";
-        wireDetailTabs(body, activeTab);
+        wireDetailTabs(page, activeTab);
         wireMissionDocumentsDownloads(body);
     }
     document.getElementById("missionApproveBtn")?.addEventListener("click", approveMission);
@@ -509,7 +538,8 @@ function renderMission(mission, orgDisplayName) {
     if (body) {
         body.hidden = false;
         body.innerHTML = `${tabsHtml}${panelsHtml}`;
-        wireDetailTabs(body, "mission");
+        mountDetailTabsInToolbar(body);
+        wireDetailTabs(detailPageRoot(body), "mission");
         wireMissionDocumentsDownloads(body);
     }
     if (status) status.hidden = true;

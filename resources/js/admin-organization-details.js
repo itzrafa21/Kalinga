@@ -64,11 +64,38 @@ function orgMissionsBodyIsPlaceholder(tbody = document.getElementById("orgMissio
     );
 }
 
+function detailPageRoot(body) {
+    return body?.closest?.(".org-page") || body;
+}
+
+function mountDetailTabsInToolbar(body) {
+    const page = detailPageRoot(body);
+    const toolbar = page?.querySelector?.(".org-detail-toolbar");
+    if (!body || !toolbar) return;
+    const tabs = body.querySelector(".org-detail-tabs");
+    if (!tabs) return;
+    toolbar.querySelectorAll(".org-detail-tabs").forEach((el) => {
+        if (el !== tabs) el.remove();
+    });
+    const slot = toolbar.querySelector(".page-back-slot");
+    if (slot) toolbar.insertBefore(tabs, slot);
+    else toolbar.prepend(tabs);
+}
+
+function cachedDetailBodyHtml(body) {
+    if (!body) return "";
+    const page = detailPageRoot(body);
+    const toolbarTabs = page?.querySelector?.(".org-detail-toolbar .org-detail-tabs");
+    const panelsHtml = body.innerHTML || "";
+    if (!toolbarTabs || body.contains(toolbarTabs)) return panelsHtml;
+    return toolbarTabs.outerHTML + panelsHtml;
+}
+
 function persistOrganizationDetail(data = currentOrgData) {
     if (orgEditing || !data) return;
     const body = document.getElementById("orgPageBody");
     const actions = document.getElementById("orgPageActions");
-    const bodyHtml = body?.innerHTML || "";
+    const bodyHtml = cachedDetailBodyHtml(body);
     if (!bodyHtml.trim() || bodyHtml.toLowerCase().includes("loading organization")) return;
     writeAdminCache(orgDetailKey(), {
         bodyHtml,
@@ -102,10 +129,12 @@ function restoreOrganizationPage(data) {
     const status = document.getElementById("orgPageStatus");
     const footer = document.getElementById("orgPageFooter");
     if (body) {
+        mountDetailTabsInToolbar(body);
+        const page = detailPageRoot(body);
         const activeTab =
-            body.querySelector(".org-detail-tab.active")?.getAttribute("data-org-tab") ||
+            page.querySelector(".org-detail-tab.active")?.getAttribute("data-org-tab") ||
             "organization";
-        wireOrganizationTabs(body, activeTab);
+        wireOrganizationTabs(page, activeTab);
         wireOrganizationDocumentViews(body);
         wireOrganizationDocumentUploads(body);
         wireOrgMultiFields(body);
@@ -360,7 +389,7 @@ function wireOrgMultiFields(root) {
 function activeOrgTab() {
     return (
         document
-            .querySelector("#orgPageBody .org-detail-tab.active")
+            .querySelector(".org-page .org-detail-tab.active")
             ?.getAttribute("data-org-tab") || "organization"
     );
 }
@@ -1485,7 +1514,8 @@ function renderOrganization(data, initialTab = "organization") {
     if (body) {
         body.hidden = false;
         body.innerHTML = `${tabsHtml}${panelsHtml}`;
-        wireOrganizationTabs(body, startTab);
+        mountDetailTabsInToolbar(body);
+        wireOrganizationTabs(detailPageRoot(body), startTab);
         wireOrganizationDocumentViews(body);
         wireOrganizationDocumentUploads(body);
         wireOrgMultiFields(body);

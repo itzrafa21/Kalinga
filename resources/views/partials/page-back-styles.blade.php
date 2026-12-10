@@ -37,4 +37,38 @@
     padding: 1rem 1.5rem 0;
     background: #fff;
   }
+  .org-detail-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.85rem 1.5rem;
+    border-bottom: 1px solid #eef2f0;
+    background: #fff;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    flex-shrink: 0;
+  }
+  .org-detail-toolbar .org-detail-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    padding: 0;
+    border: none;
+    background: transparent;
+    position: static;
+    flex: 1;
+    min-width: 0;
+  }
+  .org-detail-toolbar .page-back-slot {
+    padding: 0;
+    background: transparent;
+    margin: 0 0 0 auto;
+    align-items: center;
+  }
+  .org-detail-toolbar .page-back {
+    margin: 0;
+  }
 </style>

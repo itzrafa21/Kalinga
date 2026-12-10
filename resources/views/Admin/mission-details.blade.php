@@ -459,8 +459,10 @@
     ])
     <div class="content">
       <section class="org-page" aria-label="Mission details">
-        <div class="page-back-slot">
-          <a class="page-back" href="/admin/dashboard#missions"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
+        <div class="org-detail-toolbar">
+          <div class="page-back-slot">
+            <a class="page-back" href="/admin/dashboard#missions"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
+          </div>
         </div>
         <div class="org-page__status" id="missionPageStatus">Loading mission…</div>
         <div class="org-page__body" id="missionPageBody" hidden></div>
@@ -493,6 +495,13 @@
           if (body) {
             body.innerHTML = html;
             body.hidden = false;
+            var toolbar = body.closest(".org-page") && body.closest(".org-page").querySelector(".org-detail-toolbar");
+            var tabs = body.querySelector(".org-detail-tabs");
+            if (toolbar && tabs) {
+              var slot = toolbar.querySelector(".page-back-slot");
+              if (slot) toolbar.insertBefore(tabs, slot);
+              else toolbar.insertBefore(tabs, toolbar.firstChild);
+            }
           }
           if (actions && typeof payload.actionsHtml === "string") actions.innerHTML = payload.actionsHtml;
           if (footer) footer.hidden = false;
