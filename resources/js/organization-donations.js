@@ -215,7 +215,7 @@ function paintDonationCampaignPage(campaigns) {
                     ? `<span class="category-chip">${escapeHtml(c.category)}</span>`
                     : ""
             }
-            <div class="date-sub" style="margin-top:0.25rem">${escapeHtml(donationModeLabel(resolveDonationMode(c)))}</div>
+            <!-- <div class="date-sub" style="margin-top:0.25rem">${escapeHtml(donationModeLabel(resolveDonationMode(c)))}</div> -->
           </td>
           <td><span class="status-pill status-${escapeHtml(c.status)}">${escapeHtml(campaignStatusLabel(c.status))}</span></td>
           <td>
