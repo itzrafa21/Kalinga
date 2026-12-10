@@ -5,7 +5,7 @@ import "./admin-dialog.js";
 
 const THEME_KEY = "kalinga-org-theme";
 const SKIP_SURFACE =
-    "img, svg, canvas, video, path, .mapboxgl-map, .mapboxgl-canvas, .mapboxgl-marker, .mapboxgl-ctrl, .mapboxgl-ctrl-group, .map-wrap, .hotline-map, .hotline-map-block, .sidebar, .sb-nav, .sb-header, .sb-footer, .sb-section, .sb-brand, .sb-user, .nav-item, .logout-btn, .sidebar-logo-mark, .sidebar-logo-title, .sidebar-logo-visual, .sidebar-logo-img, .kalinga-logo";
+    "img, svg, canvas, video, path, .mapboxgl-map, .mapboxgl-canvas, .mapboxgl-marker, .mapboxgl-ctrl, .mapboxgl-ctrl-group, .map-wrap, .hotline-map, .hotline-map-block, .sidebar, .sb-nav, .sb-header, .sb-footer, .sb-section, .sb-brand, .sb-user, .nav-item, .logout-btn, .sidebar-logo-mark, .sidebar-logo-title, .sidebar-logo-visual, .sidebar-logo-img, .kalinga-logo, .main-tab, .main-tabs, .org-detail-tab, .org-detail-tabs";
 
 function syncThemeToggleIcons(theme) {
     const btn = document.getElementById("orgThemeToggleBtn");

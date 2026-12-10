@@ -54,10 +54,18 @@ function escapeHtml(str) {
 }
 
 window.switchTab = function (id, el) {
-    document.querySelectorAll(".main-tab").forEach((t) => t.classList.remove("active"));
+    document.querySelectorAll(".main-tab").forEach((t) => {
+        t.classList.remove("active");
+        // Drop leftover dark-mode inline patches so active green can show.
+        t.style.removeProperty("background-color");
+        t.style.removeProperty("color");
+        t.style.removeProperty("border-color");
+        delete t.dataset.darkPatched;
+    });
     document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
     el.classList.add("active");
-    document.getElementById("tab-" + id).classList.add("active");
+    const panel = document.getElementById("tab-" + id);
+    if (panel) panel.classList.add("active");
 };
 
 window.flashSaved = function () {

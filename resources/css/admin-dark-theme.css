@@ -232,17 +232,29 @@ html[data-theme="dark"] body.admin-app .btn:not(.btn-admin):not(.btn-g):not(.btn
   border-color: #475569 !important;
   color: #e2e8f0 !important;
 }
-html[data-theme="dark"] body.admin-app .main-tab:hover,
-html[data-theme="dark"] body.admin-app .org-detail-tab:hover,
+html[data-theme="dark"] body.admin-app .main-tab i,
+html[data-theme="dark"] body.admin-app .org-detail-tab i {
+  color: inherit !important;
+}
+html[data-theme="dark"] body.admin-app .main-tab:hover:not(.active),
+html[data-theme="dark"] body.admin-app .org-detail-tab:hover:not(.active),
 html[data-theme="dark"] body.admin-app .btn:not(.btn-admin):not(.btn-g):not(.btn-success):not(.btn-save-all):not(.btn-outline-info):hover {
   background: #475569 !important;
   color: #f8fafc !important;
 }
 html[data-theme="dark"] body.admin-app .main-tab.active,
-html[data-theme="dark"] body.admin-app .org-detail-tab.active {
+html[data-theme="dark"] body.admin-app .main-tab.active:hover,
+html[data-theme="dark"] body.admin-app .main-tab.active:focus,
+html[data-theme="dark"] body.admin-app .org-detail-tab.active,
+html[data-theme="dark"] body.admin-app .org-detail-tab.active:hover,
+html[data-theme="dark"] body.admin-app .org-detail-tab.active:focus {
   background: #14532d !important;
   border-color: #166534 !important;
-  color: #bbf7d0 !important;
+  color: #ecfdf5 !important;
+}
+html[data-theme="dark"] body.admin-app .main-tab.active i,
+html[data-theme="dark"] body.admin-app .org-detail-tab.active i {
+  color: #ecfdf5 !important;
 }
 
 /* Forms */
