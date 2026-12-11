@@ -24,11 +24,13 @@ import {
     escapeHtml,
     formatCentavos,
     formatPesoInputValue,
+    isMayaWalletVerified,
     normalizeInKindItems,
     parseDateInput,
     pesosToCentavos,
     resolveDonationMode,
 } from "./donation-shared.js";
+import { loadOrgMayaAccount } from "./donation-receiving-account.js";
 
 const params = new URLSearchParams(window.location.search);
 const pathId =
@@ -766,6 +768,18 @@ onAuthStateChanged(auth, async (user) => {
     orgId = access.actor.uid;
     const orgSnap = await getDoc(doc(db, "organizations", orgId));
     orgName = orgSnap.data()?.name || orgSnap.data()?.orgName || "";
+
+    if (!isEdit) {
+        const wallet = await loadOrgMayaAccount(orgId);
+        if (!isMayaWalletVerified(wallet)) {
+            await orgAlert(
+                "Link and verify your Maya wallet before creating a donation campaign.",
+                { title: "Maya wallet required" }
+            );
+            window.location.href = "/donation";
+            return;
+        }
+    }
 
     wireUi();
     await loadMissions();

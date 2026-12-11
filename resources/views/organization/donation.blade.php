@@ -14,6 +14,7 @@
     'resources/js/organization-donations.js'
   ])
   @include('partials.org-layout-styles')
+  @include('partials.maya-wallet-styles')
   <style>
     html, body.org-app {
       height: 100%;
@@ -162,21 +163,10 @@
     .campaigns-panel__head {
       display: flex;
       flex-wrap: wrap;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
-      gap: 0.85rem;
-      margin-bottom: 1rem;
-    }
-    .campaigns-panel__head h2 {
-      margin: 0 0 0.2rem;
-      font-size: 1.15rem;
-      color: #111827;
-      font-weight: 750;
-    }
-    .campaigns-panel__head p {
-      margin: 0;
-      color: #6b7280;
-      font-size: 0.9rem;
+      gap: 0.75rem;
+      margin-bottom: 0.85rem;
     }
     .filter-pills {
       display: inline-flex;
@@ -200,16 +190,8 @@
       background: #166534;
       color: #fff;
     }
-    .campaigns-toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      margin-bottom: 0.85rem;
-    }
     .campaigns-search {
-      min-width: min(100%, 240px);
+      min-width: min(100%, 220px);
       flex: 1 1 220px;
       max-width: 320px;
       padding: 0.5rem 0.75rem;
@@ -423,6 +405,8 @@
         </div> -->
       </div>
 
+      <div id="mayaWalletCardHost"></div>
+
       <section class="stats">
         <article class="stat-card">
           <p class="label">Total raised</p>
@@ -450,25 +434,13 @@
         <a class="btn-secondary" href="/donation/campaigns/history">
           <i class="bi bi-clock-history"></i> Campaign history
         </a>
-        <a class="btn-primary" href="/donation/campaigns/create">
+        <a class="btn-primary" id="createCampaignBtn" href="/donation/campaigns/create" aria-disabled="true">
           <i class="bi bi-plus-lg"></i> Create campaign
         </a>
       </div>
 
       <section class="campaigns-panel">
         <div class="campaigns-panel__head">
-          <div>
-            <h2>Campaigns</h2>
-            <p>Draft, submit for admin approval, and track progress.</p>
-          </div>
-          <div class="filter-pills" role="tablist" aria-label="Campaign filters">
-            <button type="button" class="active" data-campaign-filter="all">All</button>
-            <button type="button" data-campaign-filter="published">Published</button>
-            <button type="button" data-campaign-filter="drafts">Drafts</button>
-          </div>
-        </div>
-
-        <div class="campaigns-toolbar">
           <input
             type="search"
             id="donationCampaignSearch"
@@ -476,6 +448,11 @@
             placeholder="Search campaigns…"
             aria-label="Search campaigns"
           >
+          <div class="filter-pills" role="tablist" aria-label="Campaign filters">
+            <button type="button" class="active" data-campaign-filter="all">All</button>
+            <button type="button" data-campaign-filter="published">Published</button>
+            <button type="button" data-campaign-filter="drafts">Drafts</button>
+          </div>
         </div>
 
         <div class="table-wrap">

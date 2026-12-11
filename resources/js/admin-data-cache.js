@@ -11,6 +11,7 @@ export const ADMIN_CACHE_KEYS = {
     MISSIONS: "missions",
     VOLUNTEERS: "volunteers-v3",
     CAMPAIGNS: "campaigns",
+    DONATION_ACCOUNTS: "donation-accounts-v2",
     MISSION_TYPES: "mission-types",
     ACTIVITY: "activity",
 };

@@ -48,9 +48,17 @@ Route::get('/organization/volunteers', function () {
 Route::get('/donation', function () {
     return view('organization.donation');
 });
+Route::redirect('/donation/account', '/donation');
 Route::get('/donation/campaigns/create', function () {
     return view('organization.campaign-form');
 });
+Route::get('/admin/donation-accounts/{orgId}/{accountId}', function (string $orgId, string $accountId) {
+    return view('admin.donation-account-details', [
+        'orgId' => $orgId,
+        'accountId' => $accountId,
+    ]);
+})->where(['orgId' => '[^/]+', 'accountId' => '[^/]+']);
+
 Route::get('/donation/campaigns/history', function () {
     return view('organization.campaign-history');
 });

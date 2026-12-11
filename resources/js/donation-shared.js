@@ -22,6 +22,59 @@ export const DONATION_MODE = {
     BOTH: "both",
 };
 
+/** Org Maya receiving-account verification statuses. */
+export const WALLET_STATUS = {
+    PENDING: "pending",
+    VERIFIED: "verified",
+    REJECTED: "rejected",
+};
+
+export const MAYA_MOBILE_RE = /^09\d{9}$/;
+
+export function isValidMayaMobile(value) {
+    return MAYA_MOBILE_RE.test(String(value || "").trim());
+}
+
+/** Mask Maya mobile for org-facing tables (**** 1234). */
+export function maskMayaMobile(mobile) {
+    const digits = String(mobile || "").replace(/\D/g, "");
+    if (!digits) return "—";
+    const last4 = digits.slice(-4);
+    return `**** ${last4}`;
+}
+
+export function walletStatusLabel(status) {
+    switch (String(status || "").toLowerCase()) {
+        case WALLET_STATUS.PENDING:
+            return "Pending Verification";
+        case WALLET_STATUS.VERIFIED:
+            return "Verified";
+        case WALLET_STATUS.REJECTED:
+            return "Rejected";
+        default:
+            return "Not Linked";
+    }
+}
+
+export function walletStatusKey(status) {
+    const raw = String(status || "").toLowerCase();
+    if (
+        raw === WALLET_STATUS.PENDING ||
+        raw === WALLET_STATUS.VERIFIED ||
+        raw === WALLET_STATUS.REJECTED
+    ) {
+        return raw;
+    }
+    return "unlinked";
+}
+
+export function isMayaWalletVerified(account) {
+    return (
+        String(account?.verificationStatus || "").toLowerCase() ===
+        WALLET_STATUS.VERIFIED
+    );
+}
+
 /** Catalog of in-kind donation item choices orgs can request. */
 export const IN_KIND_ITEM_OPTIONS = [
     { id: "water", label: "Water", unit: "bottles" },

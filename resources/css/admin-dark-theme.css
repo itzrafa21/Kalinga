@@ -657,8 +657,9 @@ body.admin-app .cat-status-pill {
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: 6rem;
-  padding: 0.35rem 0.85rem;
+  width: auto;
+  min-width: 6rem;
+  padding: 0.4rem 1rem;
   line-height: 1.2;
   font-size: 12px;
   font-weight: 500;

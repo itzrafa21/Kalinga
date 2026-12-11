@@ -9,6 +9,7 @@ import {
 } from "firebase/firestore";
 import {
     assertOrgVerified,
+    fetchOrganizationDisplayName,
 } from "./org-verification.js";
 import {
     blockPageContent,
@@ -27,6 +28,7 @@ import {
     formatInKindSummary,
     inKindProgressPercent,
     isCampaignHistoryItem,
+    isMayaWalletVerified,
     resolveDonationMode,
 } from "./donation-shared.js";
 import {
@@ -46,8 +48,15 @@ import {
     wireOrgTableRowClick,
     createOrgTablePagination,
 } from "./org-table-behavior.js";
+import {
+    loadOrgMayaAccount,
+    mayaWalletCardHtml,
+    wireMayaLinkModal,
+} from "./donation-receiving-account.js";
+import { orgAlert } from "./org-dialog.js";
 
 let orgId = null;
+let orgName = "";
 let allCampaigns = [];
 let filteredDonationCampaigns = [];
 let campaignFilter = "all";
@@ -55,6 +64,10 @@ let primaryShareCampaignId = "";
 /** @type {'asc'|'desc'} */
 let donationDateSortDir = "asc";
 let donationsPagination = null;
+/** @type {object|null} */
+let mayaAccount = null;
+let mayaLinkApi = null;
+let canCreateCampaigns = false;
 
 function formatDisplayDate(iso) {
     const raw = String(iso || "").trim();
@@ -416,6 +429,37 @@ async function loadCampaigns({ force = false } = {}) {
     applyDonationsPayload(payload);
 }
 
+function syncCreateCampaignButton() {
+    const btn = document.getElementById("createCampaignBtn");
+    if (!btn) return;
+    const walletOk = isMayaWalletVerified(mayaAccount);
+    const allowed = canCreateCampaigns && walletOk;
+    btn.classList.toggle("is-disabled", !allowed);
+    btn.setAttribute("aria-disabled", allowed ? "false" : "true");
+    btn.style.display = canCreateCampaigns ? "" : "none";
+}
+
+function renderMayaWalletCard() {
+    const host = document.getElementById("mayaWalletCardHost");
+    if (!host) return;
+    host.innerHTML = mayaWalletCardHtml(mayaAccount, { canLink: true });
+    const openWalletModal = () => mayaLinkApi?.open(mayaAccount);
+    document
+        .getElementById("linkMayaWalletBtn")
+        ?.addEventListener("click", openWalletModal);
+    document
+        .getElementById("manageMayaWalletBtn")
+        ?.addEventListener("click", openWalletModal);
+    syncCreateCampaignButton();
+}
+
+async function refreshMayaWallet() {
+    if (!orgId) return;
+    mayaAccount = await loadOrgMayaAccount(orgId);
+    writeOrgCache(orgId, ORG_CACHE_KEYS.MAYA_WALLET, mayaAccount || { empty: true });
+    renderMayaWalletCard();
+}
+
 function wireUi() {
     ensureDonationsPagination();
     wireOrgTableRowClick("#campaignsTableBody");
@@ -443,6 +487,18 @@ function wireUi() {
             });
             renderCampaignRows();
         });
+    });
+
+    const createBtn = document.getElementById("createCampaignBtn");
+    createBtn?.addEventListener("click", async (event) => {
+        if (isMayaWalletVerified(mayaAccount) && canCreateCampaigns) return;
+        event.preventDefault();
+        await orgAlert(
+            !canCreateCampaigns
+                ? "You do not have permission to create campaigns."
+                : "Link and verify your Maya wallet before creating a campaign.",
+            { title: "Create campaign locked" }
+        );
     });
 
     document.getElementById("campaignsTableBody")?.addEventListener("click", async (event) => {
@@ -504,13 +560,26 @@ onAuthStateChanged(auth, async (user) => {
         return;
     }
     orgId = access.actor.uid;
+    canCreateCampaigns = sessionCan(access.session, "donations", "create");
+    orgName = await fetchOrganizationDisplayName(orgId, "");
     wireUi();
-    if (!sessionCan(access.session, "donations", "create")) {
-        document
-            .querySelectorAll('a[href="/donation/campaigns/create"]')
-            .forEach((el) => {
-                el.style.display = "none";
-            });
+    mayaLinkApi = wireMayaLinkModal({
+        orgId,
+        orgName,
+        submittedBy: access.user?.email || auth.currentUser?.email || "",
+        getExistingAccount: async () => mayaAccount,
+        onSubmitted: async () => {
+            invalidateOrgCache(orgId, ORG_CACHE_KEYS.MAYA_WALLET);
+            await refreshMayaWallet();
+        },
+    });
+    const cachedWallet = readOrgCache(orgId, ORG_CACHE_KEYS.MAYA_WALLET)?.payload;
+    if (cachedWallet && !cachedWallet.empty) {
+        mayaAccount = cachedWallet;
+        renderMayaWalletCard();
+    } else {
+        renderMayaWalletCard();
     }
+    await refreshMayaWallet();
     await loadCampaigns();
 });

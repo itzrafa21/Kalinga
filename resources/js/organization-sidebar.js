@@ -346,3 +346,20 @@ window.addEventListener("kalinga:org-access-updated", (event) => {
         session.isOwner ? "1" : "0"
     );
 });
+
+function wireOrgNavGroups() {
+    document.querySelectorAll("[data-org-nav-group]").forEach((group) => {
+        const toggle = group.querySelector("[data-org-nav-toggle]");
+        if (!toggle || toggle.dataset.wired === "1") return;
+        toggle.dataset.wired = "1";
+        toggle.addEventListener("click", () => {
+            const open = !group.classList.contains("is-open");
+            group.classList.toggle("is-open", open);
+            toggle.classList.toggle("is-active", open);
+            toggle.setAttribute("aria-expanded", open ? "true" : "false");
+        });
+    });
+}
+
+wireOrgNavGroups();
+document.addEventListener("DOMContentLoaded", wireOrgNavGroups);

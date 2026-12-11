@@ -15,6 +15,7 @@ export const ORG_CACHE_KEYS = {
     ORG_MISSIONS_MAP: "org-missions-map",
     DONATIONS: "donations",
     CAMPAIGN_HISTORY: "campaign-history",
+    MAYA_WALLET: "maya-wallet",
     USERS: "users",
     APPLICATIONS: "applications",
 };

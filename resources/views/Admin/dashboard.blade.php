@@ -15,7 +15,14 @@
   <script>
     (function () {
       var tab = (window.location.hash || "").replace(/^#/, "");
-      var allowed = { dashboard: 1, organizations: 1, missions: 1, volunteers: 1, campaigns: 1 };
+      var allowed = {
+        dashboard: 1,
+        organizations: 1,
+        missions: 1,
+        volunteers: 1,
+        campaigns: 1,
+        "donation-accounts": 1,
+      };
       if (!allowed[tab]) tab = "dashboard";
       document.documentElement.setAttribute("data-admin-tab", tab);
     })();
@@ -62,10 +69,64 @@
     html[data-admin-tab="volunteers"] .nav-item[data-tab="volunteers"]:focus,
     html[data-admin-tab="campaigns"] .nav-item[data-tab="campaigns"],
     html[data-admin-tab="campaigns"] .nav-item[data-tab="campaigns"]:hover,
-    html[data-admin-tab="campaigns"] .nav-item[data-tab="campaigns"]:focus {
+    html[data-admin-tab="campaigns"] .nav-item[data-tab="campaigns"]:focus,
+    html[data-admin-tab="donation-accounts"] .nav-item[data-tab="donation-accounts"],
+    html[data-admin-tab="donation-accounts"] .nav-item[data-tab="donation-accounts"]:hover,
+    html[data-admin-tab="donation-accounts"] .nav-item[data-tab="donation-accounts"]:focus {
       background: #aaf0ba;
       color: #000;
       font-weight: 500;
+    }
+    html[data-admin-tab="donation-accounts"] #campaigns-tab {
+      display: block !important;
+    }
+    .admin-subtabs {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+      padding: 0;
+      background: transparent;
+      border: none;
+      border-radius: 0;
+    }
+    .admin-campaign-subtab {
+      width: auto;
+      flex: 0 0 auto;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 0.55rem 0.95rem;
+      font-size: 13px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      background: transparent;
+      color: #166534;
+    }
+    .admin-campaign-subtab:hover {
+      background: #fff;
+    }
+    .admin-campaign-subtab.active {
+      background: #166534;
+      color: #fff;
+    }
+    .admin-campaign-subtab .admin-subtab-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
+      margin-left: 0.35rem;
+      width: 1.15rem;
+      height: 1.15rem;
+      padding: 0;
+      border-radius: 50%;
+      background: #dc2626;
+      color: #fff;
+      font-size: 0.65rem;
+      font-weight: 700;
+      line-height: 1;
+      vertical-align: middle;
+      flex-shrink: 0;
     }
     .org-modal-backdrop {
   position: fixed;
@@ -338,6 +399,9 @@
   color: #fff;
 }
 .org-status-badge.registered { background: #6c757d; }
+.org-status-badge.pending { background: #f59e0b; }
+.org-status-badge.verified { background: #16a34a; }
+.org-status-badge.rejected { background: #dc2626; }
 
 /* Missions / organizations table status columns */
 .admin-mission-status,
@@ -691,6 +755,9 @@
       <a class="nav-item" href="#campaigns" data-tab="campaigns">
         <i class="ti ti-gift"></i> Campaigns
       </a>
+      <a class="nav-item" href="#donation-accounts" data-tab="donation-accounts">
+        <i class="ti ti-wallet"></i> Account Verification
+      </a>
       <div class="sb-section">Admin</div>
       <a class="nav-item" href="/admin/config">
         <i class="ti ti-adjustments-horizontal"></i> Rules &amp; Rewards
@@ -963,38 +1030,93 @@
 
     <!-- Donation Campaigns Tab -->
     <div id="campaigns-tab" class="tab-content" style="display: none;">
-      <div class="card admin-card">
-        <div class="card-header d-flex justify-content-end align-items-center">
-          <div class="d-flex gap-2">
-            <input type="text" class="form-control search-box" id="campaignSearch" placeholder="Search campaigns...">
-            <select class="form-select filter-dropdown" id="campaignFilter">
-              <option value="all">All campaigns</option>
-              <option value="pending_approval">Pending approval</option>
-              <option value="published">Published</option>
-              <option value="rejected">Rejected</option>
-              <option value="closed">Closed</option>
-            </select>
+      <div class="admin-subtabs" role="tablist" aria-label="Campaign sections">
+        <button type="button" class="admin-campaign-subtab active" data-campaigns-panel="campaigns" role="tab" aria-selected="true">Donation Campaigns</button>
+        <button type="button" class="admin-campaign-subtab" data-campaigns-panel="accounts" role="tab" aria-selected="false">
+          Donation Account Verification
+          <span class="admin-subtab-count" id="donationAccountsPendingBadge" hidden>0</span>
+        </button>
+      </div>
+
+      <div id="campaignsPanelCampaigns" data-campaigns-panel-body="campaigns">
+        <div class="card admin-card">
+          <div class="card-header d-flex justify-content-end align-items-center">
+            <div class="d-flex gap-2">
+              <input type="text" class="form-control search-box" id="campaignSearch" placeholder="Search campaigns...">
+              <select class="form-select filter-dropdown" id="campaignFilter">
+                <option value="all">All campaigns</option>
+                <option value="pending_approval">Pending approval</option>
+                <option value="published">Published</option>
+                <option value="rejected">Rejected</option>
+                <option value="closed">Closed</option>
+              </select>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="table-responsive">
+              <table class="table table-hover">
+                <thead>
+                  <tr>
+                    <th class="th-sortable admin-sortable-th" data-created-sort="campaigns" role="button" tabindex="0" title="Sort by Created At"><button type="button" class="th-sort-btn">Created At <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i></button></th>
+                    <th>Campaign</th>
+                    <th>Organization</th>
+                    <th>Target</th>
+                    <th>Raised</th>
+                    <th>Start Date</th>
+                    <th>End Date</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="campaignsTableBody">
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
-        <div class="card-body">
-          <div class="table-responsive">
-            <table class="table table-hover">
-              <thead>
-                <tr>
-                  <th class="th-sortable admin-sortable-th" data-created-sort="campaigns" role="button" tabindex="0" title="Sort by Created At"><button type="button" class="th-sort-btn">Created At <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i></button></th>
-                  <th>Campaign</th>
-                  <th>Organization</th>
-                  <th>Target</th>
-                  <th>Raised</th>
-                  <th>Start Date</th>
-                  <th>End Date</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody id="campaignsTableBody">
-              </tbody>
-            </table>
+      </div>
+
+      <div id="campaignsPanelAccounts" data-campaigns-panel-body="accounts" hidden>
+        <div class="row g-3 mb-3">
+          <div class="col-md-3"><div class="stat-card"><div class="stat-label">Total Accounts</div><div class="stat-val" id="donationAccountsTotal">0</div></div></div>
+          <div class="col-md-3"><div class="stat-card"><div class="stat-label">Pending Verification</div><div class="stat-val text-success" id="donationAccountsPending">0</div></div></div>
+          <div class="col-md-3"><div class="stat-card"><div class="stat-label">Verified Accounts</div><div class="stat-val" id="donationAccountsVerified">0</div></div></div>
+          <div class="col-md-3"><div class="stat-card"><div class="stat-label">Rejected Accounts</div><div class="stat-val" id="donationAccountsRejected">0</div></div></div>
+        </div>
+        <div class="card admin-card">
+          <div class="card-header">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 w-100">
+              <div>
+                <h5 class="mb-0">Donation Account Verification</h5>
+                <small class="text-muted">Review and verify organization Maya wallet registrations.</small>
+              </div>
+              <div class="d-flex gap-2">
+                <input type="text" class="form-control search-box" id="donationAccountSearch" placeholder="Search organizations...">
+                <select class="form-select filter-dropdown" id="donationAccountFilter">
+                  <option value="all">All accounts</option>
+                  <option value="pending">Pending Verification</option>
+                  <option value="verified">Verified</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="table-responsive">
+              <table class="table table-hover">
+                <thead>
+                  <tr>
+                    <th>Organization</th>
+                    <th>Maya Wallet</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="donationAccountsTableBody">
+                  <tr><td colspan="4" class="text-center text-muted">Loading accounts…</td></tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </div>
