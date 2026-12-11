@@ -419,6 +419,7 @@
       <div class="sb-section">Admin</div>
       <a class="nav-item" href="/admin/config"><i class="ti ti-adjustments-horizontal"></i> Rules &amp; Rewards</a>
       <a class="nav-item" href="/admin/hotlines"><i class="ti ti-phone"></i> Hotlines</a>
+      <a class="nav-item" href="/admin/reports"><i class="ti ti-flag"></i> Report Management</a>
     </nav>
     <div class="sb-footer">
       <div class="sb-user" id="adminEmailSidebar"></div>

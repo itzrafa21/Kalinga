@@ -30,6 +30,9 @@ Route::get('/missions/edit', function () {
 Route::get('/organization/profile', function () {
     return view('organization.profile');
 });
+Route::get('/organization/compliance', function () {
+    return view('organization.compliance');
+});
 Route::get('/organization/users', function () {
     return view('organization.users');
 });
@@ -97,6 +100,9 @@ Route::get('/admin/config', function () {
 });
 Route::get('/admin/hotlines', function () {
     return view('admin.hotlines');
+});
+Route::get('/admin/reports', function () {
+    return view('admin.reports');
 });
 Route::get('/establishments/manage', function () {
     return view('establishments.manage');

@@ -242,6 +242,72 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // User-flagged missions / donation campaigns (written by volunteer app).
+    match /reports/{reportId} {
+      allow read: if isAdmin()
+        || (
+          signedIn()
+          && resource.data.keys().hasAll(['orgId'])
+          && resource.data.orgId is string
+          && resource.data.orgId.size() > 0
+          && (request.auth.uid == resource.data.orgId || isOrgTeamOf(resource.data.orgId))
+        );
+      allow update: if isAdmin();
+
+      match /notices/{noticeId} {
+        allow read: if isAdmin()
+          || (
+            signedIn()
+            && resource.data.keys().hasAll(['orgId'])
+            && resource.data.orgId is string
+            && resource.data.orgId.size() > 0
+            && (request.auth.uid == resource.data.orgId || isOrgTeamOf(resource.data.orgId))
+          );
+        allow create: if isAdmin();
+        allow update: if isAdmin()
+          || (
+            signedIn()
+            && resource.data.orgId is string
+            && resource.data.orgId.size() > 0
+            && (request.auth.uid == resource.data.orgId || isOrgTeamOf(resource.data.orgId))
+            && resource.data.responseStatus == 'awaiting_response'
+            && request.resource.data.responseStatus == 'responded'
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly([
+                'responseStatus',
+                'responseAt',
+                'responseMessage',
+                'responseEvidence',
+                'respondedBy',
+                'respondedByUid'
+              ])
+          );
+      }
+    }
+
+    // Admin-written compliance notices; org may submit a response once.
+    match /organizations/{orgId}/compliance_notices/{noticeId} {
+      allow read: if isAdmin()
+        || (signedIn() && (request.auth.uid == orgId || isOrgTeamOf(orgId)));
+      allow create: if isAdmin();
+      allow update: if isAdmin()
+        || (
+          signedIn()
+          && (request.auth.uid == orgId || isOrgTeamOf(orgId))
+          && resource.data.status == 'awaiting_response'
+          && request.resource.data.status == 'responded'
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly([
+              'status',
+              'responseAt',
+              'responseMessage',
+              'responseEvidence',
+              'respondedBy',
+              'respondedByUid'
+            ])
+        );
+    }
+
     // Public uniqueness registry for organization usernames / sign-in emails.
     // Used during registration before the org document is fully readable.
     match /org_registry/{entryId} {

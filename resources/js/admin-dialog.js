@@ -17,7 +17,7 @@ function ensureMarkup() {
 .admin-dialog-overlay {
   position: fixed; inset: 0; background: rgba(15, 36, 25, 0.55);
   display: none; align-items: center; justify-content: center;
-  z-index: 2300; padding: 1rem;
+  z-index: 5000; padding: 1rem;
 }
 .admin-dialog-overlay.is-open { display: flex; }
 .admin-dialog-overlay[hidden] { display: none !important; }

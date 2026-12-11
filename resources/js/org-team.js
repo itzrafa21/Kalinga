@@ -135,6 +135,7 @@ export function moduleIdForPath(pathname) {
     if (path.startsWith("/missions/history")) return "history";
     if (path.startsWith("/organization/volunteers")) return "volunteers";
     if (path.startsWith("/donation")) return "donations";
+    if (path.startsWith("/organization/compliance")) return "account";
     if (path.startsWith("/organization/profile")) return "account";
     if (path.startsWith("/organization/users")) return "users";
     if (path.startsWith("/missions") || path.startsWith("/organization/dashboard")) {
