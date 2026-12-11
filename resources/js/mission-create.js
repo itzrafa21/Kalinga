@@ -30,7 +30,11 @@ import {
     setUsDateInputValue,
     validateUsDateInput,
 } from "./us-date-input.js";
-import { invalidateOrgCache, ORG_CACHE_KEYS } from "./org-data-cache.js";
+import {
+    invalidateOrgCache,
+    missionDetailCacheKey,
+    ORG_CACHE_KEYS,
+} from "./org-data-cache.js";
 import {
     ORG_CLOUDINARY,
     uploadFileToCloudinary,
@@ -892,6 +896,12 @@ const pointsFields = await computeMissionPointsPayload(schedule);
             invalidateOrgCache(currentUser.uid, ORG_CACHE_KEYS.PROFILE);
             invalidateOrgCache(currentUser.uid, ORG_CACHE_KEYS.ORG_MISSIONS_MAP);
             invalidateOrgCache(currentUser.uid, ORG_CACHE_KEYS.VOLUNTEERS);
+            if (submissionRef?.id) {
+                invalidateOrgCache(
+                    currentUser.uid,
+                    missionDetailCacheKey(submissionRef.id)
+                );
+            }
             clearMissionDonationChoice();
             clearCreateFormDraft();
 

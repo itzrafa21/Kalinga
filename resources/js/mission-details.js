@@ -150,8 +150,8 @@ function formatTimeLabel(t) {
 }
 
 function formatTimeRange(mission) {
-  const start = formatTimeLabel(mission.startTime);
-  const end = formatTimeLabel(mission.endTime);
+  const start = formatTimeLabel(mission.startTime || mission.start_time);
+  const end = formatTimeLabel(mission.endTime || mission.end_time);
   if (start && end) return `${start} – ${end}`;
   return start || end || "—";
 }
@@ -225,9 +225,21 @@ function renderAttendanceRulesCard(mission) {
 }
 
 function splitLocation(mission) {
-  const raw = (mission.location || "").trim();
+  const raw = String(
+    mission.location || mission.address || mission.venue || ""
+  )
+    .trim()
+    .replace(/^N\/A$/i, "");
   const coverage = formatCoverageRadiusLabel(mission);
   if (!raw) {
+    const lat = Number(mission.latitude);
+    const lng = Number(mission.longitude);
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      return {
+        line1: `Pinned location (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
+        line2: coverage,
+      };
+    }
     return {
       line1: "Location TBD",
       line2: coverage,
@@ -472,8 +484,8 @@ function getAnnouncementBody(announcement = {}) {
   ).trim();
 }
 
-function renderAnnouncementsSection(announcements, isOwner, inHistory) {
-  const canAdd = isOwner && !inHistory;
+function renderAnnouncementsSection(announcements, isOwner, inHistory, mission = null) {
+  const canAdd = isOwner && !isMissionReadOnly(mission, inHistory);
   const items = Array.isArray(announcements) ? announcements : [];
   const listHtml = items.length
     ? `<div class="md-announce-list">${items
@@ -572,27 +584,76 @@ function volunteerStatusBadge(status) {
   return { cls: "md-b-gray", label: status || "—" };
 }
 
+function coerceTimestamp(ts) {
+  if (!ts) return null;
+  if (typeof ts?.toDate === "function") {
+    try {
+      return ts.toDate();
+    } catch {
+      return null;
+    }
+  }
+  if (typeof ts === "object") {
+    const seconds = ts.seconds ?? ts._seconds;
+    if (seconds != null) {
+      const nanos = Number(ts.nanoseconds ?? ts._nanoseconds ?? 0) || 0;
+      return new Date(Number(seconds) * 1000 + nanos / 1e6);
+    }
+    if (typeof ts.__ts === "string") {
+      const d = new Date(ts.__ts);
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
+  }
+  const d = new Date(ts);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
 function formatJoinedDate(ts) {
-  if (!ts) return "—";
-  let d;
-  if (ts?.toDate) d = ts.toDate();
-  else if (ts?.seconds) d = new Date(ts.seconds * 1000);
-  else d = new Date(ts);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const d = coerceTimestamp(ts);
+  if (!d) return "—";
+  const date = d.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  const time = d.toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  return `${date} · ${time}`;
 }
 
 function formatAttendanceClockTime(ts) {
-  if (!ts) return "";
-  let d;
-  if (ts?.toDate) d = ts.toDate();
-  else if (ts?.seconds) d = new Date(ts.seconds * 1000);
-  else d = new Date(ts);
-  if (Number.isNaN(d.getTime())) return "";
+  const d = coerceTimestamp(ts);
+  if (!d) return "";
   return d.toLocaleTimeString(undefined, {
     hour: "numeric",
     minute: "2-digit",
   });
+}
+
+/** Normalize attendance timestamps from applications / roster / mobile aliases. */
+function pickAttendanceTime(data = {}, kind = "in") {
+  if (kind === "out") {
+    return (
+      data.timeOutAt ||
+      data.checkOutAt ||
+      data.checkedOutAt ||
+      data.time_out ||
+      data.checkoutAt ||
+      null
+    );
+  }
+  return (
+    data.timeInAt ||
+    data.checkInAt ||
+    data.checkedInAt ||
+    data.time_in ||
+    data.timeIn ||
+    data.checkinAt ||
+    data.check_in_at ||
+    null
+  );
 }
 
 /** Local midnight (12:00 AM) on the mission start date — when attendance unlocks. */
@@ -862,8 +923,10 @@ function mergeVolunteerEntries(existing, incoming, options = {}) {
     id: missionApp?.id || base.id || other.id,
     storage: missionApp ? STORAGE_MISSIONS_SUB : base.storage || incoming.storage,
     appliedAt: base.appliedAt || other.appliedAt || null,
-    timeInAt: base.timeInAt || other.timeInAt || null,
-    timeOutAt: base.timeOutAt || other.timeOutAt || null,
+    timeInAt:
+      pickAttendanceTime(base, "in") || pickAttendanceTime(other, "in") || null,
+    timeOutAt:
+      pickAttendanceTime(base, "out") || pickAttendanceTime(other, "out") || null,
     name: base.name || other.name,
     email: base.email || other.email,
     userId: base.userId || other.userId || "",
@@ -966,9 +1029,16 @@ async function pushApplicationRecord(
     name: name || (userId ? `User ${userId.slice(0, 8)}…` : "N/A"),
     email: email || "N/A",
     status: data.status || "pending",
-    appliedAt: data.appliedAt || data.createdAt || data.approvedAt || null,
-    timeInAt: data.timeInAt || null,
-    timeOutAt: data.timeOutAt || null,
+    appliedAt:
+      data.appliedAt ||
+      data.joinedAt ||
+      data.signedUpAt ||
+      data.createdAt ||
+      data.approvedAt ||
+      null,
+    timeInAt: pickAttendanceTime(data, "in"),
+    timeOutAt: pickAttendanceTime(data, "out"),
+    missionPoints: data.missionPoints,
     orgId: data.orgId || data.organizationId || orgId || "",
     missionId,
   });
@@ -1145,9 +1215,15 @@ async function loadOrgRosterForMission(missionId, orgId, upsert) {
           name: name || (userId ? `User ${userId.slice(0, 8)}…` : "N/A"),
           email: email || "N/A",
           status: data.status || "approved",
-          appliedAt: data.appliedAt || data.approvedAt || null,
-          timeInAt: data.timeInAt || null,
-          timeOutAt: data.timeOutAt || null,
+          appliedAt:
+            data.appliedAt ||
+            data.joinedAt ||
+            data.signedUpAt ||
+            data.approvedAt ||
+            data.createdAt ||
+            null,
+          timeInAt: pickAttendanceTime(data, "in"),
+          timeOutAt: pickAttendanceTime(data, "out"),
           orgId,
           missionId,
           missionPoints: data.missionPoints,
@@ -2044,8 +2120,8 @@ function renderMissionFrame(
   const slotsOpen = needed > 0 ? Math.max(0, needed - signedUp) : 0;
   const slotInfo = getMissionVolunteerCapacity(mission, volunteers);
 
-  const orgId = mission.orgId || mission.organizationId;
-  const isOwner = Boolean(user && orgId && orgId === user.uid);
+  const orgId = resolveMissionOrgIdForActor(mission, user);
+  const isOwner = isMissionOwner(mission, user);
   const canVolunteer =
     Boolean(user && orgId && orgId !== user.uid) &&
     ["open", "ongoing", "approved"].includes(statusLower);
@@ -2077,7 +2153,8 @@ function renderMissionFrame(
   const announcementsHtml = renderAnnouncementsSection(
     announcements,
     isOwner,
-    inHistory
+    inHistory,
+    mission
   );
 
   setMissionPageNav(backHref, topEdit);
@@ -2113,7 +2190,13 @@ function renderMissionFrame(
             <div class="md-cell md-pts-cell">
               <div class="md-cell-label">Points</div>
               <div class="md-cell-val">${
-                pts ? `${escapeHtml(String(pts))} pts` : "—"
+                Number.isFinite(Number(pts)) && Number(pts) > 0
+                  ? `${escapeHtml(String(pts))} pts`
+                  : mission.missionPoints != null &&
+                      mission.missionPoints !== "" &&
+                      Number.isFinite(Number(mission.missionPoints))
+                    ? `${escapeHtml(String(Number(mission.missionPoints)))} pts`
+                    : "—"
               }</div>
               <div class="md-cell-sub">per volunteer</div>
             </div>
@@ -2157,7 +2240,11 @@ function renderMissionFrame(
   wireRejectModal(missionId);
   bindMissionInteractions(container, mission, missionId, user, volunteers, isOwner);
   wireMissionDocumentsDownloads(container);
-  wireMissionAnnouncements(missionId, isOwner && !inHistory, user);
+  wireMissionAnnouncements(
+    missionId,
+    isOwner && !isMissionReadOnly(mission, inHistory),
+    user
+  );
   initRosterDateSort();
 }
 
@@ -2469,8 +2556,7 @@ function renderRejectedMissionPage(container, mission, missionId, user, inHistor
   const pts = resolveMissionPoints(mission);
   const weekday = formatWeekday(mission.date);
   const duration = formatDurationHuman(mission);
-  const orgId = mission.orgId || mission.organizationId;
-  const isOwner = Boolean(user && orgId && orgId === user.uid);
+  const isOwner = isMissionOwner(mission, user);
   const editUrl = `/missions/edit?id=${encodeURIComponent(missionId)}`;
   const backHref = inHistory ? "/missions/history" : "/organization/dashboard";
   const footerActions = renderOwnerFooterActions(
@@ -2687,7 +2773,26 @@ function renderOwnerFooterActions(isOwner, editUrl, inHistory, mission = null) {
 
 function saveMissionDetailCache(orgId, missionId, payload) {
   if (!orgId || !missionId) return;
-  writeOrgCache(orgId, missionDetailCacheKey(missionId), payload);
+  writeOrgCache(orgId, missionDetailCacheKey(missionId), {
+    ...payload,
+    ready: true,
+  });
+}
+
+/** Org details page — missing orgId on slim cache still means this org owns it. */
+function resolveMissionOrgIdForActor(mission, user) {
+  return (
+    mission?.orgId ||
+    mission?.organizationId ||
+    user?.uid ||
+    ""
+  );
+}
+
+function isMissionOwner(mission, user) {
+  if (!user) return false;
+  const orgId = resolveMissionOrgIdForActor(mission, user);
+  return Boolean(orgId && orgId === user.uid);
 }
 
 function renderMissionDetailsFromCache(container, payload, user) {
@@ -2806,7 +2911,7 @@ async function refreshMissionDetails({ refresh = true, background = false } = {}
         return;
       }
 
-    const isOwner = Boolean(user && orgId && orgId === user.uid);
+    const isOwner = isMissionOwner(mission, user);
 
     // Cold open: paint chrome immediately. Keep cached roster visible while refreshing.
     if (!hasCache) {
@@ -2922,9 +3027,10 @@ function bootMissionDetailsPage() {
       wireRosterStatusSuccessModal();
       wireMissionFullModal();
 
-      // Paint cache immediately; do not wait on platform config.
-      void loadPlatformConfig();
+      // Paint any cache first, then always refetch so location/points/roster stay current.
       await refreshMissionDetails({ refresh: false });
+      await loadPlatformConfig();
+      await refreshMissionDetails({ refresh: true, background: true });
     } catch (err) {
       console.error(err);
       if (!container.querySelector(".md-page, .md-hero")) {

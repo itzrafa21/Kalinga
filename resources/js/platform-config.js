@@ -211,8 +211,10 @@ export async function computeMissionPointsPayload(fields) {
 export function resolveMissionPoints(mission) {
     if (mission == null) return 0;
 
-    if (mission.missionPoints != null && mission.missionPoints !== "") {
-        const saved = Number(mission.missionPoints);
+    const savedRaw =
+        mission.missionPoints ?? mission.points ?? mission.rewardPoints;
+    if (savedRaw != null && savedRaw !== "") {
+        const saved = Number(savedRaw);
         if (Number.isFinite(saved)) return saved;
     }
 

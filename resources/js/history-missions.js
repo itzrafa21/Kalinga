@@ -897,7 +897,7 @@ function saveHistoryCache(orgId) {
         ready: true,
     });
 
-    // Seed slim mission-detail caches so View details paints instantly.
+    // Seed mission-detail caches so View details paints instantly (keep ready payloads).
     for (const item of historyItems) {
         const missionId = item?.missionId;
         if (!missionId || !item.mission) continue;
@@ -905,15 +905,26 @@ function saveHistoryCache(orgId) {
         const existing = readOrgCache(orgId, key)?.payload || {};
         const hasReadyDetails =
             existing.ready === true && Boolean(existing.mission);
+        const seededMission = hasReadyDetails
+            ? existing.mission
+            : {
+                  ...(existing.mission || {}),
+                  ...item.mission,
+                  id: missionId,
+                  orgId:
+                      item.mission.orgId ||
+                      item.mission.organizationId ||
+                      item.orgId ||
+                      orgId,
+                  organizationId:
+                      item.mission.organizationId ||
+                      item.mission.orgId ||
+                      item.orgId ||
+                      orgId,
+              };
         writeOrgCache(orgId, key, {
             missionId,
-            mission: hasReadyDetails
-                ? existing.mission
-                : {
-                      ...(existing.mission || {}),
-                      ...item.mission,
-                      id: missionId,
-                  },
+            mission: seededMission,
             inHistory: true,
             volunteers: Array.isArray(existing.volunteers)
                 ? existing.volunteers

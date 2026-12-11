@@ -362,8 +362,13 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 0.75rem;
       margin-bottom: 0.85rem;
+    }
+    .md-card-head .md-btn-add-announce {
+      flex: 0 0 auto;
+      margin-left: auto;
     }
     .md-attendance-rules-grid {
       display: grid;

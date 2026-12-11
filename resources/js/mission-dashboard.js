@@ -775,16 +775,29 @@ async function buildDashboardMission(user, docSnap, today) {
 
     return normalizeDashboardMission({
         id: missionId,
+        orgId: user.uid,
+        organizationId: user.uid,
         missionName: mission.missionName || mission.name || "Untitled",
         type: mission.type || "—",
         status: mission.status || "N/A",
         volunteersNeeded: mission.volunteers ?? 0,
+        volunteers: mission.volunteers ?? 0,
         signedUp,
         date: mission.date || mission.endDate || "",
+        endDate: mission.endDate || mission.date || "",
         dateLabel: formatMissionDate(mission),
         dateMs: parseSortableDateMs(mission.date || mission.endDate || ""),
+        startTime: mission.startTime || mission.start_time || "",
+        endTime: mission.endTime || mission.end_time || "",
         timeLabel: formatMissionTimeRange(mission),
+        location: mission.location || mission.address || "",
         locationShort: formatLocationShort(mission),
+        latitude: mission.latitude,
+        longitude: mission.longitude,
+        coverageRadiusMeters: mission.coverageRadiusMeters,
+        missionPoints: mission.missionPoints,
+        pointsMultiplier: mission.pointsMultiplier,
+        durationHours: mission.durationHours,
         autoAcceptVolunteers: mission.autoAcceptVolunteers === true,
         createdAt,
     });
@@ -810,7 +823,7 @@ function saveDashboardCache(orgId) {
         stats: getDashboardStatsSnapshot(allDashboardMissions),
     });
 
-    // Seed slim mission-detail caches so View details paints instantly.
+    // Seed mission-detail caches so View details paints instantly (keep ready payloads).
     for (const m of allDashboardMissions) {
         const missionId = m?.id;
         if (!missionId) continue;
@@ -818,12 +831,34 @@ function saveDashboardCache(orgId) {
         const existing = readOrgCache(orgId, key)?.payload || {};
         const hasReadyDetails =
             existing.ready === true && Boolean(existing.mission);
+        const seededMission = hasReadyDetails
+            ? existing.mission
+            : {
+                  ...(existing.mission || {}),
+                  ...m,
+                  id: missionId,
+                  orgId: m.orgId || existing.mission?.orgId || orgId,
+                  organizationId:
+                      m.organizationId ||
+                      existing.mission?.organizationId ||
+                      orgId,
+                  location:
+                      existing.mission?.location ||
+                      m.location ||
+                      m.locationShort ||
+                      "",
+                  startTime:
+                      existing.mission?.startTime ||
+                      m.startTime ||
+                      "",
+                  endTime: existing.mission?.endTime || m.endTime || "",
+                  missionPoints:
+                      existing.mission?.missionPoints ?? m.missionPoints,
+              };
         writeOrgCache(orgId, key, {
             missionId,
-            mission: hasReadyDetails
-                ? existing.mission
-                : { ...(existing.mission || {}), ...m, id: missionId },
-            inHistory: false,
+            mission: seededMission,
+            inHistory: hasReadyDetails ? Boolean(existing.inHistory) : false,
             volunteers: Array.isArray(existing.volunteers)
                 ? existing.volunteers
                 : [],
