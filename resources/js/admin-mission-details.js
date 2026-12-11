@@ -15,6 +15,8 @@ import {
     computeMissionPointsPayload,
     computeMissionDurationHours,
     resolveMissionPoints,
+    loadPlatformConfig,
+    getMissionTypes,
 } from "./mission-type-points.js";
 import { resolveMissionDisplayStatus } from "./mission-status.js";
 import { fetchOrganizationDisplayName } from "./org-verification.js";
@@ -37,9 +39,114 @@ import {
 } from "./org-data-cache.js";
 
 const missionId = document.body.dataset.missionId || "";
+/** @type {Record<string, any>|null} */
+let currentMissionData = null;
+let currentOrgDisplayName = "";
+let missionEditing = false;
 
 function missionAdminDetailKey() {
     return `mission-detail:${missionId}`;
+}
+
+/** Pending = not yet verified/approved by superadmin. */
+function isMissionPendingReview(mission) {
+    const label = resolveMissionDisplayStatus(mission).toLowerCase();
+    return label === "pending";
+}
+
+function isMissionVerified(mission) {
+    if (!mission) return false;
+    if (isMissionPendingReview(mission)) return false;
+    const status = String(mission.status || "").toLowerCase();
+    const workflow = String(mission.workflowStatus || "").toLowerCase();
+    if (workflow === "approved") return true;
+    if (["open", "ongoing", "approved", "completed", "published"].includes(status)) {
+        return true;
+    }
+    const label = resolveMissionDisplayStatus(mission).toLowerCase();
+    return ["open", "ongoing", "completed"].includes(label);
+}
+
+function canAdminEditMission(mission) {
+    return isMissionPendingReview(mission) && !isMissionVerified(mission);
+}
+
+function editControl(name, value, { multiline = false, type = "text" } = {}) {
+    const safeName = escapeHtml(name);
+    const safeValue = escapeHtml(value ?? "");
+    if (multiline) {
+        return `<textarea class="org-edit-input" name="${safeName}" rows="4">${safeValue}</textarea>`;
+    }
+    return `<input class="org-edit-input" type="${escapeHtml(type)}" name="${safeName}" value="${safeValue}">`;
+}
+
+function editSelect(name, value, options, { placeholder = "Select an option" } = {}) {
+    const current = String(value || "").trim();
+    const opts = options
+        .map((opt) => {
+            const selected = opt === current ? " selected" : "";
+            return `<option value="${escapeHtml(opt)}"${selected}>${escapeHtml(opt)}</option>`;
+        })
+        .join("");
+    const placeholderOpt = current
+        ? ""
+        : `<option value="" disabled selected>${escapeHtml(placeholder)}</option>`;
+    const orphan =
+        current && !options.includes(current)
+            ? `<option value="${escapeHtml(current)}" selected>${escapeHtml(current)}</option>`
+            : "";
+    return `<select class="org-edit-input org-edit-select" name="${escapeHtml(name)}">${placeholderOpt}${orphan}${opts}</select>`;
+}
+
+function editCheckbox(name, checked, label) {
+    return `<label class="org-edit-check"><input type="checkbox" name="${escapeHtml(name)}"${
+        checked ? " checked" : ""
+    }> ${escapeHtml(label)}</label>`;
+}
+
+function readEditValue(name) {
+    const el = document.querySelector(
+        `#missionPageBody [name="${CSS.escape(name)}"]`
+    );
+    if (!el) return "";
+    if (el.type === "checkbox") return el.checked ? "1" : "";
+    return String(el.value || "").trim();
+}
+
+function toTimeInputValue(value) {
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+    const h24 = raw.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+    if (h24) {
+        return `${String(parseInt(h24[1], 10)).padStart(2, "0")}:${h24[2]}`;
+    }
+    const h12 = raw.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+    if (!h12) return raw;
+    let h = parseInt(h12[1], 10);
+    const mins = h12[2];
+    const period = h12[3].toUpperCase();
+    if (period === "AM") {
+        if (h === 12) h = 0;
+    } else if (h !== 12) {
+        h += 12;
+    }
+    return `${String(h).padStart(2, "0")}:${mins}`;
+}
+
+function toDateInputValue(value) {
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+    const iso = raw.slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : raw;
+}
+
+function missionTypeOptions(currentType = "") {
+    const types = getMissionTypes(false)
+        .map((t) => String(t?.name || t?.id || "").trim())
+        .filter(Boolean);
+    const current = String(currentType || "").trim();
+    if (current && !types.includes(current)) types.unshift(current);
+    return types;
 }
 
 function detailBodyReady(bodyId) {
@@ -78,6 +185,7 @@ function cachedDetailBodyHtml(body) {
 }
 
 function persistMissionDetail(mission, orgDisplayName) {
+    if (missionEditing) return;
     const body = document.getElementById("missionPageBody");
     const actions = document.getElementById("missionPageActions");
     const bodyHtml = cachedDetailBodyHtml(body);
@@ -86,6 +194,29 @@ function persistMissionDetail(mission, orgDisplayName) {
         bodyHtml,
         actionsHtml: actions?.innerHTML || "",
         record: { mission, orgDisplayName },
+    });
+}
+
+function bindMissionActions() {
+    document.getElementById("missionApproveBtn")?.addEventListener("click", approveMission);
+    document.getElementById("missionRejectBtn")?.addEventListener("click", openRejectModal);
+    document.getElementById("missionEditBtn")?.addEventListener("click", () => {
+        if (!canAdminEditMission(currentMissionData)) {
+            void adminAlert(
+                "Only unverified (pending) missions can be edited.",
+                { title: "Editing locked" }
+            );
+            return;
+        }
+        missionEditing = true;
+        renderMission(currentMissionData, currentOrgDisplayName);
+    });
+    document.getElementById("missionCancelEditBtn")?.addEventListener("click", () => {
+        missionEditing = false;
+        renderMission(currentMissionData, currentOrgDisplayName);
+    });
+    document.getElementById("missionSaveBtn")?.addEventListener("click", () => {
+        void saveMissionEdits();
     });
 }
 
@@ -100,8 +231,7 @@ function bindMissionPage() {
         wireDetailTabs(page, activeTab);
         wireMissionDocumentsDownloads(body);
     }
-    document.getElementById("missionApproveBtn")?.addEventListener("click", approveMission);
-    document.getElementById("missionRejectBtn")?.addEventListener("click", openRejectModal);
+    bindMissionActions();
 }
 
 function escapeHtml(text) {
@@ -270,13 +400,16 @@ function missionImageDownloadHtml(mission) {
 function missionHeroCardHtml(mission) {
     const imageHtml = missionImageDownloadHtml(mission);
     const description = String(mission?.description || "").trim();
-    if (!imageHtml && !description) return "";
+    if (!imageHtml && !description && !missionEditing) return "";
+    const aboutHtml = missionEditing
+        ? editControl("description", description, { multiline: true })
+        : `<p>${description ? escapeHtml(description) : "—"}</p>`;
     return `
         <div class="mission-hero-card org-detail-row--full">
             ${imageHtml || ""}
             <div class="mission-hero-description">
                 <span class="org-identity-label">About</span>
-                <p>${description ? escapeHtml(description) : "—"}</p>
+                ${aboutHtml}
             </div>
         </div>`;
 }
@@ -377,8 +510,14 @@ async function loadMissionSnap() {
 }
 
 function renderMission(mission, orgDisplayName) {
+    currentMissionData = mission || null;
+    currentOrgDisplayName = orgDisplayName || "";
     const statusLabel = resolveMissionDisplayStatus(mission);
     const statusKey = statusLabel.toLowerCase();
+    const canEdit = canAdminEditMission(mission);
+    if (missionEditing && !canEdit) {
+        missionEditing = false;
+    }
     const orgHtml = mission.orgId
         ? `<a href="/admin/organizations/${encodeURIComponent(mission.orgId)}">${escapeHtml(orgDisplayName)}</a>`
         : escapeHtml(orgDisplayName);
@@ -386,10 +525,23 @@ function renderMission(mission, orgDisplayName) {
     const hasDonations = Boolean(mission.makeDonations);
     const hasReview = statusKey === "rejected";
     const points = resolveMissionPoints(mission);
-    const startTime = formatMissionTimeLabel(mission.startTime || mission.start_time);
-    const endTime = formatMissionTimeLabel(mission.endTime || mission.end_time);
+    const startTimeRaw = mission.startTime || mission.start_time || "";
+    const endTimeRaw = mission.endTime || mission.end_time || "";
+    const startTime = formatMissionTimeLabel(startTimeRaw);
+    const endTime = formatMissionTimeLabel(endTimeRaw);
     const timeRange =
         startTime && endTime ? `${startTime} – ${endTime}` : startTime || endTime || "—";
+    const coverageMeters = Number(mission.coverageRadiusMeters);
+    const coverageLabel = (() => {
+        if (!Number.isFinite(coverageMeters) || coverageMeters <= 0) return "—";
+        if (coverageMeters >= 1000 && coverageMeters % 1000 === 0) {
+            return escapeHtml(`${coverageMeters / 1000} km`);
+        }
+        if (coverageMeters >= 1000) {
+            return escapeHtml(`${(coverageMeters / 1000).toFixed(1)} km`);
+        }
+        return escapeHtml(`${Math.round(coverageMeters)} m`);
+    })();
 
     const docs = normalizeMissionDocuments(mission.documents).filter((d) => {
         const url = String(d?.url || "").trim();
@@ -398,9 +550,26 @@ function renderMission(mission, orgDisplayName) {
 
     const missionRows = [
         missionHeroCardHtml(mission),
-        detailRow("fa-flag", "Mission Name", showText(mission.missionName || mission.name)),
+        detailRow(
+            "fa-flag",
+            "Mission Name",
+            missionEditing
+                ? editControl("missionName", mission.missionName || mission.name || "")
+                : showText(mission.missionName || mission.name)
+        ),
         detailRow("fa-building", "Organization", orgHtml),
-        detailRow("fa-tag", "Type", showText(mission.type || "General")),
+        detailRow(
+            "fa-tag",
+            "Type",
+            missionEditing
+                ? editSelect(
+                      "type",
+                      mission.type || "",
+                      missionTypeOptions(mission.type || ""),
+                      { placeholder: "Select mission type" }
+                  )
+                : showText(mission.type || "General")
+        ),
         detailRow(
             "fa-info-circle",
             "Status",
@@ -412,30 +581,53 @@ function renderMission(mission, orgDisplayName) {
             points ? escapeHtml(String(points)) : "—"
         ),
         detailRow("fa-hourglass-half", "Duration", escapeHtml(formatDurationLabel(mission))),
-        detailRow("fa-calendar", "Start date", formatMissionDateLabel(mission.date)),
+        detailRow(
+            "fa-calendar",
+            "Start date",
+            missionEditing
+                ? editControl("date", toDateInputValue(mission.date), { type: "date" })
+                : formatMissionDateLabel(mission.date)
+        ),
         detailRow(
             "fa-calendar-check",
             "End date",
-            formatMissionDateLabel(mission.endDate || mission.date)
+            missionEditing
+                ? editControl("endDate", toDateInputValue(mission.endDate || mission.date), {
+                      type: "date",
+                  })
+                : formatMissionDateLabel(mission.endDate || mission.date)
         ),
-        detailRow("fa-clock", "Time", timeRange),
-        detailRow("fa-map-marker-alt", "Location", showText(mission.location), {
-            fullWidth: true,
-        }),
+        detailRow(
+            "fa-clock",
+            "Time",
+            missionEditing
+                ? `<div style="display:grid;gap:0.5rem;grid-template-columns:1fr 1fr">
+                    ${editControl("startTime", toTimeInputValue(startTimeRaw), { type: "time" })}
+                    ${editControl("endTime", toTimeInputValue(endTimeRaw), { type: "time" })}
+                   </div>
+                   <span class="org-edit-hint">Start time · End time</span>`
+                : timeRange
+        ),
+        detailRow(
+            "fa-map-marker-alt",
+            "Location",
+            missionEditing
+                ? editControl("location", mission.location || "")
+                : showText(mission.location),
+            { fullWidth: true }
+        ),
         detailRow(
             "fa-circle-notch",
             "Coverage radius",
-            (() => {
-                const meters = Number(mission.coverageRadiusMeters);
-                if (!Number.isFinite(meters) || meters <= 0) return "—";
-                if (meters >= 1000 && meters % 1000 === 0) {
-                    return escapeHtml(`${meters / 1000} km`);
-                }
-                if (meters >= 1000) {
-                    return escapeHtml(`${(meters / 1000).toFixed(1)} km`);
-                }
-                return escapeHtml(`${Math.round(meters)} m`);
-            })()
+            missionEditing
+                ? `${editControl(
+                      "coverageRadiusMeters",
+                      Number.isFinite(coverageMeters) && coverageMeters > 0
+                          ? String(Math.round(coverageMeters))
+                          : "200",
+                      { type: "number" }
+                  )}<span class="org-edit-hint">Meters (50–3000)</span>`
+                : coverageLabel
         ),
         detailRow("fa-paper-plane", "Submitted", formatSubmittedAt(mission)),
     ]
@@ -443,11 +635,25 @@ function renderMission(mission, orgDisplayName) {
         .join("");
 
     const volunteersRows = [
-        detailRow("fa-users", "Volunteers needed", showText(mission.volunteers)),
+        detailRow(
+            "fa-users",
+            "Volunteers needed",
+            missionEditing
+                ? editControl("volunteers", mission.volunteers ?? "", { type: "number" })
+                : showText(mission.volunteers)
+        ),
         detailRow(
             "fa-user-check",
             "Auto-accept volunteers",
-            mission.autoAcceptVolunteers ? "Yes" : "No"
+            missionEditing
+                ? editCheckbox(
+                      "autoAcceptVolunteers",
+                      mission.autoAcceptVolunteers === true,
+                      "Automatically accept volunteer applications"
+                  )
+                : mission.autoAcceptVolunteers
+                  ? "Yes"
+                  : "No"
         ),
         detailRow(
             "fa-star",
@@ -561,31 +767,41 @@ function renderMission(mission, orgDisplayName) {
     if (footer) footer.hidden = false;
 
     if (actions) {
-        actions.innerHTML =
-            statusKey === "pending"
-                ? `<button type="button" class="org-action org-action--reject" id="missionRejectBtn"><i class="fas fa-times"></i> Reject</button>
-                   <button type="button" class="org-action org-action--verify" id="missionApproveBtn"><i class="fas fa-check"></i> Approve</button>`
-                : "";
-        document.getElementById("missionApproveBtn")?.addEventListener("click", approveMission);
-        document.getElementById("missionRejectBtn")?.addEventListener("click", openRejectModal);
+        if (missionEditing && canEdit) {
+            actions.innerHTML = `
+                <button type="button" class="org-action org-action--ghost" id="missionCancelEditBtn">Cancel</button>
+                <button type="button" class="org-action org-action--save" id="missionSaveBtn"><i class="fas fa-save"></i> Save changes</button>`;
+        } else if (statusKey === "pending") {
+            actions.innerHTML = `
+                <button type="button" class="org-action org-action--edit" id="missionEditBtn"><i class="fas fa-pen"></i> Edit details</button>
+                <button type="button" class="org-action org-action--reject" id="missionRejectBtn"><i class="fas fa-times"></i> Reject</button>
+                <button type="button" class="org-action org-action--verify" id="missionApproveBtn"><i class="fas fa-check"></i> Approve</button>`;
+        } else {
+            actions.innerHTML = "";
+        }
+        bindMissionActions();
     }
     persistMissionDetail(mission, orgDisplayName);
 }
 
-async function loadMission() {
+async function loadMission({ force = false } = {}) {
     if (!missionId) {
         setStatus("Mission not found.", true);
         return;
     }
-    const cached = readAdminCache(missionAdminDetailKey())?.payload;
-    const saved = cached?.record;
-    if (saved?.mission && detailBodyReady("missionPageBody")) {
-        bindMissionPage();
-        return;
-    }
-    if (saved?.mission) {
-        renderMission(saved.mission, saved.orgDisplayName || "");
-        return;
+    if (!force) {
+        const cached = readAdminCache(missionAdminDetailKey())?.payload;
+        const saved = cached?.record;
+        if (saved?.mission && detailBodyReady("missionPageBody")) {
+            currentMissionData = saved.mission;
+            currentOrgDisplayName = saved.orgDisplayName || "";
+            bindMissionPage();
+            return;
+        }
+        if (saved?.mission) {
+            renderMission(saved.mission, saved.orgDisplayName || "");
+            return;
+        }
     }
     const listed = readAdminCache(ADMIN_CACHE_KEYS.MISSIONS)?.payload;
     const fromList = Array.isArray(listed)
@@ -610,6 +826,131 @@ async function loadMission() {
     } catch (error) {
         console.error(error);
         setStatus("Could not load mission.", true);
+    }
+}
+
+async function saveMissionEdits() {
+    if (!canAdminEditMission(currentMissionData)) {
+        missionEditing = false;
+        await adminAlert(
+            "Only unverified (pending) missions can be edited.",
+            { title: "Editing locked" }
+        );
+        renderMission(currentMissionData, currentOrgDisplayName);
+        return;
+    }
+
+    const missionName = readEditValue("missionName");
+    if (!missionName) {
+        await adminAlert("Mission name is required.", { title: "Missing name" });
+        return;
+    }
+    const type = readEditValue("type");
+    if (!type) {
+        await adminAlert("Select a mission type.", { title: "Missing type" });
+        return;
+    }
+    const date = readEditValue("date");
+    const endDate = readEditValue("endDate") || date;
+    const startTime = readEditValue("startTime");
+    const endTime = readEditValue("endTime");
+    if (!date || !startTime || !endTime) {
+        await adminAlert("Start date, start time, and end time are required.", {
+            title: "Missing schedule",
+        });
+        return;
+    }
+    const volunteersRaw = Number(readEditValue("volunteers"));
+    if (!Number.isFinite(volunteersRaw) || volunteersRaw < 1) {
+        await adminAlert("Volunteers needed must be at least 1.", {
+            title: "Invalid volunteers",
+        });
+        return;
+    }
+    let coverageRadiusMeters = Number(readEditValue("coverageRadiusMeters"));
+    if (!Number.isFinite(coverageRadiusMeters) || coverageRadiusMeters <= 0) {
+        coverageRadiusMeters = 200;
+    }
+    coverageRadiusMeters = Math.min(3000, Math.max(50, Math.round(coverageRadiusMeters)));
+
+    const button = document.getElementById("missionSaveBtn");
+    if (button) button.disabled = true;
+    try {
+        const submissionRef = doc(db, "mission_submissions", missionId);
+        const submissionDoc = await getDoc(submissionRef);
+        if (!submissionDoc.exists()) {
+            await adminAlert("Mission submission not found.", { title: "Not found" });
+            if (button) button.disabled = false;
+            return;
+        }
+        const submissionData = submissionDoc.data() || {};
+        if (!canAdminEditMission(submissionData)) {
+            missionEditing = false;
+            await adminAlert(
+                "This mission has already been verified and can no longer be edited.",
+                { title: "Editing locked" }
+            );
+            await loadMission({ force: true });
+            return;
+        }
+
+        const schedule = {
+            type,
+            date,
+            endDate,
+            startTime,
+            endTime,
+        };
+        const pointsFields = await computeMissionPointsPayload(schedule);
+        const payload = {
+            missionName,
+            description: readEditValue("description"),
+            type,
+            date,
+            endDate,
+            startTime,
+            endTime,
+            location: readEditValue("location") || "N/A",
+            coverageRadiusMeters,
+            volunteers: String(Math.round(volunteersRaw)),
+            autoAcceptVolunteers: Boolean(readEditValue("autoAcceptVolunteers")),
+            ...pointsFields,
+            basePoints: deleteField(),
+            updatedAt: serverTimestamp(),
+            updatedBy: auth.currentUser?.email || "",
+        };
+
+        await updateDoc(submissionRef, payload);
+
+        const orgId = String(
+            submissionData.orgId ||
+                submissionData.organizationId ||
+                currentMissionData?.orgId ||
+                ""
+        ).trim();
+        if (orgId) {
+            const orgMissionRef = doc(db, "organizations", orgId, "missions", missionId);
+            const orgSnap = await getDoc(orgMissionRef);
+            if (orgSnap.exists()) {
+                await updateDoc(orgMissionRef, payload);
+            }
+            invalidateOrgCache(orgId, ORG_CACHE_KEYS.DASHBOARD);
+            invalidateOrgCache(orgId, ORG_CACHE_KEYS.ORG_MISSIONS_MAP);
+            invalidateOrgCache(orgId, missionDetailCacheKey(missionId));
+        }
+
+        missionEditing = false;
+        invalidateAdminCache(missionAdminDetailKey());
+        invalidateAdminCache(ADMIN_CACHE_KEYS.MISSIONS);
+        await loadMission({ force: true });
+        await adminAlert("Mission details were saved.", { title: "Saved" });
+    } catch (error) {
+        console.error("[ERROR] saveMissionEdits:", error);
+        await adminAlert(
+            error?.message || "Could not save mission details.",
+            { title: "Save failed" }
+        );
+        if (button) button.disabled = false;
     }
 }
 
@@ -664,7 +1005,8 @@ async function approveMission() {
         invalidateOrgCache(submissionData.orgId, ORG_CACHE_KEYS.ORG_MISSIONS_MAP);
         invalidateOrgCache(submissionData.orgId, missionDetailCacheKey(missionId));
 
-        await loadMission();
+        missionEditing = false;
+        await loadMission({ force: true });
         openOverlay("missionApproveSuccessModal");
     } catch (error) {
         console.error(error);
@@ -740,7 +1082,8 @@ async function confirmReject() {
         invalidateAdminCache(ADMIN_CACHE_KEYS.MISSIONS);
         invalidateAdminCache(ADMIN_CACHE_KEYS.DASHBOARD_STATS);
 
-        await loadMission();
+        missionEditing = false;
+        await loadMission({ force: true });
     } catch (error) {
         console.error(error);
         await adminAlert("Error rejecting mission. Please try again.", {
@@ -776,5 +1119,6 @@ onAuthStateChanged(auth, async (user) => {
     const sidebar = document.getElementById("adminEmailSidebar");
     if (topbar) topbar.textContent = email;
     if (sidebar) sidebar.textContent = email;
+    await loadPlatformConfig();
     await loadMission();
 });

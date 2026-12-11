@@ -2759,10 +2759,23 @@ function setMissionPageNav(backHref, topActionsHtml = "") {
   }
 }
 
+function isMissionVerifiedForEdit(mission) {
+  const status = String(mission?.status || "").toLowerCase();
+  const workflow = String(mission?.workflowStatus || "").toLowerCase();
+  if (workflow === "approved") return true;
+  return ["open", "ongoing", "approved", "completed", "published"].includes(
+    status
+  );
+}
+
 function isMissionReadOnly(mission, inHistory) {
   if (inHistory) return true;
   const status = (mission?.status || "").toLowerCase();
-  return ["completed", "history", "closed"].includes(status);
+  if (["completed", "history", "closed", "rejected"].includes(status)) {
+    return true;
+  }
+  // Once admin-verified / published, mission details are locked.
+  return isMissionVerifiedForEdit(mission);
 }
 
 function renderOwnerFooterActions(isOwner, editUrl, inHistory, mission = null) {

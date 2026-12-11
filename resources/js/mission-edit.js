@@ -32,6 +32,16 @@ import {
 let selectedMissionImageFile = null;
 let removeMissionImage = false;
 
+/** Verified / published missions cannot be edited by the organization. */
+function isMissionLockedAfterVerification(mission) {
+  const status = String(mission?.status || "").toLowerCase();
+  const workflow = String(mission?.workflowStatus || "").toLowerCase();
+  if (workflow === "approved") return true;
+  return ["open", "ongoing", "approved", "completed", "published", "rejected"].includes(
+    status
+  );
+}
+
 /** @type {Array<{ kind: "existing", name: string, size?: number, type?: string, url?: string, publicId?: string, format?: string, resourceType?: string, uploadedAt?: string } | { kind: "file", file: File }>} */
 let missionDocuments = [];
 
@@ -485,6 +495,15 @@ onAuthStateChanged(auth, async (user) => {
     const mission = docSnap.data();
     console.log("[INFO] Mission data loaded:", mission);
 
+    if (isMissionLockedAfterVerification(mission) || docRef === historyDocRef) {
+      await orgAlert(
+        "This mission has already been verified and can no longer be edited.",
+        { title: "Editing locked" }
+      );
+      window.location.href = `/missions/details?id=${encodeURIComponent(missionId)}`;
+      return;
+    }
+
     const missionName = mission.missionName || mission.name || "";
     wireEditPageChrome(missionId, missionName);
 
@@ -614,6 +633,23 @@ onAuthStateChanged(auth, async (user) => {
   // Save changes
   document.getElementById("editMissionForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+
+    try {
+      const latestSnap = await getDoc(docRef);
+      if (
+        !latestSnap.exists() ||
+        isMissionLockedAfterVerification(latestSnap.data())
+      ) {
+        await orgAlert(
+          "This mission has already been verified and can no longer be edited.",
+          { title: "Editing locked" }
+        );
+        window.location.href = `/missions/details?id=${encodeURIComponent(missionId)}`;
+        return;
+      }
+    } catch (lockErr) {
+      console.warn("[WARN] Could not re-check mission lock:", lockErr);
+    }
 
     const latVal = parseFloat(document.getElementById("latitude").value);
     const lngVal = parseFloat(document.getElementById("longitude").value);

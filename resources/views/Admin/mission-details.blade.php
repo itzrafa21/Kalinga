@@ -368,7 +368,53 @@
       border: none;
     }
     .org-action--verify:hover { background: #15803d; }
+    .org-action--edit {
+      background: #166534;
+      color: #fff;
+      border: none;
+    }
+    .org-action--edit:hover { background: #14532d; }
+    .org-action--save {
+      background: #16a34a;
+      color: #fff;
+      border: none;
+    }
+    .org-action--save:hover { background: #15803d; }
+    .org-action--ghost {
+      background: #fff;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+    }
+    .org-action--ghost:hover { background: #f8fafc; }
     .org-action:disabled { opacity: 0.6; cursor: not-allowed; }
+    .org-edit-input {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 0.55rem 0.7rem;
+      font: inherit;
+      color: #0f172a;
+      background: #fff;
+    }
+    .org-edit-input:focus {
+      outline: none;
+      border-color: #86efac;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.15);
+    }
+    textarea.org-edit-input { resize: vertical; min-height: 5rem; }
+    .org-edit-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-weight: 500;
+      color: #334155;
+    }
+    .org-edit-hint {
+      display: block;
+      margin-top: 0.35rem;
+      font-size: 12px;
+      color: #64748b;
+    }
 
     .reject-modal-overlay,
     .success-modal-overlay {
