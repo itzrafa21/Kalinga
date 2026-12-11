@@ -1132,11 +1132,11 @@
                                         <div class="mission-attendance-geofence__group-fields mission-attendance-geofence__group-fields--two">
                                             <div class="mission-attendance-geofence__field">
                                                 <label for="checkOutMinutesBefore">Minutes before end</label>
-                                                <input type="number" class="form-control" id="checkOutMinutesBefore" name="checkOutMinutesBefore" min="0" max="180" step="1" value="15" required>
+                                                <input type="number" class="form-control" id="checkOutMinutesBefore" name="checkOutMinutesBefore" min="15" max="180" step="1" value="15" required>
                                             </div>
                                             <div class="mission-attendance-geofence__field">
                                                 <label for="checkOutMinutesAfter">Minutes after end</label>
-                                                <input type="number" class="form-control" id="checkOutMinutesAfter" name="checkOutMinutesAfter" min="0" max="180" step="1" value="15" required>
+                                                <input type="number" class="form-control" id="checkOutMinutesAfter" name="checkOutMinutesAfter" min="15" max="180" step="1" value="15" required>
                                             </div>
                                         </div>
                                     </div>
