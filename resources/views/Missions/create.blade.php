@@ -1027,20 +1027,20 @@
                                     id="coverageRadiusMeters"
                                     name="coverageRadiusMeters"
                                     min="50"
-                                    max="5000"
+                                    max="3000"
                                     step="50"
-                                    value="500"
+                                    value="200"
                                     required
                                     aria-valuemin="50"
-                                    aria-valuemax="5000"
-                                    aria-valuenow="500"
+                                    aria-valuemax="3000"
+                                    aria-valuenow="200"
                                     aria-describedby="coverageRadiusValue"
                                 >
-                                <span class="mission-coverage-radius__value" id="coverageRadiusValue">500 m</span>
+                                <span class="mission-coverage-radius__value" id="coverageRadiusValue">200 m</span>
                             </div>
                             <div class="mission-coverage-radius__scale" aria-hidden="true">
                                 <span>50 m</span>
-                                <span>5 km</span>
+                                <span>3 km</span>
                             </div>
                         </div>
                     </div>

@@ -482,8 +482,8 @@ onAuthStateChanged(auth, async (user) => {
       const storedRadius = Number(mission.coverageRadiusMeters);
       const clamped =
         Number.isFinite(storedRadius) && storedRadius > 0
-          ? Math.min(5000, Math.max(50, Math.round(storedRadius)))
-          : 500;
+          ? Math.min(3000, Math.max(50, Math.round(storedRadius)))
+          : 200;
       coverageRadiusEl.value = String(clamped);
       coverageRadiusEl.setAttribute("aria-valuenow", String(clamped));
       const valueEl = document.getElementById("coverageRadiusValue");
@@ -513,7 +513,7 @@ onAuthStateChanged(auth, async (user) => {
       window.restoreMissionMapPin();
     } else if (typeof window.setMissionCoverageRadiusMeters === "function") {
       window.setMissionCoverageRadiusMeters(
-        document.getElementById("coverageRadiusMeters")?.value || 500
+        document.getElementById("coverageRadiusMeters")?.value || 200
       );
     }
 
@@ -555,10 +555,10 @@ onAuthStateChanged(auth, async (user) => {
     if (
       !Number.isFinite(coverageRadiusRaw) ||
       coverageRadiusRaw < 50 ||
-      coverageRadiusRaw > 5000
+      coverageRadiusRaw > 3000
     ) {
       await orgAlert(
-        "Set a coverage radius between 50 and 5,000 meters.",
+        "Set a coverage radius between 50 and 3,000 meters.",
         { title: "Coverage radius required" }
       );
       document.getElementById("coverageRadiusMeters")?.focus();

@@ -90,7 +90,7 @@ function saveCreateFormDraft() {
         latitude: document.getElementById("latitude")?.value || "",
         longitude: document.getElementById("longitude")?.value || "",
         coverageRadiusMeters:
-            document.getElementById("coverageRadiusMeters")?.value || "500",
+            document.getElementById("coverageRadiusMeters")?.value || "200",
         image: image && image.length < 1500000 ? image : "",
     };
     const hasContent = draft.name || draft.description || draft.date || draft.location || draft.volunteers;
@@ -155,8 +155,8 @@ function restoreCreateFormDraft() {
         const radius = Number(draft.coverageRadiusMeters);
         const clamped =
             Number.isFinite(radius) && radius > 0
-                ? Math.min(5000, Math.max(50, Math.round(radius)))
-                : 500;
+                ? Math.min(3000, Math.max(50, Math.round(radius)))
+                : 200;
         coverageRadius.value = String(clamped);
         const valueEl = document.getElementById("coverageRadiusValue");
         if (valueEl) {
@@ -512,10 +512,10 @@ function initializeFormSubmission() {
             if (
                 !Number.isFinite(coverageRadiusRaw) ||
                 coverageRadiusRaw < 50 ||
-                coverageRadiusRaw > 5000
+                coverageRadiusRaw > 3000
             ) {
                 await orgAlert(
-                    "Set a coverage radius between 50 and 5,000 meters.",
+                    "Set a coverage radius between 50 and 3,000 meters.",
                     { title: "Coverage radius required" }
                 );
                 document.getElementById("coverageRadiusMeters")?.focus();

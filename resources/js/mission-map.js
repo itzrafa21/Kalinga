@@ -364,9 +364,9 @@ function ensureMapWrapWithHint(mapContainer) {
     return wrap;
 }
 
-const DEFAULT_COVERAGE_RADIUS_METERS = 500;
+const DEFAULT_COVERAGE_RADIUS_METERS = 200;
 const MIN_COVERAGE_RADIUS_METERS = 50;
-const MAX_COVERAGE_RADIUS_METERS = 5000;
+const MAX_COVERAGE_RADIUS_METERS = 3000;
 const COVERAGE_SOURCE_ID = "mission-coverage-radius";
 const COVERAGE_FILL_ID = "mission-coverage-radius-fill";
 const COVERAGE_LINE_ID = "mission-coverage-radius-line";
