@@ -1149,13 +1149,14 @@
                     <div class="form-block" aria-labelledby="section-image">
                         <h2 class="form-block-title" id="section-image">
                             <i class="bi bi-image" aria-hidden="true"></i> Upload poster
+                            <span class="mission-required-mark" aria-hidden="true">*</span>
                         </h2>
                         <div class="mission-image-container" id="missionImageContainer">
                             <div class="mission-image-preview" id="missionImagePreview">
                                 <span id="missionImagePlaceholder"><i class="bi bi-camera"></i></span>
                             </div>
                             <div class="mission-image-actions">
-                                <input type="file" id="missionImageInput" accept="image/*" hidden>
+                                <input type="file" id="missionImageInput" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif" hidden>
                                 <button type="button" class="btn btn-outline-success" onclick="document.getElementById('missionImageInput').click()">
                                     <i class="bi bi-upload"></i> Upload image
                                 </button>
@@ -1163,7 +1164,7 @@
                                     <i class="bi bi-trash"></i> Remove
                                 </button>
                             </div>
-                            <p class="mission-image-hint">Supported formats: JPG, PNG, WebP, GIF. Maximum 10MB.</p>
+                            <p class="mission-image-hint">Required. Supported formats: JPG, PNG, WebP, GIF. Maximum 10MB.</p>
                             <p class="mission-image-error" id="missionImageError" role="alert"></p>
                         </div>
                     </div>

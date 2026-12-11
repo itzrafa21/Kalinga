@@ -45,6 +45,13 @@ let selectedMissionDocuments = [];
 
 const MISSION_DOC_MAX_BYTES = 50 * 1024 * 1024;
 const MISSION_POSTER_MAX_BYTES = 10 * 1024 * 1024;
+const MISSION_POSTER_ACCEPT_EXT = new Set(["jpg", "jpeg", "png", "webp", "gif"]);
+const MISSION_POSTER_ACCEPT_MIME = new Set([
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/gif",
+]);
 const MISSION_DOC_ACCEPT_EXT = new Set([
     "pdf",
     "doc",
@@ -724,6 +731,25 @@ if (selectedMissionDocuments.length === 0) {
     return;
 }
 
+if (!selectedMissionImageFile && !restoredMissionImageDataUrl) {
+    showMissionImageError("Please upload a mission poster before submitting.");
+    document.getElementById("missionImageContainer")?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+    });
+    document.getElementById("missionImageInput")?.focus();
+    return;
+}
+
+if (selectedMissionImageFile && !isAcceptedMissionPoster(selectedMissionImageFile)) {
+    showMissionImageError("Poster must be JPG, PNG, WebP, or GIF.");
+    document.getElementById("missionImageContainer")?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+    });
+    return;
+}
+
 if (selectedMissionImageFile && selectedMissionImageFile.size > MISSION_POSTER_MAX_BYTES) {
     showMissionImageError(
         `Poster image exceeds the 10MB limit (selected: ${formatFileSize(selectedMissionImageFile.size)}). Please choose an image 10MB or smaller.`
@@ -1070,6 +1096,15 @@ function showMissionImageError(message) {
     el.classList.add("is-visible");
 }
 
+function isAcceptedMissionPoster(file) {
+    if (!file) return false;
+    if (file.type && MISSION_POSTER_ACCEPT_MIME.has(file.type)) return true;
+    const name = String(file.name || "");
+    const dot = name.lastIndexOf(".");
+    if (dot < 0) return false;
+    return MISSION_POSTER_ACCEPT_EXT.has(name.slice(dot + 1).toLowerCase());
+}
+
 // Initialize image upload functionality
 function initializeImageUpload() {
     const missionImageInput = document.getElementById("missionImageInput");
@@ -1082,8 +1117,8 @@ function initializeImageUpload() {
             const file = e.target.files[0];
             if (!file) return;
 
-            if (!file.type || !file.type.startsWith("image/")) {
-                showMissionImageError("Please select a valid image file.");
+            if (!isAcceptedMissionPoster(file)) {
+                showMissionImageError("Poster must be JPG, PNG, WebP, or GIF.");
                 missionImageInput.value = "";
                 return;
             }
