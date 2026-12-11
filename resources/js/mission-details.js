@@ -180,6 +180,50 @@ function formatCoverageRadiusLabel(mission) {
   return `Coverage: ${Math.round(meters)} m`;
 }
 
+function resolveAttendanceGeofenceRules(mission = {}) {
+  const clamp = (raw, fallback, min, max) => {
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, Math.round(n)));
+  };
+  return {
+    checkInRadiusMeters: clamp(mission.checkInRadiusMeters, 50, 10, 3000),
+    checkOutRadiusMeters: clamp(mission.checkOutRadiusMeters, 50, 10, 3000),
+    checkOutMinutesBefore: clamp(mission.checkOutMinutesBefore, 15, 0, 180),
+    checkOutMinutesAfter: clamp(mission.checkOutMinutesAfter, 15, 0, 180),
+  };
+}
+
+function formatAttendanceGeofenceSummary(mission) {
+  const rules = resolveAttendanceGeofenceRules(mission);
+  return {
+    checkIn: `Within ${rules.checkInRadiusMeters} m of the mission pin`,
+    checkOutRadius: `Within ${rules.checkOutRadiusMeters} m of the mission pin`,
+    checkOutWindow: `From ${rules.checkOutMinutesBefore} min before to ${rules.checkOutMinutesAfter} min after mission end`,
+  };
+}
+
+function renderAttendanceRulesCard(mission) {
+  const rules = formatAttendanceGeofenceSummary(mission);
+  return `
+    <section class="md-card md-attendance-rules-card">
+      <div class="md-card-head">
+        <span class="md-sec-label--title">Attendance rules</span>
+      </div>
+      <div class="md-attendance-rules-grid">
+        <div class="md-attendance-rule">
+          <div class="md-attendance-rule__label">Check-in</div>
+          <div class="md-attendance-rule__val">${escapeHtml(rules.checkIn)}</div>
+        </div>
+        <div class="md-attendance-rule">
+          <div class="md-attendance-rule__label">Check-out</div>
+          <div class="md-attendance-rule__val">${escapeHtml(rules.checkOutRadius)}</div>
+          <div class="md-attendance-rule__sub">${escapeHtml(rules.checkOutWindow)}</div>
+        </div>
+      </div>
+    </section>`;
+}
+
 function splitLocation(mission) {
   const raw = (mission.location || "").trim();
   const coverage = formatCoverageRadiusLabel(mission);
@@ -1661,30 +1705,13 @@ function rosterRowHtml(v, mission, missionPoints, durationHours, isOwner, slotIn
 
   const timeInLabel = formatAttendanceClockTime(v.timeInAt);
   const timeOutLabel = formatAttendanceClockTime(v.timeOutAt);
-  const timeInGate = getTimeInAvailability(mission);
   let attendanceInner = "";
-  if (hasTimedIn && hasTimedOut) {
+  if (hasTimedIn || hasTimedOut) {
     attendanceInner = `
-      <span class="md-attendance-time md-attendance-time--in" title="Time in">In: ${escapeHtml(timeInLabel)}</span>
-      <span class="md-attendance-time md-attendance-time--out" title="Time out">Out: ${escapeHtml(timeOutLabel)}</span>`;
-  } else if (hasTimedIn) {
-    attendanceInner = `
-      <span class="md-attendance-time md-attendance-time--in" title="Time in">In: ${escapeHtml(timeInLabel)}</span>
-      <button type="button" class="md-btn md-btn-solid-r md-btn-xs md-roster-time-out-btn" data-app-id="${escapeHtml(v.id)}" data-user-id="${escapeHtml(v.userId || "")}">
-        Time Out
-      </button>`;
+      <span class="md-attendance-time md-attendance-time--in" title="Time in">In: ${escapeHtml(hasTimedIn ? timeInLabel : "—")}</span>
+      <span class="md-attendance-time md-attendance-time--out" title="Time out">Out: ${escapeHtml(hasTimedOut ? timeOutLabel : "—")}</span>`;
   } else {
-    const timeInDisabled = !timeInGate.canTimeIn;
-    const timeInTitle = timeInDisabled
-      ? timeInGate.reason
-      : "Time in available from 12:00 AM on the mission start date";
-    attendanceInner = `
-      <button type="button" class="md-btn md-btn-g md-btn-xs md-roster-time-in-btn" data-app-id="${escapeHtml(v.id)}" data-user-id="${escapeHtml(v.userId || "")}"${timeInDisabled ? " disabled aria-disabled=\"true\"" : ""} title="${escapeHtml(timeInTitle)}">
-        Time In
-      </button>
-      <button type="button" class="md-btn md-btn-solid-r md-btn-xs md-roster-time-out-btn" data-app-id="${escapeHtml(v.id)}" data-user-id="${escapeHtml(v.userId || "")}" disabled title="Record time in first" aria-disabled="true">
-        Time Out
-      </button>`;
+    attendanceInner = `<span class="md-muted" title="Recorded by volunteer GPS check-in">Awaiting check-in</span>`;
   }
 
   const attendanceCell = showAttendance
@@ -2115,6 +2142,7 @@ function renderMissionFrame(
           ${documentsHtml}
         </div>
 
+        ${renderAttendanceRulesCard(mission)}
         ${announcementsHtml}
         ${rosterHtml}
       </div>
@@ -2375,9 +2403,7 @@ function bindMissionInteractions(container, mission, missionId, user, volunteers
   rosterTable.addEventListener("click", async (e) => {
     const acceptBtn = e.target.closest(".md-roster-accept-btn");
     const declineBtn = e.target.closest(".md-roster-decline-btn");
-    const timeInBtn = e.target.closest(".md-roster-time-in-btn");
-    const timeOutBtn = e.target.closest(".md-roster-time-out-btn");
-    const btn = acceptBtn || declineBtn || timeInBtn || timeOutBtn;
+    const btn = acceptBtn || declineBtn;
     if (!btn || btn.disabled) return;
 
     const roster =
@@ -2393,30 +2419,6 @@ function bindMissionInteractions(container, mission, missionId, user, volunteers
       return;
     }
 
-    if (timeInBtn || timeOutBtn) {
-      const action = timeInBtn ? "time-in" : "time-out";
-      btn.disabled = true;
-      try {
-        await updateVolunteerAttendance(volunteer, missionId, action);
-        invalidateOrgCache(
-          auth.currentUser?.uid,
-          missionDetailCacheKey(missionId)
-        );
-        await refreshMissionDetails({ refresh: true, background: true });
-      } catch (err) {
-        console.error(err);
-        alert(
-          err?.message === "Application record not found"
-            ? "Application record not found. Refresh the page and try again."
-            : err?.message ||
-                (action === "time-in"
-                  ? "Could not record time in."
-                  : "Could not record time out.")
-        );
-        btn.disabled = false;
-      }
-      return;
-    }
 
     if (declineBtn) {
       openRejectModal(volunteer);

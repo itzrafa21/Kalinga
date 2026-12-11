@@ -282,6 +282,71 @@
             color: #94a3b8;
         }
 
+        .mission-attendance-geofence {
+            margin-top: 0.85rem;
+            padding: 0.85rem 1rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            background: #f8fafc;
+        }
+        .mission-attendance-geofence__title {
+            margin: 0 0 0.2rem;
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: #14532d;
+        }
+        .mission-attendance-geofence__help {
+            margin: 0 0 0.75rem;
+            font-size: 0.8rem;
+            color: #64748b;
+        }
+        .mission-attendance-geofence__groups {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.85rem;
+        }
+        @media (max-width: 720px) {
+            .mission-attendance-geofence__groups {
+                grid-template-columns: 1fr;
+            }
+        }
+        .mission-attendance-geofence__group {
+            padding: 0.75rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            background: #fff;
+        }
+        .mission-attendance-geofence__group-title {
+            margin: 0 0 0.55rem;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: #14532d;
+        }
+        .mission-attendance-geofence__group-fields {
+            display: grid;
+            gap: 0.55rem;
+        }
+        .mission-attendance-geofence__group-fields--two {
+            grid-template-columns: 1fr 1fr;
+            gap: 0.55rem;
+        }
+        .mission-attendance-geofence__field label {
+            display: block;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 0.25rem;
+        }
+        .mission-attendance-geofence__field .form-control {
+            max-width: 100%;
+        }
+        .mission-attendance-geofence__preview {
+            margin: 0.55rem 0 0;
+            font-size: 0.78rem;
+            color: #64748b;
+            line-height: 1.4;
+        }
+
         .map-pin-hint {
             position: absolute;
             top: 12px;
@@ -1043,6 +1108,42 @@
                                 <span>3 km</span>
                             </div>
                         </div>
+                        <div class="mission-attendance-geofence" aria-labelledby="attendanceGeofenceTitle">
+                            <h3 class="mission-attendance-geofence__title" id="attendanceGeofenceTitle">Attendance rules</h3>
+                            <p class="mission-attendance-geofence__help">GPS check-in and check-out rules for volunteers. Separate from map coverage radius.</p>
+                            <div class="mission-attendance-geofence__groups">
+                                <div class="mission-attendance-geofence__group">
+                                    <h4 class="mission-attendance-geofence__group-title">Check-in</h4>
+                                    <div class="mission-attendance-geofence__group-fields">
+                                        <div class="mission-attendance-geofence__field">
+                                            <label for="checkInRadiusMeters">Radius (meters)</label>
+                                            <input type="number" class="form-control" id="checkInRadiusMeters" name="checkInRadiusMeters" min="10" max="3000" step="1" value="50" required>
+                                        </div>
+                                    </div>
+                                    <p class="mission-attendance-geofence__preview" id="checkInRadiusPreview">Volunteers can check in within 50 m of the pin.</p>
+                                </div>
+                                <div class="mission-attendance-geofence__group">
+                                    <h4 class="mission-attendance-geofence__group-title">Check-out</h4>
+                                    <div class="mission-attendance-geofence__group-fields">
+                                        <div class="mission-attendance-geofence__field">
+                                            <label for="checkOutRadiusMeters">Radius (meters)</label>
+                                            <input type="number" class="form-control" id="checkOutRadiusMeters" name="checkOutRadiusMeters" min="10" max="3000" step="1" value="50" required>
+                                        </div>
+                                        <div class="mission-attendance-geofence__group-fields mission-attendance-geofence__group-fields--two">
+                                            <div class="mission-attendance-geofence__field">
+                                                <label for="checkOutMinutesBefore">Minutes before end</label>
+                                                <input type="number" class="form-control" id="checkOutMinutesBefore" name="checkOutMinutesBefore" min="0" max="180" step="1" value="15" required>
+                                            </div>
+                                            <div class="mission-attendance-geofence__field">
+                                                <label for="checkOutMinutesAfter">Minutes after end</label>
+                                                <input type="number" class="form-control" id="checkOutMinutesAfter" name="checkOutMinutesAfter" min="0" max="180" step="1" value="15" required>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <p class="mission-attendance-geofence__preview" id="checkOutRulesPreview">Volunteers can check out within 50 m, from 15 min before to 15 min after mission end.</p>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="form-block" aria-labelledby="section-image">
@@ -1104,7 +1205,7 @@
 <script>
   (function () {
     const FORM_KEY = "kalinga-create-mission-form";
-    const fields = ["name", "description", "type", "date", "end_date", "start_time", "end_time", "volunteers", "linkedCampaignId", "locationSearch", "location", "latitude", "longitude", "coverageRadiusMeters"];
+    const fields = ["name", "description", "type", "date", "end_date", "start_time", "end_time", "volunteers", "linkedCampaignId", "locationSearch", "location", "latitude", "longitude", "coverageRadiusMeters", "checkInRadiusMeters", "checkOutRadiusMeters", "checkOutMinutesBefore", "checkOutMinutesAfter"];
 
     function collectForm() {
       const data = {};

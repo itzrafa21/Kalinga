@@ -365,6 +365,34 @@
       gap: 0.75rem;
       margin-bottom: 0.85rem;
     }
+    .md-attendance-rules-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.85rem 1.25rem;
+    }
+    @media (max-width: 640px) {
+      .md-attendance-rules-grid { grid-template-columns: 1fr; }
+    }
+    .md-attendance-rule__label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #64748b;
+      margin-bottom: 0.25rem;
+    }
+    .md-attendance-rule__val {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #14532d;
+      line-height: 1.35;
+    }
+    .md-attendance-rule__sub {
+      margin-top: 0.2rem;
+      font-size: 0.82rem;
+      color: #64748b;
+      line-height: 1.35;
+    }
     .md-sec-label,
     .md-sec-label--title {
       font-size: 0.95rem;

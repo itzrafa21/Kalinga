@@ -50,6 +50,42 @@ function fileExtension(name) {
   return parts.length > 1 ? parts.pop().toLowerCase() : "";
 }
 
+function readAttendancePreviewNumber(id, fallback) {
+  const n = Number(document.getElementById(id)?.value);
+  return Number.isFinite(n) ? Math.round(n) : fallback;
+}
+
+function updateAttendanceGeofencePreview() {
+  const checkInPreview = document.getElementById("checkInRadiusPreview");
+  const checkOutPreview = document.getElementById("checkOutRulesPreview");
+  const checkInM = readAttendancePreviewNumber("checkInRadiusMeters", 50);
+  const checkOutM = readAttendancePreviewNumber("checkOutRadiusMeters", 50);
+  const before = readAttendancePreviewNumber("checkOutMinutesBefore", 15);
+  const after = readAttendancePreviewNumber("checkOutMinutesAfter", 15);
+  if (checkInPreview) {
+    checkInPreview.textContent = `Volunteers can check in within ${checkInM} m of the pin.`;
+  }
+  if (checkOutPreview) {
+    checkOutPreview.textContent = `Volunteers can check out within ${checkOutM} m, from ${before} min before to ${after} min after mission end.`;
+  }
+}
+
+function wireAttendanceGeofencePreview() {
+  const ids = [
+    "checkInRadiusMeters",
+    "checkOutRadiusMeters",
+    "checkOutMinutesBefore",
+    "checkOutMinutesAfter",
+  ];
+  ids.forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el || el.dataset.previewWired === "1") return;
+    el.dataset.previewWired = "1";
+    el.addEventListener("input", updateAttendanceGeofencePreview);
+  });
+  updateAttendanceGeofencePreview();
+}
+
 function formatFileSize(bytes) {
   const size = Number(bytes) || 0;
   if (size <= 0) return "";
@@ -497,6 +533,45 @@ onAuthStateChanged(auth, async (user) => {
       }
     }
 
+    const setAttendanceField = (id, raw, fallback, min, max) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const n = Number(raw);
+      const clamped =
+        Number.isFinite(n) && n >= min
+          ? Math.min(max, Math.max(min, Math.round(n)))
+          : fallback;
+      el.value = String(clamped);
+    };
+    setAttendanceField(
+      "checkInRadiusMeters",
+      mission.checkInRadiusMeters,
+      50,
+      10,
+      3000
+    );
+    setAttendanceField(
+      "checkOutRadiusMeters",
+      mission.checkOutRadiusMeters,
+      50,
+      10,
+      3000
+    );
+    setAttendanceField(
+      "checkOutMinutesBefore",
+      mission.checkOutMinutesBefore,
+      15,
+      0,
+      180
+    );
+    setAttendanceField(
+      "checkOutMinutesAfter",
+      mission.checkOutMinutesAfter,
+      15,
+      0,
+      180
+    );
+
     const autoAcceptEl = document.getElementById("autoAcceptVolunteers");
     if (autoAcceptEl) {
         autoAcceptEl.checked = mission.autoAcceptVolunteers === true;
@@ -524,6 +599,7 @@ onAuthStateChanged(auth, async (user) => {
     loadExistingMissionDocuments(mission);
 
     initializePointsPreview();
+    wireAttendanceGeofencePreview();
 
     //  Removed status field access since it was removed from HTML
     // document.getElementById("status").value = mission.status || "Open";
@@ -565,6 +641,59 @@ onAuthStateChanged(auth, async (user) => {
       return;
     }
     const coverageRadiusMeters = Math.round(coverageRadiusRaw);
+
+    const checkInRadiusRaw = Number(
+      document.getElementById("checkInRadiusMeters")?.value
+    );
+    const checkOutRadiusRaw = Number(
+      document.getElementById("checkOutRadiusMeters")?.value
+    );
+    const checkOutBeforeRaw = Number(
+      document.getElementById("checkOutMinutesBefore")?.value
+    );
+    const checkOutAfterRaw = Number(
+      document.getElementById("checkOutMinutesAfter")?.value
+    );
+    if (
+      !Number.isFinite(checkInRadiusRaw) ||
+      checkInRadiusRaw < 10 ||
+      checkInRadiusRaw > 3000
+    ) {
+      await orgAlert("Set check-in radius between 10 and 3,000 meters.", {
+        title: "Attendance geofence",
+      });
+      document.getElementById("checkInRadiusMeters")?.focus();
+      return;
+    }
+    if (
+      !Number.isFinite(checkOutRadiusRaw) ||
+      checkOutRadiusRaw < 10 ||
+      checkOutRadiusRaw > 3000
+    ) {
+      await orgAlert("Set check-out radius between 10 and 3,000 meters.", {
+        title: "Attendance geofence",
+      });
+      document.getElementById("checkOutRadiusMeters")?.focus();
+      return;
+    }
+    if (
+      !Number.isFinite(checkOutBeforeRaw) ||
+      checkOutBeforeRaw < 0 ||
+      checkOutBeforeRaw > 180 ||
+      !Number.isFinite(checkOutAfterRaw) ||
+      checkOutAfterRaw < 0 ||
+      checkOutAfterRaw > 180
+    ) {
+      await orgAlert("Set check-out window minutes between 0 and 180.", {
+        title: "Attendance geofence",
+      });
+      document.getElementById("checkOutMinutesBefore")?.focus();
+      return;
+    }
+    const checkInRadiusMeters = Math.round(checkInRadiusRaw);
+    const checkOutRadiusMeters = Math.round(checkOutRadiusRaw);
+    const checkOutMinutesBefore = Math.round(checkOutBeforeRaw);
+    const checkOutMinutesAfter = Math.round(checkOutAfterRaw);
 
     const locationLabel =
       document.getElementById("location").value?.trim() ||
@@ -621,6 +750,10 @@ onAuthStateChanged(auth, async (user) => {
       latitude: latVal,
       longitude: lngVal,
       coverageRadiusMeters,
+      checkInRadiusMeters,
+      checkOutRadiusMeters,
+      checkOutMinutesBefore,
+      checkOutMinutesAfter,
       volunteers: document.getElementById("volunteers").value,
       autoAcceptVolunteers:
         document.getElementById("autoAcceptVolunteers")?.checked === true,
