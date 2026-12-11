@@ -48,15 +48,6 @@ Route::get('/organization/volunteers', function () {
 Route::get('/donation', function () {
     return view('organization.donation');
 });
-Route::get('/donation/settlements', function () {
-    return view('organization.settlements');
-});
-Route::get('/donation/settlements/request', function () {
-    return view('organization.settlement-request');
-});
-Route::get('/donation/settlements/{settlementId}', function (string $settlementId) {
-    return view('organization.settlement-detail', ['settlementId' => $settlementId]);
-})->where('settlementId', '[^/]+');
 Route::get('/donation/campaigns/create', function () {
     return view('organization.campaign-form');
 });
