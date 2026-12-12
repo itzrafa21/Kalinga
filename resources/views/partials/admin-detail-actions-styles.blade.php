@@ -104,18 +104,24 @@
   body.admin-app .org-status-badge.ongoing,
   body.admin-app .org-status-badge.in_progress,
   body.admin-app .org-status-badge.upcoming,
-  body.admin-app .org-status-badge.scheduled,
-  body.admin-app .vol-status-badge.active {
+  body.admin-app .org-status-badge.scheduled {
     background: #DBEAFE;
     color: #1E40AF;
   }
   body.admin-app .org-status-badge.verified,
   body.admin-app .org-status-badge.published,
   body.admin-app .org-status-badge.completed,
-  body.admin-app .org-status-badge.done,
-  body.admin-app .vol-status-badge.top-performer {
+  body.admin-app .org-status-badge.done {
     background: #D1FAE5;
     color: #065F46;
+  }
+  body.admin-app .vol-status-badge.active {
+    background: #D1FAE5;
+    color: #065F46;
+  }
+  body.admin-app .vol-status-badge.top-performer {
+    background: #DBEAFE;
+    color: #1E40AF;
   }
   body.admin-app .org-status-badge.rejected,
   body.admin-app .org-status-badge.deactivated,

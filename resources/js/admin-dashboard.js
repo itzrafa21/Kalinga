@@ -1123,6 +1123,18 @@ const adminCreatedAtSortDir = {
 /** @type {"createdAt"|"date"} */
 let adminMissionsSortField = "createdAt";
 let adminMissionDateSortDir = "desc";
+/** @type {"createdAt"|"missionsJoined"|"hoursVolunteered"} */
+let adminVolunteersSortField = "createdAt";
+let adminVolunteerMissionsSortDir = "desc";
+let adminVolunteerHoursSortDir = "desc";
+
+function compareAdminNumber(aVal, bVal, dir = "desc") {
+    const a = Number(aVal);
+    const b = Number(bVal);
+    const aN = Number.isFinite(a) ? a : 0;
+    const bN = Number.isFinite(b) ? b : 0;
+    return dir === "asc" ? aN - bN : bN - aN;
+}
 
 function adminTableAlreadyPainted(tbodyId) {
     const html = document.getElementById(tbodyId)?.innerHTML || "";
@@ -1142,6 +1154,9 @@ function isDefaultAdminTableView(searchId, filterId, sortKey) {
         return false;
     }
     if (sortKey === "missions" && adminMissionsSortField !== "createdAt") {
+        return false;
+    }
+    if (sortKey === "volunteers" && adminVolunteersSortField !== "createdAt") {
         return false;
     }
     return true;
@@ -2159,13 +2174,27 @@ function renderVolunteersTable(volunteers) {
         return;
     }
 
-    const sortedVolunteers = [...volunteers].sort((a, b) =>
-        compareCreatedAtDesc(
+    const sortedVolunteers = [...volunteers].sort((a, b) => {
+        if (adminVolunteersSortField === "missionsJoined") {
+            return compareAdminNumber(
+                a.missionsJoined,
+                b.missionsJoined,
+                adminVolunteerMissionsSortDir
+            );
+        }
+        if (adminVolunteersSortField === "hoursVolunteered") {
+            return compareAdminNumber(
+                a.hoursVolunteered,
+                b.hoursVolunteered,
+                adminVolunteerHoursSortDir
+            );
+        }
+        return compareCreatedAtDesc(
             a.createdAt || a.registeredAt || a.joinedAt,
             b.createdAt || b.registeredAt || b.joinedAt,
             adminCreatedAtSortDir.volunteers
-        )
-    );
+        );
+    });
     tbody.innerHTML = sortedVolunteers
         .map((volunteer) => {
             const status = deriveVolunteerStatus(volunteer);
@@ -2182,8 +2211,8 @@ function renderVolunteersTable(volunteers) {
             <td class="text-nowrap">${renderAdminCreatedAtCell(volunteer.createdAt || volunteer.registeredAt || volunteer.joinedAt)}</td>
             <td>${escapeHtml(volunteer.name)}</td>
             <td>${escapeHtml(volunteer.email)}</td>
-            <td>${volunteer.missionsJoined}</td>
-            <td>${hoursLabel}</td>
+            <td class="text-center">${volunteer.missionsJoined}</td>
+            <td class="text-center">${hoursLabel}</td>
             <td><span class="badge ${statusClass}">${escapeHtml(status)}</span></td>
             <td class="text-nowrap">
                 <a class="btn btn-sm btn-outline-info" href="/admin/volunteers/${encodeURIComponent(volunteer.id)}" title="View volunteer">View</a>
@@ -2313,8 +2342,10 @@ function setupEventListeners() {
         else if (key === "missions") {
             adminMissionsSortField = "createdAt";
             renderAdminMissionsTable(allAdminMissions);
-        } else if (key === "volunteers") filterVolunteers();
-        else if (key === "campaigns") filterCampaigns();
+        } else if (key === "volunteers") {
+            adminVolunteersSortField = "createdAt";
+            filterVolunteers();
+        } else if (key === "campaigns") filterCampaigns();
     };
 
     document.querySelectorAll("[data-created-sort]").forEach((th) => {
@@ -2332,6 +2363,28 @@ function setupEventListeners() {
         onSort: () => {
             adminMissionsSortField = "date";
             renderAdminMissionsTable(allAdminMissions);
+        },
+    });
+
+    wireDateSortHeader(document.getElementById("adminVolunteerMissionsSortHeader"), {
+        getDir: () => adminVolunteerMissionsSortDir,
+        setDir: (d) => {
+            adminVolunteerMissionsSortDir = d === "desc" ? "desc" : "asc";
+        },
+        onSort: () => {
+            adminVolunteersSortField = "missionsJoined";
+            filterVolunteers();
+        },
+    });
+
+    wireDateSortHeader(document.getElementById("adminVolunteerHoursSortHeader"), {
+        getDir: () => adminVolunteerHoursSortDir,
+        setDir: (d) => {
+            adminVolunteerHoursSortDir = d === "desc" ? "desc" : "asc";
+        },
+        onSort: () => {
+            adminVolunteersSortField = "hoursVolunteered";
+            filterVolunteers();
         },
     });
 

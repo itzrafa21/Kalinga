@@ -422,17 +422,23 @@
   background: #FEF3C7 !important;
   color: #92400E !important;
 }
-.admin-mission-status--open,
-.admin-volunteer-status--active {
+.admin-mission-status--open {
   background: #DBEAFE !important;
   color: #1E40AF !important;
 }
 .admin-mission-status--completed,
 .admin-org-status--verified,
-.admin-campaign-status--published,
-.admin-volunteer-status--top {
+.admin-campaign-status--published {
   background: #D1FAE5 !important;
   color: #065F46 !important;
+}
+.admin-volunteer-status--active {
+  background: #D1FAE5 !important;
+  color: #065F46 !important;
+}
+.admin-volunteer-status--top {
+  background: #DBEAFE !important;
+  color: #1E40AF !important;
 }
 .admin-mission-status--rejected,
 .admin-org-status--rejected,
@@ -909,6 +915,38 @@
     .search-box, .filter-dropdown {
       border-radius: 8px; border: 1px solid #e5e7eb; padding: 7px 12px; font-size: 12px;
     }
+    .search-box {
+      min-width: 280px;
+      width: 380px;
+      flex: 0 0 auto;
+    }
+    .admin-filter-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      flex: 0 0 auto;
+    }
+    select.form-select.filter-dropdown {
+      width: auto !important;
+      min-width: fit-content;
+      flex: 0 0 auto;
+      appearance: none !important;
+      -webkit-appearance: none !important;
+      -moz-appearance: none !important;
+      padding-right: 2.1rem !important;
+      background-color: #fff;
+      background-image: none !important;
+    }
+    .admin-filter-wrap .admin-filter-caret {
+      position: absolute;
+      right: 0.65rem;
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+      font-size: 12px;
+      line-height: 1;
+      color: #334155;
+    }
     /* Keep mission Date column on one line (Created At, Name, Org, Type, Date) */
     #missions-tab .table th:nth-child(5),
     #missions-tab .table td:nth-child(5) {
@@ -1203,13 +1241,16 @@
         <div class="card-header d-flex justify-content-end align-items-center">
           <div class="d-flex gap-2">
             <input type="text" class="form-control search-box" id="orgSearch" placeholder="Search organizations...">
-            <select class="form-select filter-dropdown" id="orgFilter">
-              <option value="all">All organizations</option>
-              <option value="pending">Pending approval</option>
-              <option value="verified">Verified</option>
-              <option value="rejected">Rejected</option>
-              <option value="deactivated">Deactivated</option>
-            </select>
+            <div class="admin-filter-wrap">
+              <select class="form-select filter-dropdown" id="orgFilter">
+                <option value="all">All organizations</option>
+                <option value="pending">Pending approval</option>
+                <option value="verified">Verified</option>
+                <option value="rejected">Rejected</option>
+                <option value="deactivated">Deactivated</option>
+              </select>
+              <i class="bi bi-chevron-down admin-filter-caret" aria-hidden="true"></i>
+            </div>
           </div>
         </div>
         <div class="card-body">
@@ -1240,13 +1281,16 @@
         <div class="card-header d-flex justify-content-end align-items-center">
           <div class="d-flex gap-2">
             <input type="text" class="form-control search-box" id="missionSearch" placeholder="Search missions...">
-            <select class="form-select filter-dropdown" id="missionFilter">
-              <option value="all">All Missions</option>
-              <option value="pending">Pending Approval</option>
-              <option value="rejected">Rejected</option>
-              <option value="active">Active</option>
-              <option value="completed">Completed</option>
-            </select>
+            <div class="admin-filter-wrap">
+              <select class="form-select filter-dropdown" id="missionFilter">
+                <option value="all">All Missions</option>
+                <option value="pending">Pending Approval</option>
+                <option value="rejected">Rejected</option>
+                <option value="active">Active</option>
+                <option value="completed">Completed</option>
+              </select>
+              <i class="bi bi-chevron-down admin-filter-caret" aria-hidden="true"></i>
+            </div>
           </div>
         </div>
         <div class="card-body">
@@ -1295,12 +1339,15 @@
         <div class="card-header d-flex justify-content-end align-items-center">
           <div class="d-flex gap-2">
             <input type="text" class="form-control search-box" id="volunteerSearch" placeholder="Search volunteers...">
-            <select class="form-select filter-dropdown" id="volunteerFilter">
-              <option value="all">All Volunteers</option>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-              <option value="top">Top Performers</option>
-            </select>
+            <div class="admin-filter-wrap">
+              <select class="form-select filter-dropdown" id="volunteerFilter">
+                <option value="all">All Volunteers</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+                <option value="top">Top Performers</option>
+              </select>
+              <i class="bi bi-chevron-down admin-filter-caret" aria-hidden="true"></i>
+            </div>
           </div>
         </div>
         <div class="card-body">
@@ -1308,11 +1355,11 @@
             <table class="table table-hover">
               <thead>
                 <tr>
-                  <th class="th-sortable admin-sortable-th" data-created-sort="volunteers" role="button" tabindex="0" title="Sort by Created At"><button type="button" class="th-sort-btn">Created At <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i></button></th>
+                  <th class="th-sortable admin-sortable-th" data-created-sort="volunteers" role="button" tabindex="0" title="Sort by Joined At"><button type="button" class="th-sort-btn">Joined At <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i></button></th>
                   <th>Name</th>
                   <th>Email</th>
-                  <th>Missions Joined</th>
-                  <th>Hours Volunteered</th>
+                  <th id="adminVolunteerMissionsSortHeader" class="th-sortable" role="button" tabindex="0" title="Sort by Missions Joined"><button type="button" class="th-sort-btn">Missions Joined <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i></button></th>
+                  <th id="adminVolunteerHoursSortHeader" class="th-sortable" role="button" tabindex="0" title="Sort by Hours Volunteered"><button type="button" class="th-sort-btn">Hours Volunteered <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i></button></th>
                   {{-- <th>Levels</th> --}}
                   <th>Status</th>
                   <th>Actions</th>
@@ -1341,13 +1388,16 @@
           <div class="card-header d-flex justify-content-end align-items-center">
             <div class="d-flex gap-2">
               <input type="text" class="form-control search-box" id="campaignSearch" placeholder="Search campaigns...">
-              <select class="form-select filter-dropdown" id="campaignFilter">
-                <option value="all">All campaigns</option>
-                <option value="pending_approval">Pending approval</option>
-                <option value="published">Published</option>
-                <option value="rejected">Rejected</option>
-                <option value="closed">Closed</option>
-              </select>
+              <div class="admin-filter-wrap">
+                <select class="form-select filter-dropdown" id="campaignFilter">
+                  <option value="all">All campaigns</option>
+                  <option value="pending_approval">Pending approval</option>
+                  <option value="published">Published</option>
+                  <option value="rejected">Rejected</option>
+                  <option value="closed">Closed</option>
+                </select>
+                <i class="bi bi-chevron-down admin-filter-caret" aria-hidden="true"></i>
+              </div>
             </div>
           </div>
           <div class="card-body">
@@ -1390,12 +1440,15 @@
               </div>
               <div class="d-flex gap-2">
                 <input type="text" class="form-control search-box" id="donationAccountSearch" placeholder="Search organizations...">
-                <select class="form-select filter-dropdown" id="donationAccountFilter">
-                  <option value="all">All accounts</option>
-                  <option value="pending">Pending Verification</option>
-                  <option value="verified">Verified</option>
-                  <option value="rejected">Rejected</option>
-                </select>
+                <div class="admin-filter-wrap">
+                  <select class="form-select filter-dropdown" id="donationAccountFilter">
+                    <option value="all">All accounts</option>
+                    <option value="pending">Pending Verification</option>
+                    <option value="verified">Verified</option>
+                    <option value="rejected">Rejected</option>
+                  </select>
+                  <i class="bi bi-chevron-down admin-filter-caret" aria-hidden="true"></i>
+                </div>
               </div>
             </div>
           </div>
