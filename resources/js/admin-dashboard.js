@@ -35,10 +35,9 @@ import {
 } from "./volunteer-stats.js";
 import { resolveMissionIdFromApplication } from "./application-storage.js";
 import {
-    applyOrgInactivity,
     getOrgVerificationKey,
     getOrgVerificationLabel,
-    orgDeactivationCountdownLabel,
+    orgInactivityPeriodLabel,
     ORG_VERIFICATION_STATUS,
     buildOrganizationNameMap,
 } from "./org-verification.js";
@@ -861,6 +860,7 @@ async function setOrganizationVerification(orgId, status, rejectionReason = "") 
             lastActiveAt: new Date().toISOString(),
             rejectedAt: deleteField(),
             rejectionReason: deleteField(),
+            deactivatedAt: deleteField(),
         });
         return;
     }
@@ -870,13 +870,19 @@ async function setOrganizationVerification(orgId, status, rejectionReason = "") 
         status === ORG_VERIFICATION_STATUS.DEACTIVATED
     ) {
         const reason = String(rejectionReason || "").trim();
-        await updateDoc(ref, {
+        const patch = {
             verified: false,
             verificationStatus: status,
             rejectedAt: serverTimestamp(),
             verifiedBy: adminUid,
             rejectionReason: reason || deleteField(),
-        });
+        };
+        if (status === ORG_VERIFICATION_STATUS.DEACTIVATED) {
+            patch.deactivatedAt = serverTimestamp();
+        } else {
+            patch.deactivatedAt = deleteField();
+        }
+        await updateDoc(ref, patch);
     }
 }
 
@@ -1031,14 +1037,6 @@ async function loadOrganizationsData({ force = false } = {}) {
                     id: d.id,
                     ...d.data(),
                 }));
-                await Promise.all(
-                    orgs.map(async (org) => {
-                        const next = await applyOrgInactivity(org.id, org, {
-                            recordUse: false,
-                        });
-                        Object.assign(org, next);
-                    })
-                );
                 orgs.sort((a, b) => {
                     const diff = compareCreatedAtDesc(
                         a.createdAt || a.registeredAt || a.submittedAt,
@@ -1218,7 +1216,7 @@ function renderOrganizationsTable(list) {
             const statusKey = getOrgVerificationKey(org);
             const statusLabel = getOrgVerificationLabel(org);
             const statusClass = orgStatusBadgeClass(statusKey);
-            const countdown = orgDeactivationCountdownLabel(org);
+            const inactivityNote = orgInactivityPeriodLabel(org);
             return `
                 <tr data-org-status="${statusKey}">
                     <td class="text-nowrap">${renderAdminCreatedAtCell(org.createdAt || org.registeredAt || org.submittedAt)}</td>
@@ -1228,7 +1226,11 @@ function renderOrganizationsTable(list) {
                     <td>${escapeHtml(location)}</td>
                     <td>
                         <span class="badge ${statusClass}">${escapeHtml(statusLabel)}</span>
-                        ${countdown ? `<div class="small text-muted mt-1">${escapeHtml(countdown)}</div>` : ""}
+                        ${
+                            inactivityNote
+                                ? `<div class="small text-muted mt-1">${escapeHtml(inactivityNote)}</div>`
+                                : ""
+                        }
                     </td>
                     <td class="text-nowrap">
                         <a class="btn btn-sm btn-outline-info" href="/admin/organizations/${encodeURIComponent(org.id)}" title="View organization">View</a>

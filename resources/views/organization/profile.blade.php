@@ -255,6 +255,13 @@
       padding-top: 1.25rem;
       border-top: 1px solid #e5e7eb;
     }
+    .account-inactivity-field {
+      max-width: 180px;
+    }
+    .account-inactivity-field .form-select {
+      width: 100%;
+      max-width: 180px;
+    }
     .account-subheading {
       margin: 0 0 0.9rem;
       font-size: 1.05rem;
@@ -884,6 +891,22 @@
                       <li id="req-mix">Upper and lowercase letters</li>
                       <li id="req-spec">At least one special character</li>
                     </ul>
+                  </div>
+                </div>
+
+                <div class="account-password-block account-inactivity-block">
+                  <h3 class="account-subheading">Deactivate my account</h3>
+                  <p class="field-hint" style="margin: -0.35rem 0 0.85rem;">
+                    Choose how long your organization can stay unused before the account is automatically deactivated.
+                  </p>
+                  <div class="form-group account-inactivity-field">
+                    <label class="form-label" for="inactivityDeactivateMonths">Inactivity period</label>
+                    <select id="inactivityDeactivateMonths" name="inactivityDeactivateMonths" class="form-select">
+                      <option value="3">3 months</option>
+                      <option value="6">6 months</option>
+                      <option value="12">12 months</option>
+                      <option value="24">24 months</option>
+                    </select>
                   </div>
                 </div>
 

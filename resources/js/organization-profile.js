@@ -211,6 +211,13 @@ function fillProfileForm(data, user) {
   setSelectValue("orgScope", data.orgScope || "");
   setValue("username", normalizeUsername(data.username));
   setValue("email", user.email || data.email || "");
+  {
+    const months = Number(data.inactivityDeactivateMonths);
+    setSelectValue(
+      "inactivityDeactivateMonths",
+      [3, 6, 12, 24].includes(months) ? String(months) : "3"
+    );
+  }
 
   const websites =
     data.orgWebsites?.length ? data.orgWebsites : data.orgWebsite ? [data.orgWebsite] : [];
@@ -516,10 +523,14 @@ onAuthStateChanged(auth, async (user) => {
       .forEach((el) => {
         if (el) el.style.display = "none";
       });
-    document.querySelectorAll("#profileForm input, #profileForm select, #profileForm textarea").forEach((el) => {
-      el.setAttribute("readonly", "readonly");
-      el.setAttribute("disabled", "disabled");
-    });
+    document
+      .querySelectorAll(
+        "#profileForm input, #profileForm select, #profileForm textarea, #accountForm input, #accountForm select"
+      )
+      .forEach((el) => {
+        el.setAttribute("readonly", "readonly");
+        el.setAttribute("disabled", "disabled");
+      });
   }
   user = currentUser;
 
@@ -925,34 +936,51 @@ function initializeFormHandlers() {
       const newPassword = document.getElementById("newPassword")?.value || "";
       const confirmPassword = document.getElementById("confirmPassword")?.value || "";
       const saveBtn = document.getElementById("accountSaveBtn");
+      const inactivitySelect = document.getElementById("inactivityDeactivateMonths");
+      const inactivityMonths = Number(inactivitySelect?.value || 3);
+      const validInactivityMonths = [3, 6, 12, 24].includes(inactivityMonths)
+        ? inactivityMonths
+        : 3;
       const wantsPasswordChange = Boolean(
         currentPassword || newPassword || confirmPassword
       );
 
-      if (!wantsPasswordChange) {
+      let existingInactivity = 3;
+      try {
+        const snap = await getDoc(orgRef);
+        const raw = Number(snap.data()?.inactivityDeactivateMonths);
+        if ([3, 6, 12, 24].includes(raw)) existingInactivity = raw;
+      } catch (_) {
+        /* ignore and treat as default */
+      }
+      const inactivityChanged = validInactivityMonths !== existingInactivity;
+
+      if (!wantsPasswordChange && !inactivityChanged) {
         await orgAlert("No account changes to save.", { title: "Nothing to save" });
         return;
       }
 
-      const r = passwordRulesMet(newPassword);
-      if (!currentPassword || !newPassword) {
-        await orgAlert(
-          "To change your password, enter your current password and a new password.",
-          { title: "Password required" }
-        );
-        return;
-      }
-      if (newPassword !== confirmPassword) {
-        await orgAlert("New password and confirmation do not match.", {
-          title: "Password mismatch",
-        });
-        return;
-      }
-      if (!r.len || !r.mix || !r.num || !r.spec) {
-        await orgAlert("New password must meet all requirements listed below.", {
-          title: "Weak password",
-        });
-        return;
+      if (wantsPasswordChange) {
+        const r = passwordRulesMet(newPassword);
+        if (!currentPassword || !newPassword) {
+          await orgAlert(
+            "To change your password, enter your current password and a new password.",
+            { title: "Password required" }
+          );
+          return;
+        }
+        if (newPassword !== confirmPassword) {
+          await orgAlert("New password and confirmation do not match.", {
+            title: "Password mismatch",
+          });
+          return;
+        }
+        if (!r.len || !r.mix || !r.num || !r.spec) {
+          await orgAlert("New password must meet all requirements listed below.", {
+            title: "Weak password",
+          });
+          return;
+        }
       }
 
       try {
@@ -961,21 +989,37 @@ function initializeFormHandlers() {
           saveBtn.textContent = "Saving...";
         }
 
-        const cred = EmailAuthProvider.credential(
-          currentUser.email,
-          currentPassword
-        );
-        await reauthenticateWithCredential(currentUser, cred);
-        await updatePassword(currentUser, newPassword);
-        document.getElementById("currentPassword").value = "";
-        document.getElementById("newPassword").value = "";
-        document.getElementById("confirmPassword").value = "";
-        updatePasswordRulesUi();
+        if (wantsPasswordChange) {
+          const cred = EmailAuthProvider.credential(
+            currentUser.email,
+            currentPassword
+          );
+          await reauthenticateWithCredential(currentUser, cred);
+          await updatePassword(currentUser, newPassword);
+          document.getElementById("currentPassword").value = "";
+          document.getElementById("newPassword").value = "";
+          document.getElementById("confirmPassword").value = "";
+          updatePasswordRulesUi();
+        }
+
+        if (inactivityChanged) {
+          await updateDoc(orgRef, {
+            inactivityDeactivateMonths: validInactivityMonths,
+            updatedAt: new Date().toISOString(),
+          });
+        }
 
         invalidateOrgCache(currentUser.uid, ORG_CACHE_KEYS.PROFILE);
+        invalidateOrgCache(currentUser.uid, ORG_CACHE_KEYS.ORG_DOC);
         setLastUpdatedFooter({ updatedAt: new Date() });
 
-        openProfileSaveSuccessModal("Your password was saved successfully.");
+        const successMsg =
+          wantsPasswordChange && inactivityChanged
+            ? "Your password and inactivity settings were saved successfully."
+            : wantsPasswordChange
+              ? "Your password was saved successfully."
+              : "Your inactivity settings were saved successfully.";
+        openProfileSaveSuccessModal(successMsg);
       } catch (err) {
         console.error("[ERROR] Account save failed:", err);
         let msg = err.message || "Could not save account changes.";

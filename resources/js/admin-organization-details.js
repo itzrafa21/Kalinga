@@ -20,10 +20,9 @@ import {
     writeAdminCache,
 } from "./admin-data-cache.js";
 import {
-    applyOrgInactivity,
     getOrgVerificationKey,
     getOrgVerificationLabel,
-    orgDeactivationCountdownLabel,
+    orgInactivityPeriodLabel,
     ORG_VERIFICATION_STATUS,
     syncOrganizationNameToSubmissions,
 } from "./org-verification.js";
@@ -664,7 +663,7 @@ function orgIdentityCardHtml(data, name, statusKey, statusLabel) {
         logo ||
         `<div class="org-identity-fallback" aria-hidden="true"><i class="fas fa-building"></i></div>`;
     const description = String(data?.orgDescription || "").trim();
-    const countdown = orgDeactivationCountdownLabel(data);
+    const inactivityNote = orgInactivityPeriodLabel(data);
     const nameHtml = orgEditing
         ? editControl("name", name)
         : `<div class="org-identity-name">${showText(name)}</div>`;
@@ -688,7 +687,11 @@ function orgIdentityCardHtml(data, name, statusKey, statusLabel) {
                     ${nameHtml}
                     <div class="org-identity-status-row">
                       <span class="org-status-badge ${escapeHtml(statusKey)}">${escapeHtml(statusLabel)}</span>
-                      ${countdown ? `<span class="org-inactivity-note">${escapeHtml(countdown)}</span>` : ""}
+                      ${
+                          inactivityNote
+                              ? `<span class="org-inactivity-note">${escapeHtml(inactivityNote)}</span>`
+                              : ""
+                      }
                     </div>
                 </div>
             </div>
@@ -2016,8 +2019,7 @@ function renderOrganization(data, initialTab = "organization") {
 async function reloadOrganization(tab = "organization") {
     const snap = await getDoc(doc(db, "organizations", orgId));
     if (!snap.exists()) return;
-    const data = await applyOrgInactivity(orgId, snap.data(), { recordUse: false });
-    renderOrganization(data, tab);
+    renderOrganization(snap.data(), tab);
 }
 
 async function saveOrganizationEdits() {
@@ -2178,10 +2180,7 @@ async function loadOrganization() {
             setStatus("Organization not found.", true);
             return;
         }
-        const data = await applyOrgInactivity(orgId, snap.data(), {
-            recordUse: false,
-        });
-        renderOrganization(data);
+        renderOrganization(snap.data());
     } catch (error) {
         console.error(error);
         setStatus("Could not load organization.", true);
@@ -2202,6 +2201,7 @@ async function setOrganizationVerification(status, rejectionReason = "") {
             lastActiveAt: new Date().toISOString(),
             rejectedAt: deleteField(),
             rejectionReason: deleteField(),
+            deactivatedAt: deleteField(),
         });
         return;
     }
@@ -2211,13 +2211,19 @@ async function setOrganizationVerification(status, rejectionReason = "") {
         status === ORG_VERIFICATION_STATUS.DEACTIVATED
     ) {
         const reason = String(rejectionReason || "").trim();
-        await updateDoc(ref, {
+        const patch = {
             verified: false,
             verificationStatus: status,
             rejectedAt: serverTimestamp(),
             verifiedBy: adminUid,
             rejectionReason: reason || deleteField(),
-        });
+        };
+        if (status === ORG_VERIFICATION_STATUS.DEACTIVATED) {
+            patch.deactivatedAt = serverTimestamp();
+        } else {
+            patch.deactivatedAt = deleteField();
+        }
+        await updateDoc(ref, patch);
     }
 }
 

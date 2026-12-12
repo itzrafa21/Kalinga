@@ -88,11 +88,15 @@ export const ORG_VERIFICATION_STATUS = {
     DEACTIVATED: "deactivated",
 };
 
-/** Deactivate a verified organization that nobody has used for this long. */
-export const ORG_INACTIVITY_MS = 60 * 24 * 60 * 60 * 1000;
+/** Allowed org-chosen inactivity windows before auto-deactivation. */
+export const ORG_INACTIVITY_MONTH_OPTIONS = [3, 6, 12, 24];
+export const ORG_INACTIVITY_DEFAULT_MONTHS = 3;
+/** @deprecated Prefer orgInactivityMs(data); kept for callers that need a fixed fallback. */
+export const ORG_INACTIVITY_MS =
+    ORG_INACTIVITY_DEFAULT_MONTHS * 30 * 24 * 60 * 60 * 1000;
 const ORG_ACTIVITY_TOUCH_MS = 12 * 60 * 60 * 1000;
 export const ORG_INACTIVITY_REASON =
-    "Automatically deactivated after 60 days without use.";
+    "Automatically deactivated after inactivity without use.";
 
 function timestampToMs(value) {
     if (!value) return null;
@@ -122,40 +126,111 @@ export function orgLastUsedMs(data) {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const MONTH_MS = 30 * DAY_MS;
 
-/** Days left before a verified organization is deactivated, or null when it does not apply. */
-export function orgDaysUntilDeactivation(data) {
-    if (!isOrgVerified(data)) return null;
-    const last = orgLastUsedMs(data);
-    if (!last) return null;
-    const remainingMs = last + ORG_INACTIVITY_MS - Date.now();
-    if (remainingMs <= 0) return 0;
-    return Math.ceil(remainingMs / DAY_MS);
+/** Org-selected inactivity months (3 / 6 / 12 / 24), or the default. */
+export function orgInactivityMonths(data) {
+    const n = Number(data?.inactivityDeactivateMonths);
+    if (ORG_INACTIVITY_MONTH_OPTIONS.includes(n)) return n;
+    return ORG_INACTIVITY_DEFAULT_MONTHS;
 }
 
-export function orgDeactivationCountdownLabel(data) {
-    const days = orgDaysUntilDeactivation(data);
-    if (days == null) return "";
-    const unit = days === 1 ? "day" : "days";
-    return `${days} ${unit} remaining for deactivation`;
+/** True when the org explicitly saved a deactivation period. */
+export function orgHasInactivityPeriod(data) {
+    const n = Number(data?.inactivityDeactivateMonths);
+    return ORG_INACTIVITY_MONTH_OPTIONS.includes(n);
+}
+
+/** Scheduled deactivation timestamp from last use + chosen inactivity months. */
+export function orgScheduledDeactivationMs(data) {
+    if (!orgHasInactivityPeriod(data)) return null;
+    const last = orgLastUsedMs(data);
+    if (!last) return null;
+    return last + orgInactivityMs(data);
+}
+
+function formatOrgDeactivationDate(ms) {
+    const d = new Date(ms);
+    if (Number.isNaN(d.getTime())) return "";
+    return d.toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+    });
+}
+
+/** Actual deactivation timestamp for a deactivated org. */
+export function orgDeactivatedAtMs(data) {
+    if (!data) return null;
+    return (
+        timestampToMs(data.deactivatedAt) ||
+        timestampToMs(data.rejectedAt) ||
+        null
+    );
 }
 
 /**
- * Deactivate a verified organization that has not been used for 60 days.
+ * Admin status note:
+ * - Deactivated orgs: show when the account was deactivated.
+ * - Verified orgs inactive ≥ 1 month with a chosen period: show scheduled date.
+ */
+export function orgInactivityPeriodLabel(data) {
+    if (!data) return "";
+
+    if (getOrgVerificationKey(data) === "deactivated") {
+        const deactivatedMs = orgDeactivatedAtMs(data);
+        if (!deactivatedMs) return "";
+        const dateLabel = formatOrgDeactivationDate(deactivatedMs);
+        return dateLabel ? `Deactivated ${dateLabel}` : "";
+    }
+
+    if (!orgHasInactivityPeriod(data)) return "";
+    if (!isOrgVerified(data)) return "";
+
+    const last = orgLastUsedMs(data);
+    if (!last) return "";
+
+    const inactiveForMs = Date.now() - last;
+    if (inactiveForMs < MONTH_MS) return "";
+
+    const deactivationMs = orgScheduledDeactivationMs(data);
+    if (!deactivationMs) return "";
+
+    const dateLabel = formatOrgDeactivationDate(deactivationMs);
+    if (!dateLabel) return "";
+
+    const months = orgInactivityMonths(data);
+    const unit = months === 1 ? "month" : "months";
+    return `Deactivates ${dateLabel} (${months} ${unit} inactivity)`;
+}
+
+export function orgInactivityMs(data) {
+    return orgInactivityMonths(data) * MONTH_MS;
+}
+
+function orgInactivityReason(data) {
+    const months = orgInactivityMonths(data);
+    const unit = months === 1 ? "month" : "months";
+    return `Automatically deactivated after ${months} ${unit} without use.`;
+}
+
+/**
+ * Deactivate a verified organization that has not been used for its configured inactivity period.
  * When recordUse is true, a current visit refreshes lastActiveAt if the org is still active.
+ * Admin views do not call this — only organization portal access applies the chosen period.
  */
 export async function applyOrgInactivity(orgId, data, { recordUse = false } = {}) {
     if (!orgId || !data || !isOrgVerified(data)) return data;
 
     const now = Date.now();
     const last = orgLastUsedMs(data);
-    if (last && now - last >= ORG_INACTIVITY_MS) {
+    if (last && now - last >= orgInactivityMs(data)) {
         const patch = {
             verified: false,
             verificationStatus: ORG_VERIFICATION_STATUS.DEACTIVATED,
             rejectedAt: new Date(now).toISOString(),
             deactivatedAt: new Date(now).toISOString(),
-            rejectionReason: ORG_INACTIVITY_REASON,
+            rejectionReason: orgInactivityReason(data),
         };
         try {
             await updateDoc(doc(db, "organizations", orgId), patch);
