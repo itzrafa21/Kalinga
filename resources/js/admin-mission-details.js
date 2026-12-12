@@ -68,7 +68,11 @@ function isMissionVerified(mission) {
 }
 
 function canAdminEditMission(mission) {
-    return isMissionPendingReview(mission) && !isMissionVerified(mission);
+    // Pending approval: review only (Approve/Reject). Edit after verification.
+    if (!mission || isMissionPendingReview(mission)) return false;
+    const label = resolveMissionDisplayStatus(mission).toLowerCase();
+    if (label === "rejected") return false;
+    return true;
 }
 
 function editControl(name, value, { multiline = false, type = "text" } = {}) {
@@ -203,7 +207,7 @@ function bindMissionActions() {
     document.getElementById("missionEditBtn")?.addEventListener("click", () => {
         if (!canAdminEditMission(currentMissionData)) {
             void adminAlert(
-                "Only unverified (pending) missions can be edited.",
+                "Missions pending approval cannot be edited yet. Approve the mission first.",
                 { title: "Editing locked" }
             );
             return;
@@ -774,7 +778,9 @@ function renderMission(mission, orgDisplayName) {
         } else if (statusKey === "pending") {
             actions.innerHTML = `
                 <button type="button" class="org-action org-action--reject" id="missionRejectBtn"><i class="fas fa-times"></i> Reject</button>
-                <button type="button" class="org-action org-action--verify" id="missionApproveBtn"><i class="fas fa-check"></i> Approve</button>
+                <button type="button" class="org-action org-action--verify" id="missionApproveBtn"><i class="fas fa-check"></i> Approve</button>`;
+        } else if (canEdit) {
+            actions.innerHTML = `
                 <button type="button" class="org-action org-action--edit" id="missionEditBtn"><i class="fas fa-pen"></i> Edit details</button>`;
         } else {
             actions.innerHTML = "";
@@ -833,7 +839,7 @@ async function saveMissionEdits() {
     if (!canAdminEditMission(currentMissionData)) {
         missionEditing = false;
         await adminAlert(
-            "Only unverified (pending) missions can be edited.",
+            "Missions pending approval cannot be edited yet. Approve the mission first.",
             { title: "Editing locked" }
         );
         renderMission(currentMissionData, currentOrgDisplayName);
@@ -887,7 +893,7 @@ async function saveMissionEdits() {
         if (!canAdminEditMission(submissionData)) {
             missionEditing = false;
             await adminAlert(
-                "This mission has already been verified and can no longer be edited.",
+                "Missions pending approval cannot be edited yet. Approve the mission first.",
                 { title: "Editing locked" }
             );
             await loadMission({ force: true });

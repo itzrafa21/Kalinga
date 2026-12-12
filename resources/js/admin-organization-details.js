@@ -1993,21 +1993,32 @@ function renderOrganization(data, initialTab = "organization") {
     if (footer) footer.hidden = false;
 
     if (actions) {
+        const pendingApproval =
+            statusKey === "pending" || statusKey === "submitted";
+        if (orgEditing && pendingApproval) {
+            orgEditing = false;
+        }
         if (orgEditing) {
             actions.innerHTML = `
                 <button type="button" class="org-action org-action--ghost" id="orgCancelEditBtn">Cancel</button>
                 <button type="button" class="org-action org-action--save" id="orgSaveBtn"><i class="fas fa-save"></i> Save changes</button>`;
             bindOrganizationActions();
         } else {
+            const isPendingApproval =
+                statusKey === "pending" || statusKey === "submitted";
             const verifyBtn =
                 statusKey !== "verified"
                     ? `<button type="button" class="org-action org-action--verify" id="orgVerifyBtn"><i class="fas fa-check"></i> Verify organization</button>`
                     : "";
             const rejectBtn =
-                statusKey === "pending"
+                isPendingApproval
                     ? `<button type="button" class="org-action org-action--reject" id="orgRejectBtn" data-org-action="reject"><i class="fas fa-times"></i> Reject</button>`
                     : "";
-            const editBtn = `<button type="button" class="org-action org-action--edit" id="orgEditBtn"><i class="fas fa-pen"></i> Edit details</button>`;
+            // Edit only after approval — not while still pending review.
+            const editBtn =
+                !isPendingApproval
+                    ? `<button type="button" class="org-action org-action--edit" id="orgEditBtn"><i class="fas fa-pen"></i> Edit details</button>`
+                    : "";
             actions.innerHTML = `${rejectBtn}${verifyBtn}${editBtn}`;
             bindOrganizationActions();
             syncOrgEditButtonForTab(startTab);
