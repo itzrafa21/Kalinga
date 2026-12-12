@@ -597,7 +597,8 @@ body.admin-app #organizationsTableBody tr:has(a.btn-outline-info),
 body.admin-app #missionsTableBody tr:has(a.btn-outline-info),
 body.admin-app #volunteersTableBody tr:has(a.btn-outline-info),
 body.admin-app #campaignsTableBody tr:has(a.btn-outline-info),
-body.admin-app #orgMissionsTableBody tr:has(a.btn-outline-info) {
+body.admin-app #orgMissionsTableBody tr:has(a.btn-outline-info),
+body.admin-app #reportsTableBody tr:has(a.btn-outline-info) {
   cursor: pointer;
 }
 

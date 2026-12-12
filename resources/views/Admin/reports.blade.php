@@ -142,55 +142,12 @@
     .filter-dropdown { width: 150px; }
 
     .table-responsive {
-      border-radius: 12px;
-      overflow: auto;
-      background: #fff;
-      border: 1px solid #e5e7eb;
       flex: 1;
       min-height: 0;
     }
     .reports-table {
       width: 100%;
       min-width: 980px;
-      margin-bottom: 0;
-      border-collapse: collapse;
-      background: #fff;
-    }
-    .reports-table th,
-    .reports-table td {
-      padding: 12px 14px !important;
-      vertical-align: middle !important;
-      text-align: left !important;
-      box-sizing: border-box;
-    }
-    .reports-table thead th {
-      background: #fff !important;
-      color: #64748b !important;
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      white-space: nowrap;
-      border: none;
-      border-bottom: 1px solid #e5e7eb;
-    }
-    .reports-table tbody td {
-      font-size: 13px;
-      font-weight: 500;
-      color: #334155;
-      word-break: break-word;
-      background: #fff;
-      border-bottom: 1px solid #f1f5f9;
-    }
-    .reports-table tbody td strong {
-      font-weight: 600;
-      color: #0f172a;
-    }
-    .reports-table th.col-status,
-    .reports-table td.col-status,
-    .reports-table th.col-actions,
-    .reports-table td.col-actions {
-      text-align: center !important;
     }
     .reports-table td.col-actions {
       white-space: nowrap;
@@ -200,35 +157,16 @@
       color: #0f172a;
       white-space: nowrap;
     }
-    .btn-view-report {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0.35rem 0.75rem;
-      border-radius: 8px;
-      border: 1px solid #cbd5e1;
-      background: #fff;
-      color: #334155;
-      font-size: 12px;
-      font-weight: 600;
-      text-decoration: none;
-      white-space: nowrap;
-    }
-    .btn-view-report:hover {
-      background: #f8fafc;
-      color: #0f172a;
-    }
 
     .reports-footer {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 0.75rem;
+      margin-top: 0;
       padding: 0.85rem 1rem;
-      border: 1px solid #e5e7eb;
-      border-top: none;
-      border-radius: 0 0 12px 12px;
-      font-size: 13px;
+      border-top: 1px solid #c5d9ce;
+      font-size: 14px;
       color: #666;
       background: #fff;
       flex-shrink: 0;

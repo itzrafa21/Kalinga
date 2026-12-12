@@ -242,26 +242,118 @@
       padding: 1.35rem 1.4rem 1.25rem;
       box-shadow: 0 20px 50px rgba(0,0,0,0.2);
     }
+    .cmp-modal-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 1.05rem;
+    }
+    .cmp-modal-head-main {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      min-width: 0;
+    }
     .cmp-modal h2 {
-      margin: 0 0 0.35rem;
+      margin: 0;
       font-size: 1.2rem;
-      color: #14532d;
+      color: #0f172a;
       font-weight: 700;
+      line-height: 1.25;
     }
-    .cmp-modal-meta {
-      margin: 0 0 1rem;
-      font-size: 0.85rem;
+    .cmp-modal-close {
+      width: 32px;
+      height: 32px;
+      border: none;
+      border-radius: 8px;
+      background: #f1f5f9;
       color: #64748b;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 1rem;
+      flex-shrink: 0;
     }
-    .cmp-kv { display: grid; gap: 0.65rem; margin-bottom: 1rem; }
+    .cmp-modal-close:hover { background: #e2e8f0; color: #0f172a; }
+    .cmp-status-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      font-weight: 700;
+      padding: 0.3rem 0.7rem;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .cmp-status-badge--awaiting { background: #fef3c7; color: #92400e; }
+    .cmp-status-badge--responded { background: #d1fae5; color: #065f46; }
+    .cmp-status-badge--overdue { background: #fee2e2; color: #991b1b; }
+    .cmp-kv {
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+      margin-bottom: 0.95rem;
+    }
     .cmp-kv-row {
-      display: grid;
-      grid-template-columns: 7.5rem 1fr;
-      gap: 0.5rem;
-      font-size: 0.9rem;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      font-size: 13px;
     }
-    .cmp-kv-label { color: #64748b; font-weight: 600; }
-    .cmp-kv-value { color: #0f172a; white-space: pre-wrap; word-break: break-word; }
+    .cmp-kv-label {
+      flex: 0 0 auto;
+      max-width: 42%;
+      color: #94a3b8;
+      font-weight: 500;
+    }
+    .cmp-kv-value {
+      flex: 1 1 auto;
+      color: #0f172a;
+      font-weight: 650;
+      text-align: right;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .cmp-reason-callout {
+      margin: 0 0 1rem;
+      padding: 0.85rem 1rem;
+      border-radius: 12px;
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+    }
+    .cmp-reason-callout__label {
+      display: block;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #b45309;
+      margin-bottom: 0.25rem;
+    }
+    .cmp-reason-callout__value {
+      font-size: 14px;
+      font-weight: 700;
+      color: #92400e;
+      line-height: 1.35;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .cmp-modal-section {
+      border-top: 1px solid #eef2f7;
+      padding-top: 0.9rem;
+      margin-top: 0.15rem;
+    }
+    .cmp-modal-section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 0 0 0.35rem;
+    }
+    .cmp-modal-meta { display: none; }
     .cmp-form-field { margin-bottom: 0.85rem; }
     .cmp-form-field label {
       display: block;
@@ -302,24 +394,35 @@
     }
     .cmp-modal-actions {
       display: flex;
-      gap: 0.65rem;
-      justify-content: flex-end;
+      gap: 0.6rem;
+      align-items: stretch;
       flex-wrap: wrap;
-      margin-top: 1rem;
+      margin-top: 1.15rem;
     }
     .cmp-btn {
       border: none;
-      border-radius: 8px;
-      padding: 0.55rem 1rem;
+      border-radius: 999px;
+      padding: 0.65rem 1.05rem;
       font: inherit;
-      font-size: 0.88rem;
-      font-weight: 600;
+      font-size: 0.85rem;
+      font-weight: 650;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      flex: 1 1 0;
+      min-width: 120px;
     }
-    .cmp-btn--ghost { background: #f1f5f9; color: #334155; }
-    .cmp-btn--ghost:hover { background: #e2e8f0; }
-    .cmp-btn--primary { background: #386b57; color: #fff; }
-    .cmp-btn--primary:hover { background: #2f5848; }
+    .cmp-btn--ghost {
+      background: #fff;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+    }
+    .cmp-btn--ghost:hover { background: #f8fafc; color: #0f172a; }
+    .cmp-btn--primary { background: #16a34a; color: #fff; }
+    .cmp-btn--primary:hover { background: #15803d; color: #fff; }
+    .cmp-btn[hidden] { display: none !important; }
     .cmp-response-box {
       background: #f8fafc;
       border: 1px solid #e2e8f0;
@@ -443,13 +546,26 @@
 
   <div class="cmp-modal-overlay" id="orgComplianceModal" hidden>
     <div class="cmp-modal" role="dialog" aria-modal="true" aria-labelledby="orgComplianceModalTitle">
-      <h2 id="orgComplianceModalTitle">Notice details</h2>
-      <p class="cmp-modal-meta" id="orgComplianceModalMeta">—</p>
+      <div class="cmp-modal-head">
+        <div class="cmp-modal-head-main">
+          <h2 id="orgComplianceModalTitle">Notice</h2>
+          <span class="cmp-status-badge cmp-status-badge--awaiting" id="orgComplianceModalStatusBadge">Awaiting response</span>
+        </div>
+        <button type="button" class="cmp-modal-close" id="orgComplianceModalCloseX" aria-label="Close">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </div>
+      <p class="cmp-modal-meta" id="orgComplianceModalMeta" hidden>—</p>
       <div class="cmp-kv" id="orgComplianceModalKv"></div>
+      <div class="cmp-reason-callout" id="orgComplianceReasonCallout" hidden>
+        <span class="cmp-reason-callout__label" id="orgComplianceReasonLabel">Notice</span>
+        <div class="cmp-reason-callout__value" id="orgComplianceReasonValue">—</div>
+      </div>
 
-      <div id="orgComplianceRespondForm">
+      <div class="cmp-modal-section" id="orgComplianceRespondForm">
+        <h3 class="cmp-modal-section-title">Your response</h3>
         <div class="cmp-form-field">
-          <label for="orgComplianceResponse">Your response *</label>
+          <label for="orgComplianceResponse">Response *</label>
           <textarea id="orgComplianceResponse" placeholder="Explain the situation or describe the corrective action taken…"></textarea>
         </div>
         <div class="cmp-form-field">
@@ -460,17 +576,18 @@
         <p class="cmp-form-error" id="orgComplianceFormError" role="alert"></p>
       </div>
 
-      <div id="orgComplianceRespondedView" hidden>
-        <p class="cmp-kv-label" style="margin-bottom:0.35rem">Your response</p>
+      <div class="cmp-modal-section" id="orgComplianceRespondedView" hidden>
+        <h3 class="cmp-modal-section-title">Your response</h3>
         <div class="cmp-response-box" id="orgComplianceSubmittedResponse">—</div>
         <div id="orgComplianceSubmittedEvidence"></div>
       </div>
 
-      <div id="orgComplianceAdminDecisionView" hidden style="margin-top:1rem"></div>
+      <div class="cmp-modal-section" id="orgComplianceAdminDecisionView" hidden></div>
 
       <div class="cmp-modal-actions">
         <button type="button" class="cmp-btn cmp-btn--ghost" id="orgComplianceModalClose">Close</button>
         <button type="button" class="cmp-btn cmp-btn--primary" id="orgComplianceSubmitBtn">Submit response</button>
+        <a class="cmp-btn cmp-btn--primary" id="orgComplianceOpenTargetBtn" href="#" hidden>Open reported content</a>
       </div>
     </div>
   </div>

@@ -88,9 +88,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.getElementById("reportsTableBody")?.addEventListener("click", (e) => {
         const viewBtn = e.target.closest("[data-report-view]");
-        if (!viewBtn) return;
-        e.preventDefault();
-        const reportId = viewBtn.getAttribute("data-report-view") || "";
+        const tr = e.target.closest("tr[data-report-id]");
+        const reportId =
+            viewBtn?.getAttribute("data-report-view") ||
+            tr?.getAttribute("data-report-id") ||
+            "";
+        if (!reportId) return;
+        if (viewBtn) e.preventDefault();
         const row = allReports.find((r) => r.id === reportId);
         if (row) openReportDetailModal(row);
     });
@@ -589,13 +593,13 @@ function renderFilteredReports() {
           <td>${escapeHtml(row.reason)}</td>
           <td>${escapeHtml(formatDateShort(row.createdAt))}</td>
           <td class="col-status"><span class="badge admin-report-status admin-report-status--${row.status}">${escapeHtml(label)}</span></td>
-          <td class="col-actions">
+          <td class="col-actions text-nowrap">
             <a
               href="#"
-              class="btn-view-report"
+              class="btn btn-sm btn-outline-info"
               data-report-view="${escapeHtml(row.id)}"
               title="View report"
-            >View Report</a>
+            >View</a>
           </td>
         </tr>`;
         })

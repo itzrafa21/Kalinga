@@ -227,7 +227,19 @@ function statusPill(status) {
 }
 
 function typeLabel(type) {
-    return type === "warning" ? "Warning" : "Clarification";
+    return type === "warning" ? "Warning" : "Notice";
+}
+
+function statusBadgeClass(status) {
+    if (status === "responded") return "cmp-status-badge--responded";
+    if (status === "overdue") return "cmp-status-badge--overdue";
+    return "cmp-status-badge--awaiting";
+}
+
+function statusText(status) {
+    if (status === "responded") return "Responded";
+    if (status === "overdue") return "Overdue";
+    return "Awaiting response";
 }
 
 /** @param {ComplianceNotice} notice */
@@ -446,7 +458,7 @@ function renderTablePage(rows) {
         const body =
             hasSearch || statusFilter !== "all"
                 ? "Try another search or clear the filter."
-                : "When Kalinga sends a clarification request or warning, it will appear here.";
+                : "When Kalinga sends a compliance warning, it will appear here.";
         tbody.innerHTML = `<tr><td colspan="6"><div class="missions-empty">
           <i class="bi bi-inbox"></i>
           <h4>${escapeHtml(title)}</h4>
@@ -495,15 +507,19 @@ function openNoticeModal(notice) {
     activeNotice = notice;
     const overlay = document.getElementById("orgComplianceModal");
     const title = document.getElementById("orgComplianceModalTitle");
-    const meta = document.getElementById("orgComplianceModalMeta");
+    const badge = document.getElementById("orgComplianceModalStatusBadge");
     const kv = document.getElementById("orgComplianceModalKv");
     const form = document.getElementById("orgComplianceRespondForm");
     const respondedView = document.getElementById("orgComplianceRespondedView");
     const submitBtn = document.getElementById("orgComplianceSubmitBtn");
+    const openTargetBtn = document.getElementById("orgComplianceOpenTargetBtn");
     const responseEl = document.getElementById("orgComplianceResponse");
     const evidenceEl = document.getElementById("orgComplianceEvidence");
     const err = document.getElementById("orgComplianceFormError");
     const docsOptional = document.getElementById("orgComplianceEvidenceOptional");
+    const reasonCallout = document.getElementById("orgComplianceReasonCallout");
+    const reasonLabel = document.getElementById("orgComplianceReasonLabel");
+    const reasonValue = document.getElementById("orgComplianceReasonValue");
 
     if (!overlay || !kv) return;
 
@@ -515,35 +531,23 @@ function openNoticeModal(notice) {
     const adminDecisionHost = document.getElementById("orgComplianceAdminDecisionView");
 
     if (title) {
-        title.textContent =
-            notice.type === "warning" ? "Warning notice" : "Clarification request";
+        title.textContent = `Report ${notice.reportDisplayId || ""}`.trim() || "Notice";
     }
-    if (meta) {
-        const statusLabel =
-            status === "awaiting_response"
-                ? "Awaiting response"
-                : status === "responded"
-                  ? "Responded"
-                  : status === "overdue"
-                    ? "Overdue"
-                    : status;
-        meta.textContent = `Report ${notice.reportDisplayId || "—"} · ${statusLabel}`;
+    if (badge) {
+        badge.textContent = statusText(status);
+        badge.className = `cmp-status-badge ${statusBadgeClass(status)}`;
     }
 
     const rows = [
-        ["Content", notice.targetName || "—"],
-        ["Type", notice.targetType === "campaign" ? "Campaign" : "Mission"],
-        ["Your status", status === "awaiting_response" ? "Awaiting response" : status === "responded" ? "Responded" : status === "overdue" ? "Overdue" : status],
-        ["Admin message", notice.message || "—"],
+        ["Reported content", notice.targetName || "—"],
+        ["Report type", notice.targetType === "campaign" ? "Campaign" : "Mission"],
+        ["Notice type", typeLabel(notice.type)],
+        [
+            "Deadline",
+            formatDateTime(toDate(notice.deadlineAt)) ||
+                (notice.deadlineDays ? `${notice.deadlineDays} day(s)` : "—"),
+        ],
     ];
-    if (notice.type === "warning" && notice.correctiveAction) {
-        rows.push(["Corrective action", notice.correctiveAction]);
-    }
-    rows.push([
-        "Deadline",
-        formatDateTime(toDate(notice.deadlineAt)) ||
-            (notice.deadlineDays ? `${notice.deadlineDays} day(s)` : "—"),
-    ]);
     if (notice.requestDocuments) {
         rows.push(["Documents", "Supporting documents requested"]);
     }
@@ -557,18 +561,34 @@ function openNoticeModal(notice) {
         )
         .join("");
 
-    if (href) {
-        kv.innerHTML += `<div class="cmp-kv-row">
-        <div class="cmp-kv-label">Open content</div>
-        <div class="cmp-kv-value"><a href="${escapeHtml(href)}">View reported content</a></div>
-      </div>`;
+    const calloutText =
+        notice.type === "warning"
+            ? notice.message || notice.correctiveAction || ""
+            : notice.message || "";
+    if (reasonCallout) {
+        if (calloutText || (notice.type === "warning" && notice.correctiveAction)) {
+            reasonCallout.hidden = false;
+            if (reasonLabel) {
+                reasonLabel.textContent =
+                    notice.type === "warning" ? "Warning details" : "Notice";
+            }
+            if (reasonValue) {
+                const parts = [];
+                if (notice.message) parts.push(notice.message);
+                if (notice.type === "warning" && notice.correctiveAction) {
+                    parts.push(`Corrective action: ${notice.correctiveAction}`);
+                }
+                reasonValue.textContent = parts.join("\n\n") || "—";
+            }
+        } else {
+            reasonCallout.hidden = true;
+        }
     }
 
     if (adminDecisionHost) {
-        if (decisionLabel) {
+        if (decisionLabel && reasonInfo.decision !== "dismissed") {
             const decidedAt = formatDateTime(toDate(notice.adminDecisionAt));
             const reasonBlock =
-                reasonInfo.decision === "dismissed" ||
                 reasonInfo.decision === "deactivated" ||
                 reasonInfo.decision === "removed" ||
                 reasonInfo.reason
@@ -579,7 +599,7 @@ function openNoticeModal(notice) {
                     : "";
             adminDecisionHost.hidden = false;
             adminDecisionHost.innerHTML = `
-          <p class="cmp-kv-label" style="margin-bottom:0.35rem">Admin response</p>
+          <h3 class="cmp-modal-section-title">Admin response</h3>
           <div class="cmp-response-box">
             <strong>${escapeHtml(decisionLabel)}</strong>
             ${decidedAt && decidedAt !== "—" ? `<div class="cmp-form-hint" style="margin-top:0.35rem">Decided on ${escapeHtml(decidedAt)}</div>` : ""}
@@ -601,6 +621,16 @@ function openNoticeModal(notice) {
     if (form) form.hidden = !canRespond;
     if (respondedView) respondedView.hidden = canRespond;
     if (submitBtn) submitBtn.hidden = !canRespond;
+
+    if (openTargetBtn) {
+        if (href) {
+            openTargetBtn.href = href;
+            openTargetBtn.hidden = false;
+        } else {
+            openTargetBtn.removeAttribute("href");
+            openTargetBtn.hidden = true;
+        }
+    }
 
     if (!canRespond) {
         const submitted = document.getElementById("orgComplianceSubmittedResponse");
@@ -783,6 +813,9 @@ function wireUi() {
 
     document
         .getElementById("orgComplianceModalClose")
+        ?.addEventListener("click", closeNoticeModal);
+    document
+        .getElementById("orgComplianceModalCloseX")
         ?.addEventListener("click", closeNoticeModal);
     document.getElementById("orgComplianceModal")?.addEventListener("click", (e) => {
         if (e.target === e.currentTarget) closeNoticeModal();
