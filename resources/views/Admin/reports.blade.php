@@ -290,47 +290,61 @@
     .reports-modal {
       position: relative;
       background: #fff;
-      border-radius: 16px;
-      width: min(520px, 100%);
-      max-height: min(90vh, 900px);
+      border-radius: 18px;
+      width: min(560px, 100%);
+      max-height: min(92vh, 920px);
       overflow: auto;
-      padding: 1.35rem 1.5rem 1.25rem;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+      padding: 1.25rem 1.35rem 1.15rem;
+      box-shadow: 0 22px 55px rgba(15, 23, 42, 0.22);
       text-align: left;
     }
+    .reports-modal-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 1.05rem;
+    }
+    .reports-modal-head-main {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      min-width: 0;
+      padding-right: 0.25rem;
+    }
+    .reports-modal h2 {
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #0f172a;
+      text-align: left;
+      line-height: 1.25;
+    }
     .reports-modal-close {
-      position: absolute;
-      top: 0.9rem;
-      right: 0.9rem;
       width: 32px;
       height: 32px;
       border: none;
       border-radius: 8px;
-      background: transparent;
+      background: #f1f5f9;
       color: #64748b;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      font-size: 1.1rem;
+      font-size: 1rem;
       line-height: 1;
+      flex-shrink: 0;
     }
     .reports-modal-close:hover {
-      background: #f1f5f9;
+      background: #e2e8f0;
       color: #0f172a;
-    }
-    .reports-modal h2 {
-      margin: 0 2.25rem 1.15rem 0;
-      font-size: 1.2rem;
-      font-weight: 700;
-      color: #0f172a;
-      text-align: left;
     }
     .reports-kv-list {
       display: flex;
       flex-direction: column;
-      gap: 0.85rem;
-      margin-bottom: 1.15rem;
+      gap: 0.7rem;
+      margin-bottom: 0.95rem;
     }
     .reports-kv-row {
       display: flex;
@@ -340,7 +354,7 @@
     }
     .reports-kv-label {
       flex: 0 0 auto;
-      max-width: 45%;
+      max-width: 42%;
       font-size: 13px;
       color: #94a3b8;
       font-weight: 500;
@@ -349,20 +363,39 @@
     .reports-kv-value {
       flex: 1 1 auto;
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 650;
       color: #0f172a;
       text-align: right;
       word-break: break-word;
     }
-    .reports-modal-section {
-      border-top: 1px solid #e5e7eb;
-      padding-top: 1rem;
-      margin-top: 0.25rem;
-      text-align: left;
+    .reports-reason-callout {
+      margin: 0 0 1rem;
+      padding: 0.85rem 1rem;
+      border-radius: 12px;
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
     }
-    .reports-modal-section + .reports-modal-section {
-      border-top: none;
-      padding-top: 0.85rem;
+    .reports-reason-callout__label {
+      display: block;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #b45309;
+      margin-bottom: 0.25rem;
+    }
+    .reports-reason-callout__value {
+      font-size: 14px;
+      font-weight: 700;
+      color: #92400e;
+      line-height: 1.35;
+      word-break: break-word;
+    }
+    .reports-modal-section {
+      border-top: 1px solid #eef2f7;
+      padding-top: 0.9rem;
+      margin-top: 0.15rem;
+      text-align: left;
     }
     .reports-modal-section-title {
       font-size: 13px;
@@ -373,11 +406,76 @@
     }
     .reports-modal-section-body {
       font-size: 13px;
-      color: #475569;
+      color: #64748b;
       line-height: 1.5;
       text-align: left;
       white-space: pre-wrap;
       word-break: break-word;
+    }
+    .reports-status-update {
+      margin-top: 1rem;
+      padding-top: 0.95rem;
+      border-top: 1px solid #eef2f7;
+    }
+    .reports-status-update__label {
+      display: block;
+      font-size: 12px;
+      font-weight: 650;
+      color: #64748b;
+      margin-bottom: 0.55rem;
+    }
+    .reports-status-pills {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.35rem;
+      padding: 0.3rem;
+      border-radius: 999px;
+      background: #f1f5f9;
+    }
+    .reports-status-pill {
+      border: none;
+      border-radius: 999px;
+      padding: 0.45rem 0.35rem;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      color: #64748b;
+      background: transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      line-height: 1.2;
+    }
+    .reports-status-pill:hover { color: #0f172a; background: #fff; }
+    .reports-status-pill.is-active {
+      background: #fff;
+      color: #0f172a;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+    }
+    .reports-status-pill.is-active[data-status="pending"] {
+      background: #fef3c7;
+      color: #92400e;
+      box-shadow: none;
+    }
+    .reports-status-pill.is-active[data-status="under_review"] {
+      background: #dbeafe;
+      color: #1e40af;
+      box-shadow: none;
+    }
+    .reports-status-pill.is-active[data-status="resolved"] {
+      background: #d1fae5;
+      color: #065f46;
+      box-shadow: none;
+    }
+    .reports-status-pill.is-active[data-status="dismissed"] {
+      background: #e5e7eb;
+      color: #374151;
+      box-shadow: none;
+    }
+    @media (max-width: 520px) {
+      .reports-status-pills {
+        grid-template-columns: 1fr 1fr;
+        border-radius: 14px;
+      }
     }
     .reports-history-list {
       display: flex;
@@ -454,37 +552,38 @@
       display: flex;
       flex-direction: column;
       gap: 0.55rem;
-      margin-top: 1.25rem;
+      margin-top: 1.15rem;
     }
     .reports-actions-bar {
       display: flex;
-      align-items: center;
-      gap: 0.55rem;
+      align-items: stretch;
+      gap: 0.6rem;
       flex-wrap: wrap;
     }
     .reports-actions-dropdown {
       position: relative;
-      flex: 1 1 auto;
-      min-width: 160px;
+      flex: 1 1 0;
+      min-width: 140px;
     }
     .reports-actions-dropdown[hidden] { display: none !important; }
     .reports-actions-toggle {
       width: 100%;
       border: 1px solid #cbd5e1;
       border-radius: 999px;
-      padding: 0.65rem 1rem;
-      background: #0f172a;
-      color: #fff;
+      padding: 0.65rem 1.05rem;
+      background: #fff;
+      color: #334155;
       font-family: inherit;
       font-size: 0.85rem;
-      font-weight: 600;
+      font-weight: 650;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
+      justify-content: center;
+      gap: 0.4rem;
     }
-    .reports-actions-toggle:hover { background: #1e293b; }
+    .reports-actions-toggle:hover { background: #f8fafc; color: #0f172a; }
+    .reports-actions-toggle .bi-chevron-up { display: none; }
     .reports-actions-menu {
       position: absolute;
       left: 0;
@@ -569,6 +668,8 @@
     .btn-reports-primary {
       background: #16a34a;
       color: #fff;
+      flex: 1 1 0;
+      min-width: 160px;
     }
     .btn-reports-primary:hover { background: #15803d; color: #fff; }
     .btn-reports-review {
@@ -796,18 +897,23 @@
 
 <div class="reports-modal-overlay" id="reportDetailModal" hidden>
   <div class="reports-modal" role="dialog" aria-modal="true" aria-labelledby="reportDetailTitle">
-    <button type="button" class="reports-modal-close" id="reportModalCloseBtn" aria-label="Close">
-      <i class="bi bi-x-lg" aria-hidden="true"></i>
-    </button>
-    <h2 id="reportDetailTitle">View Report</h2>
+    <div class="reports-modal-head">
+      <div class="reports-modal-head-main">
+        <h2 id="reportDetailTitle">Report</h2>
+        <span class="badge admin-report-status admin-report-status--pending" id="reportModalStatusBadge">Pending</span>
+      </div>
+      <button type="button" class="reports-modal-close" id="reportModalCloseBtn" aria-label="Close">
+        <i class="bi bi-x-lg" aria-hidden="true"></i>
+      </button>
+    </div>
 
     <div class="reports-kv-list">
       <div class="reports-kv-row">
-        <span class="reports-kv-label">Reported Content</span>
+        <span class="reports-kv-label">Reported content</span>
         <span class="reports-kv-value" id="reportModalTarget">—</span>
       </div>
       <div class="reports-kv-row">
-        <span class="reports-kv-label">Report Type</span>
+        <span class="reports-kv-label">Report type</span>
         <span class="reports-kv-value" id="reportModalType">—</span>
       </div>
       <div class="reports-kv-row">
@@ -815,35 +921,41 @@
         <span class="reports-kv-value" id="reportModalOrg">—</span>
       </div>
       <div class="reports-kv-row">
-        <span class="reports-kv-label">Reported By</span>
+        <span class="reports-kv-label">Reported by</span>
         <span class="reports-kv-value" id="reportModalReporter">—</span>
       </div>
       <div class="reports-kv-row">
-        <span class="reports-kv-label">Report Reason</span>
-        <span class="reports-kv-value" id="reportModalReason">—</span>
-      </div>
-      <div class="reports-kv-row">
-        <span class="reports-kv-label">Date Reported</span>
+        <span class="reports-kv-label">Date reported</span>
         <span class="reports-kv-value" id="reportModalReportedAt">—</span>
-      </div>
-      <div class="reports-kv-row">
-        <span class="reports-kv-label">Status</span>
-        <span class="reports-kv-value" id="reportModalStatus">—</span>
       </div>
     </div>
 
+    <div class="reports-reason-callout" aria-label="Report reason">
+      <span class="reports-reason-callout__label">Report reason</span>
+      <div class="reports-reason-callout__value" id="reportModalReason">—</div>
+    </div>
+
     <div class="reports-modal-section">
-      <h3 class="reports-modal-section-title">Report Description</h3>
+      <h3 class="reports-modal-section-title">Report description</h3>
       <p class="reports-modal-section-body" id="reportModalDetails">—</p>
     </div>
     <div class="reports-modal-section">
-      <h3 class="reports-modal-section-title">Supporting Evidence</h3>
+      <h3 class="reports-modal-section-title">Supporting evidence</h3>
       <p class="reports-modal-section-body" id="reportModalEvidence">No attachments provided.</p>
     </div>
     <div class="reports-modal-section">
-      <h3 class="reports-modal-section-title">Communication History</h3>
+      <h3 class="reports-modal-section-title">Communication history</h3>
       <div class="reports-history-list" id="reportModalHistory">
         <p class="reports-history-empty">No notices sent yet.</p>
+      </div>
+    </div>
+
+    <div class="reports-status-update">
+      <span class="reports-status-update__label">Update status</span>
+      <div class="reports-status-pills" role="group" aria-label="Report status">
+        <button type="button" class="reports-status-pill" data-status="pending">Pending</button>
+        <button type="button" class="reports-status-pill" data-status="under_review">Under Review</button>
+        <button type="button" class="reports-status-pill" data-status="resolved">Resolved</button>
       </div>
     </div>
 
@@ -857,47 +969,21 @@
             aria-haspopup="menu"
             aria-expanded="false"
           >
-            <span>Actions</span>
+            <span>Send notice</span>
             <i class="bi bi-chevron-up" aria-hidden="true"></i>
           </button>
           <div class="reports-actions-menu" id="reportActionsMenu" role="menu">
             <div class="reports-actions-menu-group" id="reportModalNoticeActionsRow" hidden>
-              <button type="button" id="reportModalClarifyBtn" role="menuitem">Request Clarification</button>
               <button type="button" class="is-warning" id="reportModalWarningBtn" role="menuitem">Issue Warning</button>
             </div>
             <div class="reports-actions-menu-group" id="reportModalDecisionActionsRow" hidden>
               <button type="button" class="is-success" id="reportModalAcceptBtn" role="menuitem">Accept Corrective Action</button>
               <button type="button" class="is-danger" id="reportModalDeactivateBtn" role="menuitem">Deactivate Content</button>
-              <button type="button" class="is-danger" id="reportModalDismissBtn" role="menuitem">Dismiss Report</button>
             </div>
           </div>
         </div>
-        <a class="btn-reports btn-reports-primary" id="reportModalOpenTargetBtn" href="#" hidden style="flex:1">Open reported content</a>
+        <a class="btn-reports btn-reports-primary" id="reportModalOpenTargetBtn" href="#" hidden>Open reported content</a>
       </div>
-    </div>
-  </div>
-</div>
-
-<div class="reports-submodal-overlay" id="reportClarifyModal" hidden>
-  <div class="reports-submodal" role="dialog" aria-modal="true" aria-labelledby="reportClarifyTitle">
-    <h3 id="reportClarifyTitle">Request Clarification</h3>
-    <p class="reports-submodal-meta" id="reportClarifyMeta">Report: —</p>
-    <div class="reports-form-field">
-      <label for="reportClarifyMessage">Message *</label>
-      <textarea id="reportClarifyMessage" placeholder="Explain what the organization needs to clarify…"></textarea>
-    </div>
-    <div class="reports-form-field">
-      <label for="reportClarifyDeadlineDays">Response deadline (days)</label>
-      <input id="reportClarifyDeadlineDays" type="number" min="1" max="30" value="3">
-    </div>
-    <label class="reports-form-check">
-      <input type="checkbox" id="reportClarifyRequestDocs">
-      Request supporting documents
-    </label>
-    <p class="reports-form-error" id="reportClarifyError" role="alert"></p>
-    <div class="reports-submodal-actions">
-      <button type="button" class="btn-reports btn-reports-secondary" id="reportClarifyCancelBtn">Cancel</button>
-      <button type="button" class="btn-reports btn-reports-primary" id="reportClarifySendBtn">Send Clarification Request</button>
     </div>
   </div>
 </div>
@@ -922,22 +1008,6 @@
     <div class="reports-submodal-actions">
       <button type="button" class="btn-reports btn-reports-secondary" id="reportWarningCancelBtn">Cancel</button>
       <button type="button" class="btn-reports btn-reports-warning" id="reportWarningSendBtn">Send Warning</button>
-    </div>
-  </div>
-</div>
-
-<div class="reports-submodal-overlay" id="reportDismissModal" hidden>
-  <div class="reports-submodal" role="dialog" aria-modal="true" aria-labelledby="reportDismissTitle">
-    <h3 id="reportDismissTitle">Dismiss Report</h3>
-    <p class="reports-submodal-meta">Provide remarks explaining why this report is being dismissed.</p>
-    <div class="reports-form-field">
-      <label for="reportDismissRemarks">Remarks *</label>
-      <textarea id="reportDismissRemarks" placeholder="False, invalid, or unsupported report…"></textarea>
-    </div>
-    <p class="reports-form-error" id="reportDismissError" role="alert"></p>
-    <div class="reports-submodal-actions">
-      <button type="button" class="btn-reports btn-reports-secondary" id="reportDismissCancelBtn">Cancel</button>
-      <button type="button" class="btn-reports btn-reports-danger" id="reportDismissConfirmBtn">Dismiss Report</button>
     </div>
   </div>
 </div>

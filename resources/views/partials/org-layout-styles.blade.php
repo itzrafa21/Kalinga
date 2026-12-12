@@ -330,10 +330,12 @@
   body.org-app #historyMissionsBody tr:has(a.btn-outline-info),
   body.org-app #volunteerTableBody tr:has(a.btn-outline-info),
   body.org-app #campaignsTableBody tr:has(a.btn-outline-info),
-  body.org-app #campaignHistoryTableBody tr:has(a.btn-outline-info) {
+  body.org-app #campaignHistoryTableBody tr:has(a.btn-outline-info),
+  body.org-app #orgComplianceBody tr:has(.btn-outline-info) {
     cursor: pointer;
   }
-  body.org-app a.btn-outline-info {
+  body.org-app a.btn-outline-info,
+  body.org-app button.btn-outline-info {
     --bs-btn-color: #15803d;
     --bs-btn-border-color: #16a34a;
     --bs-btn-hover-color: #fff;
@@ -352,21 +354,28 @@
     line-height: 1.2;
     text-decoration: none;
     white-space: nowrap;
+    font-family: inherit;
+    cursor: pointer;
   }
   body.org-app a.btn-outline-info:hover,
-  body.org-app a.btn-outline-info:focus {
+  body.org-app a.btn-outline-info:focus,
+  body.org-app button.btn-outline-info:hover,
+  body.org-app button.btn-outline-info:focus {
     color: #fff !important;
     background: #16a34a !important;
     border-color: #15803d !important;
     text-decoration: none;
   }
-  html[data-theme="dark"] body.org-app a.btn-outline-info {
+  html[data-theme="dark"] body.org-app a.btn-outline-info,
+  html[data-theme="dark"] body.org-app button.btn-outline-info {
     color: #86efac !important;
     border-color: #4ade80 !important;
     background: transparent !important;
   }
   html[data-theme="dark"] body.org-app a.btn-outline-info:hover,
-  html[data-theme="dark"] body.org-app a.btn-outline-info:focus {
+  html[data-theme="dark"] body.org-app a.btn-outline-info:focus,
+  html[data-theme="dark"] body.org-app button.btn-outline-info:hover,
+  html[data-theme="dark"] body.org-app button.btn-outline-info:focus {
     color: #fff !important;
     background: #16a34a !important;
     border-color: #4ade80 !important;

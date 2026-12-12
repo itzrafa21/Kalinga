@@ -123,16 +123,8 @@ document.addEventListener("DOMContentLoaded", () => {
             closeSubmodal("reportEnforceModal");
             return;
         }
-        if (isSubmodalOpen("reportDismissModal")) {
-            closeSubmodal("reportDismissModal");
-            return;
-        }
         if (isSubmodalOpen("reportWarningModal")) {
             closeSubmodal("reportWarningModal");
-            return;
-        }
-        if (isSubmodalOpen("reportClarifyModal")) {
-            closeSubmodal("reportClarifyModal");
             return;
         }
         const dropdown = document.getElementById("reportActionsDropdown");
@@ -143,11 +135,7 @@ document.addEventListener("DOMContentLoaded", () => {
         closeReportDetailModal();
     });
 
-    document
-        .getElementById("reportModalClarifyBtn")
-        ?.addEventListener("click", () => openClarifyModal());
     document.getElementById("reportModalWarningBtn")?.addEventListener("click", () => openWarningModal());
-    document.getElementById("reportModalDismissBtn")?.addEventListener("click", () => openDismissModal());
 
     document.getElementById("reportModalAcceptBtn")?.addEventListener("click", async () => {
         if (!activeReportId) return;
@@ -158,12 +146,11 @@ document.addEventListener("DOMContentLoaded", () => {
         openEnforceModal("deactivate");
     });
 
-    document.getElementById("reportClarifyCancelBtn")?.addEventListener("click", () => {
-        closeSubmodal("reportClarifyModal");
-    });
-    document.getElementById("reportClarifySendBtn")?.addEventListener("click", () => sendClarification());
-    document.getElementById("reportClarifyModal")?.addEventListener("click", (e) => {
-        if (e.target === e.currentTarget) closeSubmodal("reportClarifyModal");
+    document.querySelectorAll(".reports-status-pill").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const next = btn.getAttribute("data-status") || "";
+            void handleStatusPillClick(next);
+        });
     });
 
     document.getElementById("reportWarningCancelBtn")?.addEventListener("click", () => {
@@ -172,14 +159,6 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("reportWarningSendBtn")?.addEventListener("click", () => sendWarning());
     document.getElementById("reportWarningModal")?.addEventListener("click", (e) => {
         if (e.target === e.currentTarget) closeSubmodal("reportWarningModal");
-    });
-
-    document.getElementById("reportDismissCancelBtn")?.addEventListener("click", () => {
-        closeSubmodal("reportDismissModal");
-    });
-    document.getElementById("reportDismissConfirmBtn")?.addEventListener("click", () => confirmDismiss());
-    document.getElementById("reportDismissModal")?.addEventListener("click", (e) => {
-        if (e.target === e.currentTarget) closeSubmodal("reportDismissModal");
     });
 
     document.getElementById("reportEnforceCancelBtn")?.addEventListener("click", () => {
@@ -691,6 +670,22 @@ function hasOrganizationResponse() {
     });
 }
 
+/** @param {ReportStatusUi} status */
+function syncStatusBadge(status) {
+    const badge = document.getElementById("reportModalStatusBadge");
+    if (!badge) return;
+    badge.textContent = statusLabel(status);
+    badge.className = `badge admin-report-status admin-report-status--${status}`;
+}
+
+/** @param {ReportStatusUi} status */
+function syncStatusPills(status) {
+    document.querySelectorAll(".reports-status-pill").forEach((btn) => {
+        const key = btn.getAttribute("data-status") || "";
+        btn.classList.toggle("is-active", key === status);
+    });
+}
+
 /** @param {ReportRow} row */
 function syncReportActionMenu(row) {
     const noticeRow = document.getElementById("reportModalNoticeActionsRow");
@@ -705,6 +700,56 @@ function syncReportActionMenu(row) {
     if (decisionRow) decisionRow.hidden = !(actionable && orgResponded);
     if (actionsDropdown) actionsDropdown.hidden = !actionable;
     closeActionsDropdown();
+    syncStatusBadge(row.status);
+    syncStatusPills(row.status);
+}
+
+/**
+ * @param {string} nextStatusRaw
+ */
+async function handleStatusPillClick(nextStatusRaw) {
+    const row = getActiveReport();
+    if (!row) return;
+    const next = normalizeReportStatus(nextStatusRaw);
+    if (next === row.status) return;
+
+    const label = statusLabel(next);
+    const ok = await adminConfirm(`Set this report status to ${label}?`, {
+        title: "Update status",
+        confirmLabel: "Update",
+    });
+    if (!ok) return;
+
+    try {
+        /** @type {Record<string, unknown>} */
+        const payload = {
+            status: statusFirestoreValue(next),
+            updatedAt: serverTimestamp(),
+        };
+        if (next === "under_review") {
+            payload.underReviewAt = serverTimestamp();
+            payload.reviewedBy = currentAdminUid || null;
+        }
+        if (next === "resolved") {
+            payload.reviewedAt = serverTimestamp();
+            payload.reviewedBy = currentAdminUid || null;
+            payload.decision = "resolved";
+        }
+        await updateDoc(doc(db, "reports", row.id), payload);
+        patchReportLocal(row.id, {
+            statusRaw: statusFirestoreValue(next),
+            status: next,
+        });
+        updateStats();
+        renderFilteredReports();
+        const updated = getActiveReport();
+        if (updated) {
+            syncReportActionMenu(updated);
+        }
+    } catch (error) {
+        console.error("[ERROR] Status update failed:", error);
+        await adminAlert("Could not update report status.", { title: "Update failed" });
+    }
 }
 
 function renderHistory() {
@@ -809,7 +854,7 @@ async function openReportDetailModal(row) {
     const typeLabel = typeLabelForRow(row);
     const targetHref = getTargetHref(row);
     const title = document.getElementById("reportDetailTitle");
-    if (title) title.textContent = `View Report — ${row.displayId}`;
+    if (title) title.textContent = `Report ${row.displayId || ""}`.trim();
 
     const setText = (id, value) => {
         const el = document.getElementById(id);
@@ -822,9 +867,10 @@ async function openReportDetailModal(row) {
     setText("reportModalReporter", row.reporterName || "—");
     setText("reportModalReason", row.reason || "—");
     setText("reportModalReportedAt", formatDateShort(row.createdAt));
-    setText("reportModalStatus", statusLabel(row.status));
     setText("reportModalDetails", row.details || "No description provided.");
     setText("reportModalEvidence", "No attachments provided.");
+    syncStatusBadge(row.status);
+    syncStatusPills(row.status);
 
     const openTargetBtn = document.getElementById("reportModalOpenTargetBtn");
     if (openTargetBtn) {
@@ -872,22 +918,6 @@ function closeReportDetailModal() {
     activeNotices = [];
 }
 
-function openClarifyModal() {
-    const row = getActiveReport();
-    if (!row) return;
-    const meta = document.getElementById("reportClarifyMeta");
-    if (meta) meta.textContent = `Report: ${row.displayId} · Action: Request Clarification`;
-    const message = document.getElementById("reportClarifyMessage");
-    const days = document.getElementById("reportClarifyDeadlineDays");
-    const docs = document.getElementById("reportClarifyRequestDocs");
-    const err = document.getElementById("reportClarifyError");
-    if (message) message.value = "";
-    if (days) days.value = "3";
-    if (docs) docs.checked = false;
-    if (err) err.textContent = "";
-    openSubmodal("reportClarifyModal");
-}
-
 function openWarningModal() {
     const row = getActiveReport();
     if (!row) return;
@@ -902,14 +932,6 @@ function openWarningModal() {
     if (days) days.value = "3";
     if (err) err.textContent = "";
     openSubmodal("reportWarningModal");
-}
-
-function openDismissModal() {
-    const remarks = document.getElementById("reportDismissRemarks");
-    const err = document.getElementById("reportDismissError");
-    if (remarks) remarks.value = "";
-    if (err) err.textContent = "";
-    openSubmodal("reportDismissModal");
 }
 
 /** @param {EnforceAction} action */
@@ -1009,41 +1031,6 @@ async function createNoticeAndSetUnderReview(notice) {
     });
 }
 
-async function sendClarification() {
-    const messageEl = document.getElementById("reportClarifyMessage");
-    const daysEl = document.getElementById("reportClarifyDeadlineDays");
-    const docsEl = document.getElementById("reportClarifyRequestDocs");
-    const err = document.getElementById("reportClarifyError");
-    const message = String(messageEl?.value || "").trim();
-    if (!message) {
-        if (err) err.textContent = "Message is required.";
-        messageEl?.focus();
-        return;
-    }
-    if (err) err.textContent = "";
-
-    try {
-        await createNoticeAndSetUnderReview({
-            type: "clarification",
-            message,
-            deadlineDays: Number(daysEl?.value || 3),
-            requestDocuments: Boolean(docsEl?.checked),
-        });
-        closeSubmodal("reportClarifyModal");
-        updateStats();
-        renderFilteredReports();
-        const row = getActiveReport();
-        if (row) await openReportDetailModal(row);
-        await adminAlert("Clarification request sent. Report is now Under Review.", {
-            title: "Notice sent",
-        });
-    } catch (error) {
-        console.error("[ERROR] Clarification failed:", error);
-        if (err) err.textContent = "Could not send clarification request.";
-        await adminAlert("Could not send clarification request.", { title: "Send failed" });
-    }
-}
-
 async function sendWarning() {
     const violationEl = document.getElementById("reportWarningViolation");
     const actionEl = document.getElementById("reportWarningAction");
@@ -1133,43 +1120,6 @@ async function reflectAdminDecisionToOrg(row, decision, remarks = "") {
             "The report was updated, but the organization notice could not be synced. Ask the org to refresh, or re-open this report and apply the decision again if needed.",
             { title: "Org sync warning" }
         );
-    }
-}
-
-async function confirmDismiss() {
-    const remarksEl = document.getElementById("reportDismissRemarks");
-    const err = document.getElementById("reportDismissError");
-    const remarks = String(remarksEl?.value || "").trim();
-    if (!remarks) {
-        if (err) err.textContent = "Remarks are required.";
-        remarksEl?.focus();
-        return;
-    }
-    if (err) err.textContent = "";
-    if (!activeReportId) return;
-
-    const row = getActiveReport();
-    try {
-        await updateDoc(doc(db, "reports", activeReportId), {
-            status: "dismissed",
-            decision: "dismissed",
-            dismissRemarks: remarks,
-            reviewedAt: serverTimestamp(),
-            reviewedBy: currentAdminUid || null,
-        });
-        await reflectAdminDecisionToOrg(row, "dismissed", remarks);
-        patchReportLocal(activeReportId, {
-            statusRaw: "dismissed",
-            status: "dismissed",
-        });
-        closeSubmodal("reportDismissModal");
-        updateStats();
-        closeReportDetailModal();
-        renderFilteredReports();
-    } catch (error) {
-        console.error("[ERROR] Dismiss failed:", error);
-        if (err) err.textContent = "Could not dismiss report.";
-        await adminAlert("Could not dismiss report.", { title: "Update failed" });
     }
 }
 

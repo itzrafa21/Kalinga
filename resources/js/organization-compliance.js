@@ -466,8 +466,8 @@ function renderTablePage(rows) {
           <td>${escapeHtml(notice.targetName || "—")}</td>
           <td>${formatDeadlineCell(notice.deadlineAt)}</td>
           <td class="col-status">${statusPill(status)}</td>
-          <td class="col-actions">
-            <button type="button" class="mission-action-btn js-open-notice" data-notice-id="${escapeHtml(notice.id)}">
+          <td class="col-actions text-nowrap">
+            <button type="button" class="btn btn-sm btn-outline-info js-open-notice" data-notice-id="${escapeHtml(notice.id)}" title="${escapeHtml(actionLabel)} notice">
               ${escapeHtml(actionLabel)}
             </button>
           </td>
