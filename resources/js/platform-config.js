@@ -280,6 +280,7 @@ export function getLevelForPoints(totalPoints, levels = null) {
                 id: lv.id,
                 name: lv.name || lv.id,
                 color: normalizeLevelColor(lv.color),
+                imageUrl: lv.imageUrl || "",
             };
         }
     }
@@ -290,10 +291,11 @@ export function getLevelForPoints(totalPoints, levels = null) {
             id: first.id,
             name: first.name || first.id,
             color: normalizeLevelColor(first.color),
+            imageUrl: first.imageUrl || "",
         };
     }
 
-    return { id: "", name: "", color: "#94a3b8" };
+    return { id: "", name: "", color: "#94a3b8", imageUrl: "" };
 }
 
 /** Resolve level label + color from Rules & Rewards config. */

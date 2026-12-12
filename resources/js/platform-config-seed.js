@@ -35,6 +35,7 @@ export function badgesFromLevels(levels = SEED_LEVELS) {
         type: "Level up",
         requiredPoints: Number(lv.min) || 0,
         color: lv.color || "#94a3b8",
+        imageUrl: lv.imageUrl || "",
         active: true,
     }));
 }

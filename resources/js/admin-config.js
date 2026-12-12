@@ -8,8 +8,12 @@ import {
     badgesFromLevels,
     buildInitialPlatformConfigSeed,
 } from "./platform-config-seed.js";
+import { uploadFileToCloudinary } from "./cloudinary-upload.js";
 
 const CONFIG_DOC = ["platform_config", "settings"];
+
+/** @type {File|null} */
+let pendingLevelImageFile = null;
 
 document.addEventListener("DOMContentLoaded", () => {
     checkAdminAuth();
@@ -18,6 +22,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (saveBtn) {
         saveBtn.addEventListener("click", () => saveConfigToFirestore());
     }
+    wireAddLevelModal();
 });
 
 function checkAdminAuth() {
@@ -422,17 +427,22 @@ function normalizeStoredLevelColor(color) {
     return "#94a3b8";
 }
 
-function createLevelRowElement({ id, name, description, min, max, color }) {
+function createLevelRowElement({ id, name, description, min, max, color, imageUrl }) {
     const key = id || String(name).replace(/\s+/g, "");
     const col = normalizeStoredLevelColor(color);
     const minVal = min ?? 0;
     const maxVal = max === null || max === undefined ? "" : String(max);
+    const img = String(imageUrl || "").trim();
+    const media = img
+        ? `<img class="level-thumb" src="${escapeHtml(img)}" alt="" data-level-image="${escapeHtml(img)}" data-level-color="${escapeHtml(col)}">`
+        : `<div class="level-dot" data-level-color="${escapeHtml(col)}" style="background:${escapeHtml(col)};"></div>`;
     const row = document.createElement("div");
     row.className = "level-row";
     row.id = "lv-" + key;
+    if (img) row.dataset.imageUrl = img;
     row.innerHTML = `
       <div class="level-info">
-        <div class="level-dot" data-level-color="${escapeHtml(col)}" style="background:${escapeHtml(col)};"></div>
+        ${media}
         <div><div class="level-name">${escapeHtml(name)}</div><div class="level-sub">${escapeHtml(description || "Custom level")}</div></div>
       </div>
       <div class="range-row">
@@ -447,14 +457,11 @@ function createLevelRowElement({ id, name, description, min, max, color }) {
 
 function renderLevelsList(levels) {
     const list = document.getElementById("level-list");
-    const form = document.getElementById("add-level-form");
-    if (!list || !form) return;
+    if (!list) return;
 
-    list.querySelectorAll(".level-row[id^='lv-']").forEach((row) => row.remove());
-
+    list.innerHTML = "";
     (levels || []).forEach((lv) => {
-        const row = createLevelRowElement(lv);
-        list.insertBefore(row, form);
+        list.appendChild(createLevelRowElement(lv));
     });
 }
 
@@ -465,18 +472,151 @@ function bindLevelRow(row, key) {
     row.querySelector("[data-remove-level]")?.addEventListener("click", () => removeLevel(key));
 }
 
+function setLevelModalError(message) {
+    const err = document.getElementById("nlError");
+    if (!err) return;
+    err.textContent = String(message || "").trim();
+}
+
+function resetLevelImageUi() {
+    pendingLevelImageFile = null;
+    const input = document.getElementById("nl-image");
+    const preview = document.getElementById("nlImagePreview");
+    const icon = document.getElementById("nlImageIcon");
+    const label = document.getElementById("nlImageLabel");
+    const hint = document.getElementById("nlImageHint");
+    if (input) input.value = "";
+    if (preview) {
+        preview.hidden = true;
+        preview.removeAttribute("src");
+    }
+    if (icon) icon.hidden = false;
+    if (label) label.textContent = "Upload image";
+    if (hint) hint.textContent = "JPG or PNG, optional";
+}
+
+function closeAddLevelModal() {
+    const overlay = document.getElementById("addLevelModal");
+    if (!overlay) return;
+    overlay.hidden = true;
+    overlay.classList.remove("is-open");
+    document.getElementById("addLevelForm")?.reset();
+    resetLevelImageUi();
+    setLevelModalError("");
+    const submit = document.getElementById("addLevelSubmit");
+    if (submit) {
+        submit.disabled = false;
+        submit.textContent = "Add level";
+    }
+}
+
 window.showAddLevel = function () {
-    document.getElementById("add-level-form").style.display = "block";
-    document.getElementById("nl-name").focus();
+    const overlay = document.getElementById("addLevelModal");
+    if (!overlay) return;
+    document.getElementById("addLevelForm")?.reset();
+    resetLevelImageUi();
+    setLevelModalError("");
+    overlay.hidden = false;
+    overlay.classList.add("is-open");
+    document.getElementById("nl-name")?.focus();
 };
 
-window.addLevel = function () {
-    const name = document.getElementById("nl-name").value.trim();
-    const desc = document.getElementById("nl-desc").value.trim();
-    const mn = document.getElementById("nl-min").value || "0";
-    const mx = document.getElementById("nl-max").value || "";
-    if (!name) return;
+window.closeAddLevelModal = closeAddLevelModal;
+
+function wireAddLevelModal() {
+    const overlay = document.getElementById("addLevelModal");
+    const form = document.getElementById("addLevelForm");
+    const dropzone = document.getElementById("nlImageDropzone");
+    const fileInput = document.getElementById("nl-image");
+    const cancelBtn = document.getElementById("addLevelCancel");
+    if (!overlay || overlay.dataset.wired === "1") return;
+    overlay.dataset.wired = "1";
+
+    cancelBtn?.addEventListener("click", closeAddLevelModal);
+    overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) closeAddLevelModal();
+    });
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && overlay.classList.contains("is-open")) {
+            closeAddLevelModal();
+        }
+    });
+    dropzone?.addEventListener("click", () => fileInput?.click());
+    fileInput?.addEventListener("change", () => {
+        const file = fileInput.files?.[0] || null;
+        pendingLevelImageFile = file;
+        const preview = document.getElementById("nlImagePreview");
+        const icon = document.getElementById("nlImageIcon");
+        const label = document.getElementById("nlImageLabel");
+        const hint = document.getElementById("nlImageHint");
+        if (!file) {
+            resetLevelImageUi();
+            return;
+        }
+        if (!/^image\/(jpeg|jpg|png)$/i.test(file.type)) {
+            pendingLevelImageFile = null;
+            fileInput.value = "";
+            setLevelModalError("Image must be JPG or PNG.");
+            return;
+        }
+        setLevelModalError("");
+        if (label) label.textContent = file.name;
+        if (hint) hint.textContent = `${Math.round(file.size / 1024)} KB`;
+        if (preview) {
+            preview.hidden = false;
+            preview.src = URL.createObjectURL(file);
+        }
+        if (icon) icon.hidden = true;
+    });
+    form?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        void addLevelFromModal();
+    });
+}
+
+async function addLevelFromModal() {
+    const name = document.getElementById("nl-name")?.value.trim() || "";
+    const desc = document.getElementById("nl-desc")?.value.trim() || "";
+    const mn = document.getElementById("nl-min")?.value || "0";
+    const mx = document.getElementById("nl-max")?.value || "";
+    const submit = document.getElementById("addLevelSubmit");
+    if (!name) {
+        setLevelModalError("Level name is required.");
+        document.getElementById("nl-name")?.focus();
+        return;
+    }
+
     const key = name.replace(/\s+/g, "");
+    if (document.getElementById("lv-" + key)) {
+        setLevelModalError("A level with this name already exists.");
+        return;
+    }
+
+    let imageUrl = "";
+    if (pendingLevelImageFile) {
+        if (submit) {
+            submit.disabled = true;
+            submit.textContent = "Uploading…";
+        }
+        try {
+            const uploaded = await uploadFileToCloudinary(pendingLevelImageFile, {
+                folder: "kalinga/platform/levels",
+                resourceType: "image",
+                maxBytes: 5 * 1024 * 1024,
+                tags: ["volunteer-level", key],
+            });
+            imageUrl = uploaded.url || "";
+        } catch (err) {
+            console.error(err);
+            setLevelModalError(err?.message || "Could not upload image.");
+            if (submit) {
+                submit.disabled = false;
+                submit.textContent = "Add level";
+            }
+            return;
+        }
+    }
+
     const colors = ["#94a3b8", "#3b82f6", "#10b981", "#8b5cf6", "#f59e0b", "#a78bfa"];
     const col = colors[Math.floor(Math.random() * colors.length)];
     const row = createLevelRowElement({
@@ -486,15 +626,16 @@ window.addLevel = function () {
         min: parseFloat(mn) || 0,
         max: mx === "" ? null : parseFloat(mx),
         color: col,
+        imageUrl,
     });
     bindLevelRow(row, key);
-    document.getElementById("level-list").insertBefore(row, document.getElementById("add-level-form"));
-    document.getElementById("nl-name").value = "";
-    document.getElementById("nl-desc").value = "";
-    document.getElementById("nl-min").value = "";
-    document.getElementById("nl-max").value = "";
-    document.getElementById("add-level-form").style.display = "none";
+    document.getElementById("level-list")?.appendChild(row);
+    closeAddLevelModal();
     persistConfig();
+}
+
+window.addLevel = function () {
+    void addLevelFromModal();
 };
 
 window.removeLevel = async function (k) {
@@ -552,6 +693,10 @@ function collectConfigFromDom() {
     const levels = [];
     document.querySelectorAll("#level-list .level-row[id^='lv-']").forEach((row) => {
         const inputs = row.querySelectorAll(".range-in");
+        const imageUrl =
+            row.dataset.imageUrl ||
+            row.querySelector("[data-level-image]")?.getAttribute("data-level-image") ||
+            "";
         levels.push({
             id: row.id.replace(/^lv-/, ""),
             name: row.querySelector(".level-name")?.textContent?.trim() || "",
@@ -559,10 +704,11 @@ function collectConfigFromDom() {
             min: parseFloat(inputs[0]?.value) || 0,
             max: inputs[1]?.value === "" ? null : parseFloat(inputs[1]?.value),
             color: normalizeStoredLevelColor(
-                row.querySelector(".level-dot")?.getAttribute("data-level-color") ||
+                row.querySelector("[data-level-color]")?.getAttribute("data-level-color") ||
                     row.querySelector(".level-dot")?.style.background ||
                     "#94a3b8"
             ),
+            imageUrl: String(imageUrl || "").trim(),
         });
     });
 

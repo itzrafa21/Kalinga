@@ -223,6 +223,10 @@
 
     .level-info { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
     .level-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .level-thumb {
+      width: 32px; height: 32px; border-radius: 8px; object-fit: cover;
+      flex-shrink: 0; border: 1px solid #e5e7eb; background: #f8fafc;
+    }
     .range-row { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
     .badge-icon {
       width: 30px; height: 30px; border-radius: 8px;
@@ -233,6 +237,60 @@
       font-size: 10px; font-weight: 500; padding: 3px 8px; border-radius: 20px; border: 1px solid;
     }
     .saved-flash { color: var(--color-accent); font-size: 11px; display: none; align-items: center; gap: 4px; }
+
+    .level-modal-overlay {
+      position: fixed; inset: 0; background: rgba(15, 36, 25, 0.55);
+      display: none; align-items: center; justify-content: center;
+      z-index: 4200; padding: 1rem;
+    }
+    .level-modal-overlay.is-open { display: flex; }
+    .level-modal-overlay[hidden] { display: none !important; }
+    .level-modal {
+      width: min(100%, 440px); background: #fff; border-radius: 14px;
+      padding: 1.25rem 1.3rem 1.15rem; box-shadow: 0 18px 48px rgba(15, 23, 42, 0.22);
+    }
+    .level-modal h2 {
+      margin: 0 0 0.25rem; font-size: 1.1rem; color: #111827; font-weight: 700;
+    }
+    .level-modal__sub {
+      margin: 0 0 1rem; font-size: 0.85rem; color: #6b7280; line-height: 1.4;
+    }
+    .level-modal-field { display: block; margin-bottom: 0.85rem; }
+    .level-modal-field > span {
+      display: block; font-size: 0.8rem; font-weight: 650; color: #374151; margin-bottom: 0.35rem;
+    }
+    .level-modal-field input[type="text"],
+    .level-modal-field input[type="number"] {
+      width: 100%; height: 36px; padding: 0 0.7rem; border: 1px solid #d1d5db;
+      border-radius: 8px; font: inherit; font-size: 0.9rem; color: #111827; background: #fff;
+      box-sizing: border-box;
+    }
+    .level-modal-field input:focus {
+      outline: none; border-color: var(--color-accent);
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.15);
+    }
+    .level-modal-range {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;
+    }
+    .level-modal-image {
+      width: 100%; border: 1.5px dashed #cbd5e1; border-radius: 10px;
+      background: #f8fafc; padding: 0.9rem; display: flex; flex-direction: column;
+      align-items: center; gap: 0.35rem; cursor: pointer; font: inherit; color: #334155;
+    }
+    .level-modal-image:hover { background: #f1f5f9; }
+    .level-modal-image img {
+      width: 64px; height: 64px; border-radius: 10px; object-fit: cover;
+      border: 1px solid #e5e7eb;
+    }
+    .level-modal-image i { font-size: 1.35rem; color: #64748b; }
+    .level-modal-image strong { font-size: 0.85rem; }
+    .level-modal-image span { font-size: 0.75rem; color: #94a3b8; }
+    .level-modal-error {
+      margin: 0 0 0.75rem; font-size: 0.82rem; color: #b91c1c; min-height: 1rem;
+    }
+    .level-modal-actions {
+      display: flex; justify-content: flex-end; gap: 0.55rem; flex-wrap: wrap;
+    }
   </style>
 </head>
 <body class="admin-app">
@@ -428,18 +486,7 @@
               </button>
             </div>
             <div class="section-body">
-              <div id="level-list">
-                <div id="add-level-form" style="display:none;">
-                  <div class="add-row">
-                    <input id="nl-name" placeholder="Level name" />
-                    <input id="nl-desc" placeholder="Description" />
-                    <input id="nl-min" type="number" placeholder="Min" style="width:72px;flex:none;" min="0" />
-                    <input id="nl-max" type="number" placeholder="Max" style="width:72px;flex:none;" min="0" />
-                    <button type="button" class="btn btn-g btn-sm" onclick="addLevel()">Add</button>
-                    <button type="button" class="btn btn-sm" onclick="document.getElementById('add-level-form').style.display='none'">Cancel</button>
-                  </div>
-                </div>
-              </div>
+              <div id="level-list"></div>
               <p class="info-hint"><i class="ti ti-info-circle"></i> Ranges should not overlap. Reaching a level awards that badge automatically.</p>
             </div>
           </section>
@@ -448,6 +495,56 @@
     </div>
   </div>
 </div>
+
+<div
+  id="addLevelModal"
+  class="level-modal-overlay"
+  hidden
+  aria-modal="true"
+  role="dialog"
+  aria-labelledby="addLevelModalTitle"
+>
+  <div class="level-modal" role="document">
+    <h2 id="addLevelModalTitle">Add volunteer level</h2>
+    <p class="level-modal__sub">Create a recognition level badge ranked by total points.</p>
+    <form id="addLevelForm" novalidate>
+      <label class="level-modal-field">
+        <span>Level name <abbr title="required">*</abbr></span>
+        <input type="text" id="nl-name" name="name" required placeholder="e.g. Champion" autocomplete="off">
+      </label>
+      <label class="level-modal-field">
+        <span>Description</span>
+        <input type="text" id="nl-desc" name="description" placeholder="Short description">
+      </label>
+      <div class="level-modal-range">
+        <label class="level-modal-field">
+          <span>Min points</span>
+          <input type="number" id="nl-min" name="min" min="0" placeholder="0">
+        </label>
+        <label class="level-modal-field">
+          <span>Max points</span>
+          <input type="number" id="nl-max" name="max" min="0" placeholder="Optional">
+        </label>
+      </div>
+      <div class="level-modal-field">
+        <span>Level image</span>
+        <button type="button" class="level-modal-image" id="nlImageDropzone">
+          <i class="ti ti-photo-up" aria-hidden="true" id="nlImageIcon"></i>
+          <img id="nlImagePreview" alt="" hidden>
+          <strong id="nlImageLabel">Upload image</strong>
+          <span id="nlImageHint">JPG or PNG, optional</span>
+        </button>
+        <input type="file" id="nl-image" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden>
+      </div>
+      <p class="level-modal-error" id="nlError" role="alert"></p>
+      <div class="level-modal-actions">
+        <button type="button" class="btn btn-sm" id="addLevelCancel">Cancel</button>
+        <button type="submit" class="btn btn-g btn-sm" id="addLevelSubmit">Add level</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 @include('partials.admin-logout-modal')
 </body>
 </html>
