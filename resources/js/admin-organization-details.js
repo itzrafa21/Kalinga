@@ -4,15 +4,19 @@ import { adminAlert } from "./admin-dialog.js";
 import { onAuthStateChanged } from "firebase/auth";
 import {
     collection,
+    deleteDoc,
     deleteField,
     doc,
     getDoc,
     getDocs,
+    limit,
     query,
     serverTimestamp,
+    setDoc,
     updateDoc,
     where,
 } from "firebase/firestore";
+import { findMemberByUsername, sanitizeUsername } from "./org-team.js";
 import {
     ADMIN_CACHE_KEYS,
     invalidateAdminCache,
@@ -20,9 +24,15 @@ import {
     writeAdminCache,
 } from "./admin-data-cache.js";
 import {
+    appendOrgVerificationReviewHistory,
     getOrgVerificationKey,
     getOrgVerificationLabel,
+    getOrgVerificationReviewHistory,
+    orgHasVerificationReviewHistory,
+    orgInactivityMonths,
     orgInactivityPeriodLabel,
+    orgPreviousReviewReasonPatch,
+    ORG_INACTIVITY_MONTH_OPTIONS,
     ORG_VERIFICATION_STATUS,
     syncOrganizationNameToSubmissions,
 } from "./org-verification.js";
@@ -126,7 +136,10 @@ function bindOrganizationActions() {
         renderOrganization(currentOrgData, activeOrgTab());
     });
     document.getElementById("orgVerifyBtn")?.addEventListener("click", () => verifyOrganization(name));
-    document.getElementById("orgRejectBtn")?.addEventListener("click", openRejectModal);
+    document.getElementById("orgRejectBtn")?.addEventListener("click", () => openRejectModal("reject"));
+    document.getElementById("orgDeactivateBtn")?.addEventListener("click", () =>
+        openRejectModal("deactivate")
+    );
 }
 
 function restoreOrganizationPage(data) {
@@ -160,6 +173,19 @@ let orgMissionsCurrentPage = 1;
 /** @type {Record<string, any>|null} */
 let currentOrgData = null;
 let orgEditing = false;
+/** @type {"reject"|"deactivate"} */
+let orgRejectModalMode = "reject";
+
+const INACTIVITY_PERIOD_OPTIONS = ORG_INACTIVITY_MONTH_OPTIONS.map((months) => ({
+    value: String(months),
+    label: `${months} months`,
+}));
+
+function inactivityPeriodLabel(months) {
+    const n = Number(months);
+    if (!Number.isFinite(n) || n <= 0) return "—";
+    return `${n} ${n === 1 ? "month" : "months"}`;
+}
 
 const ORG_TYPE_OPTIONS = [
     "Non-Government Organization",
@@ -261,17 +287,28 @@ function editControl(name, value, { multiline = false, type = "text", hint = "" 
 
 function editSelect(name, value, options, { placeholder = "Select an option" } = {}) {
     const current = String(value || "").trim();
-    const opts = options
+    const normalized = options.map((opt) => {
+        if (opt && typeof opt === "object") {
+            return {
+                value: String(opt.value ?? "").trim(),
+                label: String(opt.label ?? opt.value ?? "").trim(),
+            };
+        }
+        const raw = String(opt ?? "").trim();
+        return { value: raw, label: raw };
+    });
+    const values = normalized.map((opt) => opt.value);
+    const opts = normalized
         .map((opt) => {
-            const selected = opt === current ? " selected" : "";
-            return `<option value="${escapeHtml(opt)}"${selected}>${escapeHtml(opt)}</option>`;
+            const selected = opt.value === current ? " selected" : "";
+            return `<option value="${escapeHtml(opt.value)}"${selected}>${escapeHtml(opt.label)}</option>`;
         })
         .join("");
     const placeholderOpt = current
         ? ""
         : `<option value="" disabled selected>${escapeHtml(placeholder)}</option>`;
     const orphan =
-        current && !options.includes(current)
+        current && !values.includes(current)
             ? `<option value="${escapeHtml(current)}" selected>${escapeHtml(current)}</option>`
             : "";
     return `<select class="org-edit-input org-edit-select" name="${escapeHtml(name)}">${placeholderOpt}${orphan}${opts}</select>`;
@@ -430,6 +467,11 @@ function overlayPendingOrgEdits() {
         phone: phones[0] || "",
         completeAddress: address,
         address,
+        username: sanitizeUsername(readEditValue("username")),
+        inactivityDeactivateMonths: Number(
+            readEditValue("inactivityDeactivateMonths") ||
+                orgInactivityMonths(currentOrgData)
+        ),
         representative: (() => {
             const firstName = readEditValue("repFirstName");
             const lastName = readEditValue("repLastName");
@@ -445,6 +487,64 @@ function overlayPendingOrgEdits() {
             };
         })(),
     };
+}
+
+function orgUsernameRegistryId(username) {
+    const clean = String(username || "")
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9._@+-]+/g, "_");
+    return `username_${clean}`.slice(0, 700);
+}
+
+async function isAdminOrgUsernameTaken(username, currentOrgId) {
+    const clean = sanitizeUsername(username);
+    if (!clean) return false;
+    try {
+        const regSnap = await getDoc(doc(db, "org_registry", orgUsernameRegistryId(clean)));
+        if (regSnap.exists()) {
+            const owner = String(regSnap.data()?.uid || "").trim();
+            if (owner && owner !== currentOrgId) return true;
+        }
+    } catch (err) {
+        console.warn("[WARN] org_registry username lookup failed:", err);
+    }
+    try {
+        const member = await findMemberByUsername(clean);
+        if (member) return true;
+    } catch (err) {
+        console.warn("[WARN] team username lookup failed:", err);
+    }
+    try {
+        const snap = await getDocs(
+            query(collection(db, "organizations"), where("username", "==", clean), limit(2))
+        );
+        return snap.docs.some((d) => d.id !== currentOrgId);
+    } catch (err) {
+        console.warn("[WARN] organization username lookup failed:", err);
+    }
+    return false;
+}
+
+async function syncOrgUsernameRegistry(orgIdValue, previousUsername, nextUsername) {
+    const prev = sanitizeUsername(previousUsername);
+    const next = sanitizeUsername(nextUsername);
+    if (!next || prev === next) return;
+    const writes = [
+        setDoc(doc(db, "org_registry", orgUsernameRegistryId(next)), {
+            type: "username",
+            value: next,
+            uid: orgIdValue,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+        }),
+    ];
+    if (prev) {
+        writes.push(
+            deleteDoc(doc(db, "org_registry", orgUsernameRegistryId(prev))).catch(() => {})
+        );
+    }
+    await Promise.all(writes);
 }
 
 function detailRow(iconClass, label, valueHtml, { fullWidth = false } = {}) {
@@ -785,9 +885,26 @@ function organizationPanelHtml(data, name, address, statusKey, statusLabel) {
         ),
     ].join("");
 
+    const inactivityMonths = String(orgInactivityMonths(data));
     const accountRows = [
-        orgInfoRow("Username", showText(data.username)),
+        orgInfoRow(
+            "Username",
+            orgEditing
+                ? editControl("username", data.username || "")
+                : showText(data.username)
+        ),
         orgInfoRow("Sign-in email", showText(data.email)),
+        orgInfoRow(
+            "Inactivity period",
+            orgEditing
+                ? editSelect(
+                      "inactivityDeactivateMonths",
+                      inactivityMonths,
+                      INACTIVITY_PERIOD_OPTIONS,
+                      { placeholder: "Select inactivity period" }
+                  )
+                : showText(inactivityPeriodLabel(inactivityMonths))
+        ),
         orgInfoRow("Terms accepted", showText(yesNo(data.acceptedTerms))),
     ].join("");
 
@@ -1111,6 +1228,121 @@ function fieldsPanel(title, rowsHtml) {
         <div class="org-fields">
             ${rowsHtml}
         </div>`;
+}
+
+function reviewHistoryActionMeta(action) {
+    const key = String(action || "").trim().toLowerCase();
+    if (key === "deactivated") {
+        return {
+            tone: "deactivated",
+            label: "Deactivated",
+            icon: "fa-ban",
+            reasonLabel: "Deactivation reason",
+        };
+    }
+    if (key === "verified" || key === "approved") {
+        return {
+            tone: "verified",
+            label: "Verified",
+            icon: "fa-check-circle",
+            reasonLabel: "Note",
+        };
+    }
+    return {
+        tone: "rejected",
+        label: "Rejected",
+        icon: "fa-times-circle",
+        reasonLabel: "Rejection reason",
+    };
+}
+
+function reviewPanelHtml(data, statusKey) {
+    const history = getOrgVerificationReviewHistory(data)
+        .slice()
+        .sort((a, b) => {
+            const aMs = Date.parse(a.at) || 0;
+            const bMs = Date.parse(b.at) || 0;
+            if (aMs === bMs) return 0;
+            return bMs - aMs;
+        });
+    const isDeactivated = statusKey === "deactivated";
+    const isRejected = statusKey === "rejected";
+    const tone = isDeactivated
+        ? "deactivated"
+        : isRejected
+          ? "rejected"
+          : "verified";
+    const title = isDeactivated
+        ? "Organization deactivated"
+        : isRejected
+          ? "Registration rejected"
+          : "Review history";
+    const summary = isDeactivated
+        ? "This organization account was deactivated and cannot sign in until verified again."
+        : isRejected
+          ? "This organization registration was not approved and cannot sign in until reviewed again."
+          : "Past rejection and deactivation decisions for this organization.";
+    const icon =
+        tone === "deactivated"
+            ? "fa-ban"
+            : tone === "rejected"
+              ? "fa-times-circle"
+              : "fa-history";
+    const pillLabel = isDeactivated
+        ? "Deactivated"
+        : isRejected
+          ? "Rejected"
+          : "History";
+
+    const historyHtml = history.length
+        ? history
+              .map((entry) => {
+                  const meta = reviewHistoryActionMeta(entry.action);
+                  const when = entry.at ? formatRegisteredAt(entry.at) : "—";
+                  const reason =
+                      entry.reason ||
+                      (meta.tone === "verified"
+                          ? "Organization was verified."
+                          : "No reason provided.");
+                  return `
+              <article class="org-review-history__item org-review-history__item--${meta.tone}">
+                <div class="org-review-history__item-head">
+                  <span class="org-review-history__item-icon" aria-hidden="true"><i class="fas ${meta.icon}"></i></span>
+                  <div class="org-review-history__item-copy">
+                    <div class="org-review-history__item-title-row">
+                      <strong>${escapeHtml(meta.label)}</strong>
+                      <time class="org-review-history__item-time">${when}</time>
+                    </div>
+                    <span class="org-review-history__item-reason-label">${escapeHtml(
+                        meta.reasonLabel
+                    )}</span>
+                    <p class="org-review-history__item-reason">${escapeHtml(reason)}</p>
+                  </div>
+                </div>
+              </article>`;
+              })
+              .join("")
+        : `<p class="org-review-history__empty">No review history yet.</p>`;
+
+    return `
+      <div class="org-review">
+        <div class="org-review__banner org-review__banner--${tone}">
+          <div class="org-review__banner-icon" aria-hidden="true"><i class="fas ${icon}"></i></div>
+          <div class="org-review__banner-copy">
+            <h3 class="org-review__title">${escapeHtml(title)}</h3>
+            <p class="org-review__summary">${escapeHtml(summary)}</p>
+          </div>
+          <span class="org-review__status-pill org-review__status-pill--${tone}">${escapeHtml(
+              pillLabel
+          )}</span>
+        </div>
+        <section class="org-review-history" aria-label="Review history">
+          <h4 class="org-review-history__heading">History</h4>
+          <div class="org-review-history__list">
+            ${historyHtml}
+          </div>
+        </section>
+      </div>`;
 }
 
 function orgDocItemHasFile(docItem) {
@@ -1872,18 +2104,11 @@ function renderOrganization(data, initialTab = "organization") {
     const docs = data.documents || {};
     const name = data.name || data.orgName || "";
     const address = data.completeAddress || data.address || "";
-    const hasReview = Boolean(String(data.rejectionReason || "").trim());
-
-    const reviewReasonLabel =
-        statusKey === "deactivated" ? "Deactivation reason" : "Rejection reason";
-    const reviewRows = hasReview
-        ? detailRow(
-              "fa-comment-alt",
-              reviewReasonLabel,
-              showText(data.rejectionReason),
-              { fullWidth: true }
-          )
-        : "";
+    const hasReview =
+        statusKey === "rejected" ||
+        statusKey === "deactivated" ||
+        orgHasVerificationReviewHistory(data);
+    const reviewPanelMarkup = hasReview ? reviewPanelHtml(data, statusKey) : "";
 
     const tabsHtml = `
         <div class="org-detail-tabs" role="tablist" aria-label="Organization registration sections">
@@ -1966,7 +2191,7 @@ function renderOrganization(data, initialTab = "organization") {
         ${
             hasReview
                 ? `<section class="org-detail-panel" data-org-panel="review" role="tabpanel" hidden>
-                    ${fieldsPanel("Review", reviewRows)}
+                    ${reviewPanelMarkup}
                    </section>`
                 : ""
         }`;
@@ -1999,7 +2224,12 @@ function renderOrganization(data, initialTab = "organization") {
             orgEditing = false;
         }
         if (orgEditing) {
+            const deactivateWhileEditing =
+                statusKey === "verified"
+                    ? `<button type="button" class="org-action org-action--reject" id="orgDeactivateBtn"><i class="fas fa-ban"></i> Deactivate</button>`
+                    : "";
             actions.innerHTML = `
+                ${deactivateWhileEditing}
                 <button type="button" class="org-action org-action--ghost" id="orgCancelEditBtn">Cancel</button>
                 <button type="button" class="org-action org-action--save" id="orgSaveBtn"><i class="fas fa-save"></i> Save changes</button>`;
             bindOrganizationActions();
@@ -2014,12 +2244,16 @@ function renderOrganization(data, initialTab = "organization") {
                 isPendingApproval
                     ? `<button type="button" class="org-action org-action--reject" id="orgRejectBtn" data-org-action="reject"><i class="fas fa-times"></i> Reject</button>`
                     : "";
+            const deactivateBtn =
+                statusKey === "verified"
+                    ? `<button type="button" class="org-action org-action--reject" id="orgDeactivateBtn"><i class="fas fa-ban"></i> Deactivate</button>`
+                    : "";
             // Edit only after approval — not while still pending review.
             const editBtn =
                 !isPendingApproval
                     ? `<button type="button" class="org-action org-action--edit" id="orgEditBtn"><i class="fas fa-pen"></i> Edit details</button>`
                     : "";
-            actions.innerHTML = `${rejectBtn}${verifyBtn}${editBtn}`;
+            actions.innerHTML = `${rejectBtn}${deactivateBtn}${verifyBtn}${editBtn}`;
             bindOrganizationActions();
             syncOrgEditButtonForTab(startTab);
         }
@@ -2048,6 +2282,14 @@ async function saveOrganizationEdits() {
     const orgScope = readEditValue("orgScope");
     const yearEstablished = readEditValue("yearEstablished");
     const govIdType = readEditValue("repGovIdType");
+    const username = sanitizeUsername(readEditValue("username"));
+    const previousUsername = sanitizeUsername(currentOrgData?.username);
+    const inactivityMonthsRaw = Number(readEditValue("inactivityDeactivateMonths"));
+    const inactivityDeactivateMonths = ORG_INACTIVITY_MONTH_OPTIONS.includes(
+        inactivityMonthsRaw
+    )
+        ? inactivityMonthsRaw
+        : orgInactivityMonths(currentOrgData);
 
     if (!orgType) {
         await adminAlert("Select an organization type.", { title: "Missing type" });
@@ -2065,6 +2307,16 @@ async function saveOrganizationEdits() {
         await adminAlert("Select a government-issued ID type.", { title: "Missing ID type" });
         return;
     }
+    if (!username) {
+        await adminAlert("Username is required.", { title: "Missing username" });
+        return;
+    }
+    if (username !== previousUsername && (await isAdminOrgUsernameTaken(username, orgId))) {
+        await adminAlert("This username is already used. Choose another.", {
+            title: "Username taken",
+        });
+        return;
+    }
 
     const previousName = String(
         currentOrgData?.name || currentOrgData?.orgName || ""
@@ -2076,6 +2328,8 @@ async function saveOrganizationEdits() {
         orgType,
         orgScope,
         yearEstablished,
+        username,
+        inactivityDeactivateMonths,
         orgWebsite: websites[0] || "",
         orgWebsites: websites,
         orgEmail: emails[0] || "",
@@ -2106,6 +2360,7 @@ async function saveOrganizationEdits() {
     if (button) button.disabled = true;
     try {
         await updateDoc(doc(db, "organizations", orgId), payload);
+        await syncOrgUsernameRegistry(orgId, previousUsername, username);
         if (name !== previousName) {
             await syncOrganizationNameToSubmissions(orgId, name);
         }
@@ -2156,7 +2411,7 @@ async function loadOrganization() {
         bodyHtml.includes("mission-action-btn") &&
         /<th[^>]*>\s*Location\s*<\/th>/i.test(bodyHtml) &&
         !/>\s*Type\s*</i.test(bodyHtml);
-    if (
+    const canPaintCached =
         cached?.record &&
         detailBodyReady("orgPageBody") &&
         hasRepLayout &&
@@ -2165,42 +2420,51 @@ async function loadOrganization() {
         hasRepIdSidesRow &&
         hasOrgOverview &&
         hasVerificationDocs &&
-        hasHistoryStyleMissions
-    ) {
+        hasHistoryStyleMissions;
+
+    // Paint quickly from cache/list, then always refresh from Firestore so
+    // verificationReviewHistory / previous reasons are present.
+    if (canPaintCached) {
         restoreOrganizationPage(cached.record);
-        return;
-    }
-    if (cached?.record) {
+    } else if (cached?.record) {
         renderOrganization(cached.record);
-        return;
+    } else {
+        const listed = readAdminCache(ADMIN_CACHE_KEYS.ORGANIZATIONS)?.payload;
+        const fromList = Array.isArray(listed)
+            ? listed.find((item) => item.id === orgId)
+            : null;
+        if (fromList) {
+            renderOrganization(fromList);
+        } else if (!detailBodyReady("orgPageBody")) {
+            setStatus("Loading organization…");
+        }
     }
-    const listed = readAdminCache(ADMIN_CACHE_KEYS.ORGANIZATIONS)?.payload;
-    const fromList = Array.isArray(listed)
-        ? listed.find((item) => item.id === orgId)
-        : null;
-    if (fromList) {
-        renderOrganization(fromList);
-        return;
-    }
-    if (!detailBodyReady("orgPageBody")) {
-        setStatus("Loading organization…");
-    }
+
     try {
         const snap = await getDoc(doc(db, "organizations", orgId));
         if (!snap.exists()) {
-            setStatus("Organization not found.", true);
+            if (!detailBodyReady("orgPageBody")) {
+                setStatus("Organization not found.", true);
+            }
             return;
         }
-        renderOrganization(snap.data());
+        const live = snap.data() || {};
+        const tab = activeOrgTab();
+        renderOrganization(live, tab);
     } catch (error) {
         console.error(error);
-        setStatus("Could not load organization.", true);
+        if (!detailBodyReady("orgPageBody")) {
+            setStatus("Could not load organization.", true);
+        }
     }
 }
 
 async function setOrganizationVerification(status, rejectionReason = "") {
     const ref = doc(db, "organizations", orgId);
     const adminUid = auth.currentUser?.uid || null;
+    const snap = await getDoc(ref);
+    const existing = snap.exists() ? snap.data() : currentOrgData || {};
+    const at = new Date().toISOString();
 
     if (status === ORG_VERIFICATION_STATUS.APPROVED) {
         await updateDoc(ref, {
@@ -2209,10 +2473,20 @@ async function setOrganizationVerification(status, rejectionReason = "") {
             verifiedAt: serverTimestamp(),
             verifiedBy: adminUid,
             previouslyVerified: true,
-            lastActiveAt: new Date().toISOString(),
+            lastActiveAt: at,
             rejectedAt: deleteField(),
             rejectionReason: deleteField(),
             deactivatedAt: deleteField(),
+            ...orgPreviousReviewReasonPatch(existing),
+            verificationReviewHistory: appendOrgVerificationReviewHistory(
+                existing,
+                {
+                    action: "verified",
+                    reason: "Organization verified by admin.",
+                    at,
+                    by: adminUid || "",
+                }
+            ),
         });
         return;
     }
@@ -2222,12 +2496,25 @@ async function setOrganizationVerification(status, rejectionReason = "") {
         status === ORG_VERIFICATION_STATUS.DEACTIVATED
     ) {
         const reason = String(rejectionReason || "").trim();
+        const action =
+            status === ORG_VERIFICATION_STATUS.DEACTIVATED
+                ? "deactivated"
+                : "rejected";
         const patch = {
             verified: false,
             verificationStatus: status,
             rejectedAt: serverTimestamp(),
             verifiedBy: adminUid,
             rejectionReason: reason || deleteField(),
+            verificationReviewHistory: appendOrgVerificationReviewHistory(
+                existing,
+                {
+                    action,
+                    reason,
+                    at,
+                    by: adminUid || "",
+                }
+            ),
         };
         if (status === ORG_VERIFICATION_STATUS.DEACTIVATED) {
             patch.deactivatedAt = serverTimestamp();
@@ -2275,7 +2562,47 @@ async function verifyOrganization(orgName) {
     }
 }
 
-function openRejectModal() {
+function syncOrgRejectModalCopy(mode = orgRejectModalMode) {
+    const title = document.getElementById("orgRejectModalTitle");
+    const help = document.getElementById("orgRejectModalHelp");
+    const confirm = document.getElementById("orgRejectConfirm");
+    const reasonInput = document.getElementById("orgRejectReasonInput");
+    const reasonLabel = document.getElementById("orgRejectReasonLabel");
+    const err = document.getElementById("orgRejectReasonError");
+    const isDeactivate = mode === "deactivate";
+    if (title) {
+        title.textContent = isDeactivate
+            ? "Deactivate organization"
+            : "Reject organization";
+    }
+    if (help) {
+        help.textContent = isDeactivate
+            ? "Deactivate this organization? They will not be able to sign in until an administrator verifies them again."
+            : "Reject this organization registration? They will not be able to sign in until an administrator approves them again.";
+    }
+    if (confirm) {
+        confirm.textContent = isDeactivate
+            ? "Deactivate organization"
+            : "Reject organization";
+    }
+    if (reasonLabel) {
+        reasonLabel.textContent = isDeactivate ? "Reason (required)" : "Reason (optional)";
+    }
+    if (reasonInput) {
+        reasonInput.required = isDeactivate;
+        reasonInput.placeholder = isDeactivate
+            ? "e.g. Prolonged inactivity, policy violation…"
+            : "e.g. Incomplete registration details…";
+    }
+    if (err) {
+        err.hidden = true;
+        err.textContent = "";
+    }
+}
+
+function openRejectModal(mode = "reject") {
+    orgRejectModalMode = mode === "deactivate" ? "deactivate" : "reject";
+    syncOrgRejectModalCopy(orgRejectModalMode);
     const textarea = document.getElementById("orgRejectReasonInput");
     if (textarea) textarea.value = "";
     openOverlay("orgRejectModal");
@@ -2284,18 +2611,45 @@ function openRejectModal() {
 
 async function confirmReject() {
     const textarea = document.getElementById("orgRejectReasonInput");
-    const reason = textarea?.value || "";
+    const err = document.getElementById("orgRejectReasonError");
+    const reason = String(textarea?.value || "").trim();
+    const mode = orgRejectModalMode;
+    if (mode === "deactivate" && !reason) {
+        if (err) {
+            err.hidden = false;
+            err.textContent = "A deactivation reason is required.";
+        }
+        textarea?.focus();
+        return;
+    }
+    if (err) {
+        err.hidden = true;
+        err.textContent = "";
+    }
     closeOverlay("orgRejectModal");
+    orgRejectModalMode = "reject";
+    syncOrgRejectModalCopy("reject");
     try {
-        await setOrganizationVerification(ORG_VERIFICATION_STATUS.REJECTED, reason);
+        await setOrganizationVerification(
+            mode === "deactivate"
+                ? ORG_VERIFICATION_STATUS.DEACTIVATED
+                : ORG_VERIFICATION_STATUS.REJECTED,
+            reason
+        );
         invalidateAdminCache(orgDetailKey());
         invalidateAdminCache(ADMIN_CACHE_KEYS.ORGANIZATIONS);
+        orgEditing = false;
         await loadOrganization();
     } catch (error) {
         console.error(error);
-        await adminAlert("Could not reject organization. Please try again.", {
-            title: "Reject failed",
-        });
+        await adminAlert(
+            mode === "deactivate"
+                ? "Could not deactivate organization. Please try again."
+                : "Could not reject organization. Please try again.",
+            {
+                title: mode === "deactivate" ? "Deactivate failed" : "Reject failed",
+            }
+        );
     }
 }
 
@@ -2307,6 +2661,8 @@ document.getElementById("orgVerifySuccessModal")?.addEventListener("click", (eve
 });
 function closeRejectModal() {
     closeOverlay("orgRejectModal");
+    orgRejectModalMode = "reject";
+    syncOrgRejectModalCopy("reject");
 }
 
 document.getElementById("orgRejectCancel")?.addEventListener("click", closeRejectModal);

@@ -255,8 +255,11 @@
     .org-info-row__value .org-multi-field {
       text-align: left;
       max-width: none;
-      width: min(100%, 260px);
+      width: min(100%, 380px);
       margin-left: auto;
+    }
+    .org-info-row__value textarea.org-edit-input[name="completeAddress"] {
+      width: min(100%, 520px);
     }
     @media (max-width: 900px) {
       .org-overview-grid {
@@ -580,10 +583,15 @@
     }
     .org-identity-copy {
       min-width: 0;
+      flex: 1 1 auto;
       display: flex;
       flex-direction: column;
       align-items: flex-start;
       gap: 0.15rem;
+    }
+    .org-identity-copy > input.org-edit-input[name="name"] {
+      width: min(100%, 520px);
+      max-width: 100%;
     }
     .org-identity-label {
       font-weight: 600;
@@ -656,6 +664,212 @@
       font-size: 16px;
       font-weight: 700;
       color: #14532d;
+    }
+    .org-review {
+      padding: 1.15rem 1.5rem 1.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .org-review__banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.9rem;
+      padding: 1.1rem 1.2rem;
+      border-radius: 14px;
+      border: 1px solid transparent;
+    }
+    .org-review__banner--rejected {
+      background: #fef2f2;
+      border-color: #fecaca;
+    }
+    .org-review__banner--deactivated {
+      background: #fff7ed;
+      border-color: #fed7aa;
+    }
+    .org-review__banner-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 18px;
+    }
+    .org-review__banner--rejected .org-review__banner-icon {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+    .org-review__banner--deactivated .org-review__banner-icon {
+      background: #ffedd5;
+      color: #c2410c;
+    }
+    .org-review__banner-copy {
+      flex: 1;
+      min-width: 0;
+    }
+    .org-review__title {
+      margin: 0 0 0.25rem;
+      font-size: 18px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.3;
+    }
+    .org-review__summary {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.5;
+      color: #475569;
+    }
+    .org-review__status-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      align-self: flex-start;
+      padding: 0.3rem 0.75rem;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .org-review__status-pill--rejected {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+    .org-review__status-pill--deactivated {
+      background: #ffedd5;
+      color: #9a3412;
+    }
+    .org-review__status-pill--verified,
+    .org-review__banner--verified .org-review__status-pill {
+      background: #d1fae5;
+      color: #065f46;
+    }
+    .org-review__banner--verified {
+      background: #ecfdf5;
+      border-color: #a7f3d0;
+    }
+    .org-review__banner--verified .org-review__banner-icon {
+      background: #d1fae5;
+      color: #047857;
+    }
+    .org-review-history {
+      background: #fff;
+      border: 1px solid #d8e8df;
+      border-radius: 14px;
+      padding: 1rem 1.15rem 1.15rem;
+      box-shadow: 0 1px 4px rgba(56, 107, 87, 0.05);
+    }
+    .org-review-history__heading {
+      margin: 0 0 0.85rem;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #64748b;
+    }
+    .org-review-history__list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .org-review-history__empty {
+      margin: 0;
+      color: #64748b;
+      font-size: 14px;
+    }
+    .org-review-history__item {
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 0.85rem 0.95rem;
+      background: #f8fafc;
+    }
+    .org-review-history__item--rejected {
+      border-color: #fecaca;
+      background: #fff7f7;
+    }
+    .org-review-history__item--deactivated {
+      border-color: #fed7aa;
+      background: #fffaf5;
+    }
+    .org-review-history__item--verified {
+      border-color: #a7f3d0;
+      background: #f0fdf4;
+    }
+    .org-review-history__item-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+    }
+    .org-review-history__item-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background: #e2e8f0;
+      color: #334155;
+      font-size: 14px;
+    }
+    .org-review-history__item--rejected .org-review-history__item-icon {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+    .org-review-history__item--deactivated .org-review-history__item-icon {
+      background: #ffedd5;
+      color: #c2410c;
+    }
+    .org-review-history__item--verified .org-review-history__item-icon {
+      background: #d1fae5;
+      color: #047857;
+    }
+    .org-review-history__item-copy {
+      min-width: 0;
+      flex: 1;
+    }
+    .org-review-history__item-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.35rem 0.75rem;
+      margin-bottom: 0.35rem;
+    }
+    .org-review-history__item-title-row strong {
+      font-size: 14px;
+      color: #0f172a;
+    }
+    .org-review-history__item-time {
+      font-size: 12px;
+      color: #64748b;
+      font-weight: 600;
+    }
+    .org-review-history__item-reason-label {
+      display: block;
+      margin-bottom: 0.2rem;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #94a3b8;
+    }
+    .org-review-history__item-reason {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.55;
+      color: #0f172a;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    @media (max-width: 820px) {
+      .org-review__banner {
+        flex-wrap: wrap;
+      }
     }
     .org-rep-layout {
       display: grid;
@@ -1215,6 +1429,13 @@
     }
     .reject-modal h2 { margin: 0 0 0.35rem; font-size: 18px; color: #0f2419; }
     .reject-modal-help { margin: 0 0 1rem; font-size: 14px; color: #64748b; line-height: 1.45; }
+    .reject-modal-error {
+      margin: 0.4rem 0 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: #b91c1c;
+    }
+    .reject-modal-error[hidden] { display: none !important; }
     .reject-modal label { display: block; font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 0.4rem; }
     .reject-modal textarea {
       width: 100%; min-height: 100px; padding: 0.65rem 0.75rem;
@@ -1364,8 +1585,9 @@
   <div class="reject-modal" role="document">
     <h2 id="orgRejectModalTitle">Reject organization</h2>
     <p id="orgRejectModalHelp" class="reject-modal-help">Reject this organization registration? They will not be able to sign in until an administrator approves them again.</p>
-    <label for="orgRejectReasonInput">Reason (optional)</label>
+    <label for="orgRejectReasonInput" id="orgRejectReasonLabel">Reason (optional)</label>
     <textarea id="orgRejectReasonInput" rows="4" placeholder="e.g. Incomplete registration details?" autocomplete="off"></textarea>
+    <p id="orgRejectReasonError" class="reject-modal-error" role="alert" hidden></p>
     <div class="reject-modal-actions">
       <button type="button" class="reject-modal-cancel" id="orgRejectCancel">Cancel</button>
       <button type="button" class="reject-modal-confirm" id="orgRejectConfirm">Reject organization</button>

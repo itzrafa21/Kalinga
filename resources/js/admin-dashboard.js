@@ -35,9 +35,11 @@ import {
 } from "./volunteer-stats.js";
 import { resolveMissionIdFromApplication } from "./application-storage.js";
 import {
+    appendOrgVerificationReviewHistory,
     getOrgVerificationKey,
     getOrgVerificationLabel,
     orgInactivityPeriodLabel,
+    orgPreviousReviewReasonPatch,
     ORG_VERIFICATION_STATUS,
     buildOrganizationNameMap,
 } from "./org-verification.js";
@@ -854,6 +856,9 @@ function adminCampaignStatusClass(status) {
 async function setOrganizationVerification(orgId, status, rejectionReason = "") {
     const ref = doc(db, "organizations", orgId);
     const adminUid = auth.currentUser?.uid || null;
+    const snap = await getDoc(ref);
+    const existing = snap.exists() ? snap.data() : {};
+    const at = new Date().toISOString();
 
     if (status === ORG_VERIFICATION_STATUS.APPROVED) {
         await updateDoc(ref, {
@@ -862,10 +867,20 @@ async function setOrganizationVerification(orgId, status, rejectionReason = "") 
             verifiedAt: serverTimestamp(),
             verifiedBy: adminUid,
             previouslyVerified: true,
-            lastActiveAt: new Date().toISOString(),
+            lastActiveAt: at,
             rejectedAt: deleteField(),
             rejectionReason: deleteField(),
             deactivatedAt: deleteField(),
+            ...orgPreviousReviewReasonPatch(existing),
+            verificationReviewHistory: appendOrgVerificationReviewHistory(
+                existing,
+                {
+                    action: "verified",
+                    reason: "Organization verified by admin.",
+                    at,
+                    by: adminUid || "",
+                }
+            ),
         });
         return;
     }
@@ -875,12 +890,25 @@ async function setOrganizationVerification(orgId, status, rejectionReason = "") 
         status === ORG_VERIFICATION_STATUS.DEACTIVATED
     ) {
         const reason = String(rejectionReason || "").trim();
+        const action =
+            status === ORG_VERIFICATION_STATUS.DEACTIVATED
+                ? "deactivated"
+                : "rejected";
         const patch = {
             verified: false,
             verificationStatus: status,
             rejectedAt: serverTimestamp(),
             verifiedBy: adminUid,
             rejectionReason: reason || deleteField(),
+            verificationReviewHistory: appendOrgVerificationReviewHistory(
+                existing,
+                {
+                    action,
+                    reason,
+                    at,
+                    by: adminUid || "",
+                }
+            ),
         };
         if (status === ORG_VERIFICATION_STATUS.DEACTIVATED) {
             patch.deactivatedAt = serverTimestamp();

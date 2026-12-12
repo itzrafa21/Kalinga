@@ -98,6 +98,245 @@ const ORG_ACTIVITY_TOUCH_MS = 12 * 60 * 60 * 1000;
 export const ORG_INACTIVITY_REASON =
     "Automatically deactivated after inactivity without use.";
 
+/** Max review history entries kept on the organization document. */
+const ORG_REVIEW_HISTORY_LIMIT = 40;
+
+/**
+ * Normalize stored verification review history (newest last).
+ * @param {Record<string, any>|null|undefined} data
+ * @returns {Array<{action: string, reason: string, at: string, by: string}>}
+ */
+function normalizeReviewHistoryEntry(item) {
+    if (!item || typeof item !== "object") return null;
+    const action = String(item.action || "").trim().toLowerCase();
+    if (!action) return null;
+    return {
+        action,
+        reason: String(item.reason || "").trim(),
+        at: String(item.at || "").trim(),
+        by: String(item.by || "").trim(),
+    };
+}
+
+function reviewHistoryDayKey(at) {
+    const ms = Date.parse(String(at || "").trim());
+    if (!Number.isFinite(ms) || ms <= 0) return "";
+    return new Date(ms).toISOString().slice(0, 10);
+}
+
+function reviewHistoryDedupeKey(entry) {
+    const action = String(entry?.action || "").trim().toLowerCase();
+    const reason = String(entry?.reason || "")
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, " ");
+    const day = reviewHistoryDayKey(entry?.at);
+    // Verified notes are generic — collapse same-day repeats.
+    if (action === "verified" || action === "approved") {
+        return `verified|${reason || "verified"}|${day}`;
+    }
+    // Collapse history + previousReason copies of the same event (same day).
+    if (action === "rejected" || action === "deactivated") {
+        return `${action}|${reason}|${day}`;
+    }
+    return `${action}|${reason}|${day || String(entry?.at || "").trim()}`;
+}
+
+function mergeReviewHistoryEntries(entries) {
+    const byKey = new Map();
+    for (const entry of entries) {
+        if (!entry) continue;
+        const key = reviewHistoryDedupeKey(entry);
+        const prev = byKey.get(key);
+        if (!prev) {
+            byKey.set(key, entry);
+            continue;
+        }
+        // Prefer the copy that has a timestamp / actor.
+        const prevScore = (prev.at ? 2 : 0) + (prev.by ? 1 : 0);
+        const nextScore = (entry.at ? 2 : 0) + (entry.by ? 1 : 0);
+        if (nextScore > prevScore) byKey.set(key, entry);
+        else if (nextScore === prevScore && entry.at && prev.at) {
+            const prevMs = Date.parse(prev.at) || 0;
+            const nextMs = Date.parse(entry.at) || 0;
+            if (nextMs >= prevMs) byKey.set(key, entry);
+        }
+    }
+    return Array.from(byKey.values());
+}
+
+function hasReviewReason(entries, action, reason, at = "") {
+    const normalized = String(reason || "")
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, " ");
+    if (!normalized) return false;
+    const day = reviewHistoryDayKey(at);
+    return entries.some((item) => {
+        const itemAction = String(item.action || "").trim().toLowerCase();
+        const itemReason = String(item.reason || "")
+            .trim()
+            .toLowerCase()
+            .replace(/\s+/g, " ");
+        if (itemReason !== normalized) return false;
+        const actionMatch =
+            action === "rejected" || action === "deactivated"
+                ? itemAction === "rejected" || itemAction === "deactivated"
+                : itemAction === action;
+        if (!actionMatch) return false;
+        if (!day) return true;
+        const itemDay = reviewHistoryDayKey(item.at);
+        return !itemDay || itemDay === day;
+    });
+}
+
+export function getOrgVerificationReviewHistory(data) {
+    const raw = Array.isArray(data?.verificationReviewHistory)
+        ? data.verificationReviewHistory
+        : [];
+    const entries = mergeReviewHistoryEntries(
+        raw.map(normalizeReviewHistoryEntry).filter(Boolean)
+    );
+
+    const key = getOrgVerificationKey(data);
+    const currentReason = String(
+        data?.rejectionReason || data?.deactivationReason || ""
+    ).trim();
+    const previousReason = String(
+        data?.previousRejectionReason || data?.previousDeactivationReason || ""
+    ).trim();
+    const atMs =
+        orgDeactivatedAtMs(data) ||
+        timestampToMs(data?.rejectedAt) ||
+        timestampToMs(data?.updatedAt) ||
+        null;
+    const at = atMs ? new Date(atMs).toISOString() : "";
+    const by = String(data?.verifiedBy || "").trim();
+
+    // Only synthesize the live reason when history does not already include it.
+    if (
+        currentReason &&
+        (key === "rejected" || key === "deactivated") &&
+        !hasReviewReason(entries, key, currentReason)
+    ) {
+        entries.push({
+            action: key === "deactivated" ? "deactivated" : "rejected",
+            reason: currentReason,
+            at,
+            by,
+        });
+    }
+
+    // Previous reason is a fallback for re-verified orgs before history existed.
+    // Skip when history already has that reason.
+    const previousAction =
+        String(data?.previousReviewAction || "").trim().toLowerCase() ===
+        "deactivated"
+            ? "deactivated"
+            : "rejected";
+    const previousAt = String(data?.previousRejectedAt || "").trim();
+    if (
+        previousReason &&
+        !hasReviewReason(entries, previousAction, previousReason, previousAt)
+    ) {
+        entries.push({
+            action: previousAction,
+            reason: previousReason,
+            at: previousAt,
+            by: String(data?.previousReviewedBy || "").trim(),
+        });
+    }
+
+    return mergeReviewHistoryEntries(entries);
+}
+
+export function orgHasVerificationReviewHistory(data) {
+    return getOrgVerificationReviewHistory(data).length > 0;
+}
+
+/**
+ * Build the next history array after a verify / reject / deactivate action.
+ * @param {Record<string, any>|null|undefined} data
+ * @param {{ action: string, reason?: string, by?: string, at?: string }} entry
+ */
+export function appendOrgVerificationReviewHistory(data, entry) {
+    const action = String(entry?.action || "").trim().toLowerCase();
+    if (!action) return [];
+
+    let existing = Array.isArray(data?.verificationReviewHistory)
+        ? data.verificationReviewHistory
+              .map(normalizeReviewHistoryEntry)
+              .filter(Boolean)
+        : [];
+
+    // Persist a one-time backfill from legacy rejectionReason before appending.
+    if (!existing.length) {
+        const legacyReason = String(
+            data?.rejectionReason || data?.deactivationReason || ""
+        ).trim();
+        const legacyKey = getOrgVerificationKey(data);
+        if (
+            legacyReason &&
+            (legacyKey === "rejected" || legacyKey === "deactivated")
+        ) {
+            const atMs =
+                orgDeactivatedAtMs(data) ||
+                timestampToMs(data?.rejectedAt) ||
+                null;
+            existing = [
+                {
+                    action:
+                        legacyKey === "deactivated" ? "deactivated" : "rejected",
+                    reason: legacyReason,
+                    at: atMs ? new Date(atMs).toISOString() : "",
+                    by: String(data?.verifiedBy || "").trim(),
+                },
+            ];
+        }
+    }
+
+    const nextEntry = {
+        action,
+        reason: String(entry?.reason || "").trim(),
+        at: String(entry?.at || new Date().toISOString()).trim(),
+        by: String(entry?.by || "").trim(),
+    };
+    // Avoid writing an immediate duplicate of the latest matching event.
+    const last = existing[existing.length - 1];
+    if (
+        last &&
+        reviewHistoryDedupeKey(last) === reviewHistoryDedupeKey(nextEntry)
+    ) {
+        return mergeReviewHistoryEntries(existing).slice(
+            -ORG_REVIEW_HISTORY_LIMIT
+        );
+    }
+    return mergeReviewHistoryEntries([...existing, nextEntry]).slice(
+        -ORG_REVIEW_HISTORY_LIMIT
+    );
+}
+
+/**
+ * Fields that preserve the latest rejection/deactivation reason across re-verify.
+ * @param {Record<string, any>|null|undefined} data
+ */
+export function orgPreviousReviewReasonPatch(data) {
+    const reason = String(
+        data?.rejectionReason || data?.deactivationReason || ""
+    ).trim();
+    if (!reason) return {};
+    const key = getOrgVerificationKey(data);
+    const atMs =
+        orgDeactivatedAtMs(data) || timestampToMs(data?.rejectedAt) || null;
+    return {
+        previousRejectionReason: reason,
+        previousReviewAction:
+            key === "deactivated" ? "deactivated" : "rejected",
+        previousRejectedAt: atMs ? new Date(atMs).toISOString() : "",
+        previousReviewedBy: String(data?.verifiedBy || "").trim(),
+    };
+}
+
 function timestampToMs(value) {
     if (!value) return null;
     if (typeof value.toDate === "function") {
@@ -225,12 +464,20 @@ export async function applyOrgInactivity(orgId, data, { recordUse = false } = {}
     const now = Date.now();
     const last = orgLastUsedMs(data);
     if (last && now - last >= orgInactivityMs(data)) {
+        const reason = orgInactivityReason(data);
+        const at = new Date(now).toISOString();
         const patch = {
             verified: false,
             verificationStatus: ORG_VERIFICATION_STATUS.DEACTIVATED,
-            rejectedAt: new Date(now).toISOString(),
-            deactivatedAt: new Date(now).toISOString(),
-            rejectionReason: orgInactivityReason(data),
+            rejectedAt: at,
+            deactivatedAt: at,
+            rejectionReason: reason,
+            verificationReviewHistory: appendOrgVerificationReviewHistory(data, {
+                action: "deactivated",
+                reason,
+                at,
+                by: "system",
+            }),
         };
         try {
             await updateDoc(doc(db, "organizations", orgId), patch);
