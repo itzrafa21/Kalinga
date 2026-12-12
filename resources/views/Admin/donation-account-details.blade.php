@@ -82,14 +82,6 @@
       text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.3rem;
     }
     .account-field div { font-weight: 650; color: #111827; word-break: break-word; }
-    .org-status-badge {
-      display: inline-block; padding: 0.25rem 0.75rem; border-radius: 999px;
-      font-size: 12px; font-weight: 700; text-transform: uppercase; color: #fff;
-    }
-    .org-status-badge.pending { background: #f59e0b; }
-    .org-status-badge.verified { background: #16a34a; }
-    .org-status-badge.rejected { background: #dc2626; }
-    .org-status-badge.registered { background: #6c757d; }
     .proof-btn {
       display: inline-flex; align-items: center; gap: 0.35rem;
       background: none; border: none; color: #166534; font-weight: 650;

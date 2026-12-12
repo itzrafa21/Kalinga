@@ -75,4 +75,61 @@
   body.admin-app .org-action--ghost:hover {
     background: #f8fafc;
   }
+
+  /* Match dashboard/table status pill colors on detail pages */
+  body.admin-app .org-status-badge,
+  body.admin-app .vol-status-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    border: 0;
+    background: #E5E7EB;
+    color: #374151;
+  }
+  body.admin-app .org-status-badge.pending,
+  body.admin-app .org-status-badge.pending_approval,
+  body.admin-app .org-status-badge.submitted {
+    background: #FEF3C7;
+    color: #92400E;
+  }
+  body.admin-app .org-status-badge.open,
+  body.admin-app .org-status-badge.approved,
+  body.admin-app .org-status-badge.active,
+  body.admin-app .org-status-badge.ongoing,
+  body.admin-app .org-status-badge.in_progress,
+  body.admin-app .org-status-badge.upcoming,
+  body.admin-app .org-status-badge.scheduled,
+  body.admin-app .vol-status-badge.active {
+    background: #DBEAFE;
+    color: #1E40AF;
+  }
+  body.admin-app .org-status-badge.verified,
+  body.admin-app .org-status-badge.published,
+  body.admin-app .org-status-badge.completed,
+  body.admin-app .org-status-badge.done,
+  body.admin-app .vol-status-badge.top-performer {
+    background: #D1FAE5;
+    color: #065F46;
+  }
+  body.admin-app .org-status-badge.rejected,
+  body.admin-app .org-status-badge.deactivated,
+  body.admin-app .org-status-badge.cancelled,
+  body.admin-app .org-status-badge.canceled,
+  body.admin-app .vol-status-badge.inactive {
+    background: #FEE2E2;
+    color: #991B1B;
+  }
+  body.admin-app .org-status-badge.draft,
+  body.admin-app .org-status-badge.closed,
+  body.admin-app .org-status-badge.full,
+  body.admin-app .org-status-badge.registered {
+    background: #E5E7EB;
+    color: #374151;
+  }
 </style>

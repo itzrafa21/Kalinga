@@ -1451,7 +1451,6 @@ function renderAdminMissionsTable(missions) {
                     <td class="text-nowrap">${renderAdminCreatedAtCell(mission.createdAt || mission.submittedAt)}</td>
                     <td>
                         <strong>${mission.missionName || mission.name}</strong>
-                        ${isPending ? '<br><small class="text-muted"><i class="bi bi-hourglass-split"></i> Awaiting approval</small>' : ""}
                     </td>
                     <td>${escapeHtml(mission.displayOrgName || mission.orgName || "Unknown")}</td>
                     <td><span class="badge" style="${getMissionTypeBadgeStyle(mission.type)}">${escapeHtml(mission.type || "General")}</span></td>

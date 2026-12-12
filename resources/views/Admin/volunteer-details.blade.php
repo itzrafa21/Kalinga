@@ -472,19 +472,6 @@
       background: #ffedd5;
       color: #c2410c;
     }
-    .vol-status-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0.25rem 0.75rem;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.02em;
-    }
-    .vol-status-badge.top-performer { background: #D1FAE5; color: #065F46; }
-    .vol-status-badge.active { background: #DBEAFE; color: #1E40AF; }
-    .vol-status-badge.inactive { background: #FEE2E2; color: #991B1B; }
     .vol-level-badge {
       display: inline-flex;
       align-items: center;

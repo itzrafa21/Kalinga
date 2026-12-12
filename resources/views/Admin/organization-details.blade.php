@@ -603,21 +603,6 @@
       align-items: flex-start;
       width: 100%;
     }
-    .org-status-badge {
-      display: inline-block;
-      padding: 0.25rem 0.75rem;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.03em;
-      text-transform: uppercase;
-      background: #16a34a;
-      color: #fff;
-    }
-    .org-status-badge.pending { background: #f59e0b; color: #111; }
-    .org-status-badge.rejected,
-    .org-status-badge.deactivated { background: #ef4444; }
-    .org-status-badge.verified { background: #16a34a; }
     .org-inactivity-note {
       display: inline;
       margin: 0;

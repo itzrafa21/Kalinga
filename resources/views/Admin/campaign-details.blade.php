@@ -308,20 +308,6 @@
       .camp-hero__title { font-size: 20px; }
       .camp-money-raised { font-size: 24px; }
     }
-    .org-status-badge {
-      display: inline-block;
-      padding: 0.25rem 0.65rem;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
-      color: #fff;
-    }
-    .org-status-badge.published { background: #16a34a; }
-    .org-status-badge.pending_approval { background: #f59e0b; color: #111; }
-    .org-status-badge.rejected { background: #dc2626; }
-    .org-status-badge.draft { background: #6b7280; }
     .reject-modal-overlay, .success-modal-overlay {
       position: fixed;
       inset: 0;
