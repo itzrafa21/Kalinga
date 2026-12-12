@@ -56,7 +56,12 @@ import {
     resolveDonationMode,
     walletStatusLabel,
 } from "./donation-shared.js";
-import { loadAllReceivingAccounts } from "./donation-receiving-account.js";
+import {
+    adminRejectMayaAccount,
+    adminVerifyMayaAccount,
+    loadAllReceivingAccounts,
+    receivingAccountRef,
+} from "./donation-receiving-account.js";
 import {
     ADMIN_CACHE_KEYS,
     ADMIN_FRESH_MS,
@@ -70,6 +75,11 @@ import {
     isAdminTabLoaded,
     clearAdminTabLoaded,
 } from "./admin-data-cache.js";
+import {
+    ORG_CACHE_KEYS,
+    invalidateOrgCache,
+} from "./org-data-cache.js";
+import { openDocumentForView } from "./cloudinary-upload.js";
 import { bindAdminReportExports } from "./admin-reports.js";
 
 let allAdminMissions = [];
@@ -78,6 +88,8 @@ let allAdminOrganizations = [];
 let allAdminCampaigns = [];
 /** @type {any[]} */
 let allAdminDonationAccounts = [];
+/** @type {{ orgId: string, accountId: string } | null} */
+let currentDonationAccountCtx = null;
 let adminCampaignsPanel = "campaigns";
 const missionDurationHoursCache = new Map();
 let adminMissionsPageSize = 10;
@@ -721,9 +733,9 @@ function showTab(tabName) {
         console.error("[ERROR] Tab content not found:", `${tabName}-tab`);
     }
     
-    const navTabKey = openAccountsPanel ? "donation-accounts" : tabName;
+    const hashTabKey = openAccountsPanel ? "donation-accounts" : tabName;
     const selectedNavLink = document.querySelector(
-        `.nav-item[data-tab="${navTabKey}"]`
+        `.nav-item[data-tab="${tabName}"]`
     );
     if (selectedNavLink) {
         selectedNavLink.classList.add("active");
@@ -746,18 +758,18 @@ function showTab(tabName) {
         missions: "Missions",
         volunteers: "Volunteers",
         campaigns: "Campaigns",
-        "donation-accounts": "Account Verification",
+        "donation-accounts": "Campaigns",
     };
     if (topbarTitle) {
         topbarTitle.textContent =
-            pageTitles[navTabKey] || pageTitles[tabName] || tabName;
+            pageTitles[hashTabKey] || pageTitles[tabName] || tabName;
     }
 
-    const nextHash = `#${navTabKey}`;
+    const nextHash = `#${hashTabKey}`;
     if (window.location.hash !== nextHash) {
         history.replaceState(null, "", nextHash);
     }
-    document.documentElement.setAttribute("data-admin-tab", navTabKey);
+    document.documentElement.setAttribute("data-admin-tab", hashTabKey);
 
     setCampaignsPanel(openAccountsPanel ? "accounts" : "campaigns");
     loadTabData(tabName);
@@ -2376,6 +2388,7 @@ function setupEventListeners() {
     document
         .getElementById("donationAccountFilter")
         ?.addEventListener("change", filterDonationAccounts);
+    wireDonationAccountModal();
 
     if (volunteerSearch) {
         volunteerSearch.addEventListener('input', filterVolunteers);
@@ -2999,11 +3012,11 @@ function wireCampaignsSubtabs() {
                 document.querySelectorAll(".nav-item[data-tab]").forEach((link) => {
                     link.classList.toggle(
                         "active",
-                        link.getAttribute("data-tab") === "donation-accounts"
+                        link.getAttribute("data-tab") === "campaigns"
                     );
                 });
                 const title = document.getElementById("topbarTitle");
-                if (title) title.textContent = "Account Verification";
+                if (title) title.textContent = "Campaigns";
             } else {
                 history.replaceState(null, "", "#campaigns");
                 document.documentElement.setAttribute("data-admin-tab", "campaigns");
@@ -3096,20 +3109,350 @@ function renderDonationAccountsTable(list) {
             const orgName =
                 account.orgName || account.orgId || "Unknown organization";
             const accId = `ACC-${String(index + 1).padStart(3, "0")}`;
-            const href = `/admin/donation-accounts/${encodeURIComponent(
-                account.orgId || ""
-            )}/${encodeURIComponent(account.id || "maya")}`;
-            return `<tr>
+            const orgId = account.orgId || "";
+            const accountId = account.id || "maya";
+            return `<tr data-donation-org="${escapeHtml(orgId)}" data-donation-account="${escapeHtml(accountId)}" style="cursor:pointer">
               <td>
                 <div class="fw-semibold">${escapeHtml(orgName)}</div>
                 <div class="small text-muted">${escapeHtml(accId)}</div>
               </td>
               <td>${escapeHtml(maskMayaMobile(account.mobileNumber))}</td>
               <td>${donationAccountStatusBadge(account.verificationStatus)}</td>
-              <td class="text-nowrap"><a class="btn btn-sm btn-outline-info" href="${href}" title="View donation account">View</a></td>
+              <td class="text-nowrap">
+                <a
+                  class="btn btn-sm btn-outline-info"
+                  href="#"
+                  data-donation-view
+                  data-org-id="${escapeHtml(orgId)}"
+                  data-account-id="${escapeHtml(accountId)}"
+                  title="View donation account"
+                >View</a>
+              </td>
             </tr>`;
         })
         .join("");
+}
+
+function closeDonationAccountModal() {
+    const modal = document.getElementById("adminDonationAccountModal");
+    const backdrop = document.getElementById("adminDonationAccountBackdrop");
+    if (modal) modal.hidden = true;
+    if (backdrop) backdrop.hidden = true;
+    currentDonationAccountCtx = null;
+    closeDonationAccountRejectModal();
+}
+
+window.closeDonationAccountModal = closeDonationAccountModal;
+
+function openDonationAccountRejectModal() {
+    const textarea = document.getElementById("donationAccountRejectReasonInput");
+    const err = document.getElementById("donationAccountRejectReasonError");
+    if (textarea) textarea.value = "";
+    if (err) err.textContent = "";
+    const overlay = document.getElementById("donationAccountRejectModal");
+    if (!overlay) return;
+    overlay.hidden = false;
+    overlay.classList.add("is-open");
+    textarea?.focus();
+}
+
+function closeDonationAccountRejectModal() {
+    const overlay = document.getElementById("donationAccountRejectModal");
+    if (!overlay) return;
+    overlay.hidden = true;
+    overlay.classList.remove("is-open");
+}
+
+function findDonationAccount(orgId, accountId) {
+    return allAdminDonationAccounts.find(
+        (a) =>
+            String(a.orgId || "") === String(orgId || "") &&
+            String(a.id || "maya") === String(accountId || "maya")
+    );
+}
+
+function patchDonationAccountLocal(orgId, accountId, patch) {
+    const idx = allAdminDonationAccounts.findIndex(
+        (a) =>
+            String(a.orgId || "") === String(orgId || "") &&
+            String(a.id || "maya") === String(accountId || "maya")
+    );
+    if (idx < 0) return null;
+    allAdminDonationAccounts[idx] = {
+        ...allAdminDonationAccounts[idx],
+        ...patch,
+    };
+    return allAdminDonationAccounts[idx];
+}
+
+function payoutStatusBadgeClass(status) {
+    const key = String(status || "").toLowerCase();
+    if (key === WALLET_STATUS.PENDING) return "is-pending";
+    if (key === WALLET_STATUS.REJECTED) return "is-rejected";
+    if (key === WALLET_STATUS.VERIFIED) return "";
+    return "is-registered";
+}
+
+function isProofImageUrl(url = "", name = "") {
+    const source = `${url} ${name}`.toLowerCase();
+    return /\.(jpe?g|png|gif|webp|bmp)(\?|$)/i.test(source) || source.includes("/image/");
+}
+
+function renderDonationAccountModal(account) {
+    const titleEl = document.getElementById("adminDonationAccountModalTitle");
+    const bodyEl = document.getElementById("adminDonationAccountModalBody");
+    const footerEl = document.getElementById("adminDonationAccountModalFooter");
+    if (!bodyEl) return;
+
+    if (titleEl) titleEl.textContent = "Payout account";
+
+    const orgName = account.orgName || account.orgId || "—";
+    const statusKey = String(account.verificationStatus || "").toLowerCase();
+    const statusLabel = walletStatusLabel(account.verificationStatus);
+    const proof = account.proof || {};
+    const proofName = proof.name || (proof.url ? "Proof file" : "");
+    const proofIsImage = proof.url ? isProofImageUrl(proof.url, proofName) : false;
+    const thumbHtml = proof.url
+        ? proofIsImage
+            ? `<img src="${escapeHtml(proof.url)}" alt="Proof thumbnail">`
+            : "PDF"
+        : "—";
+
+    const proofRow = proof.url
+        ? `<div class="payout-proof">
+            <div class="payout-proof__thumb">${thumbHtml}</div>
+            <div class="payout-proof__meta">
+              <span class="payout-proof__label">Proof of ownership</span>
+              <span class="payout-proof__name" title="${escapeHtml(proofName)}">${escapeHtml(proofName)}</span>
+            </div>
+            <button
+              type="button"
+              class="payout-proof__view"
+              data-proof-url="${escapeHtml(proof.url)}"
+              data-proof-name="${escapeHtml(proofName || "proof")}"
+            >View</button>
+          </div>`
+        : `<div class="payout-proof">
+            <div class="payout-proof__thumb">—</div>
+            <div class="payout-proof__meta">
+              <span class="payout-proof__label">Proof of ownership</span>
+              <span class="payout-proof__name payout-proof__empty">No proof uploaded</span>
+            </div>
+          </div>`;
+
+    const rejectionHtml = account.rejectionReason
+        ? `<div class="payout-account-reject-note">
+            <strong>Rejection reason</strong>
+            ${escapeHtml(account.rejectionReason)}
+          </div>`
+        : "";
+
+    bodyEl.innerHTML = `
+      <article class="payout-account-card">
+        <div class="payout-account-card__top">
+          <span class="payout-account-card__brand">${escapeHtml(account.provider || "maya")}</span>
+          <span class="payout-account-card__badge ${payoutStatusBadgeClass(statusKey)}">${escapeHtml(statusLabel)}</span>
+        </div>
+        <span class="payout-account-card__label">Maya mobile number</span>
+        <p class="payout-account-card__mobile">${escapeHtml(account.mobileNumber || "—")}</p>
+        <div class="payout-account-card__bottom">
+          <div>
+            <span class="payout-account-card__label">Account holder</span>
+            <p class="payout-account-card__holder">${escapeHtml(account.accountHolderName || "—")}</p>
+          </div>
+          <p class="payout-account-card__org">${escapeHtml(orgName)}</p>
+        </div>
+      </article>
+      ${proofRow}
+      ${rejectionHtml}
+    `;
+
+    bodyEl.querySelector("[data-proof-url]")?.addEventListener("click", (e) => {
+        const btn = e.currentTarget;
+        openDocumentForView(
+            btn.getAttribute("data-proof-url") || "",
+            btn.getAttribute("data-proof-name") || "proof"
+        );
+    });
+
+    const pending = statusKey === WALLET_STATUS.PENDING;
+
+    if (footerEl) {
+        footerEl.innerHTML = pending
+            ? `<button type="button" class="payout-account-modal__reject-btn" id="donationAccountRejectBtn">Reject</button>
+               <button type="button" class="payout-account-modal__verify-btn" id="donationAccountVerifyBtn">Verify</button>
+               <button type="button" class="payout-account-modal__close-btn" onclick="closeDonationAccountModal()">Close</button>`
+            : `<button type="button" class="payout-account-modal__close-btn" onclick="closeDonationAccountModal()">Close</button>`;
+        document
+            .getElementById("donationAccountVerifyBtn")
+            ?.addEventListener("click", verifyDonationAccountFromModal);
+        document
+            .getElementById("donationAccountRejectBtn")
+            ?.addEventListener("click", openDonationAccountRejectModal);
+    }
+}
+
+async function viewDonationAccount(orgId, accountId) {
+    const modal = document.getElementById("adminDonationAccountModal");
+    const backdrop = document.getElementById("adminDonationAccountBackdrop");
+    const bodyEl = document.getElementById("adminDonationAccountModalBody");
+    const footerEl = document.getElementById("adminDonationAccountModalFooter");
+    const titleEl = document.getElementById("adminDonationAccountModalTitle");
+    if (!modal || !bodyEl) return;
+
+    currentDonationAccountCtx = {
+        orgId: String(orgId || ""),
+        accountId: String(accountId || "maya"),
+    };
+
+    if (titleEl) titleEl.textContent = "Payout account";
+    bodyEl.innerHTML = `<div class="payout-account-loading">Loading account…</div>`;
+    if (footerEl) {
+        footerEl.innerHTML = `<button type="button" class="payout-account-modal__close-btn" onclick="closeDonationAccountModal()">Close</button>`;
+    }
+    if (backdrop) backdrop.hidden = false;
+    modal.hidden = false;
+
+    let account = findDonationAccount(orgId, accountId);
+    try {
+        const snap = await getDoc(receivingAccountRef(orgId, accountId || "maya"));
+        if (snap.exists()) {
+            account = {
+                ...(account || {}),
+                id: snap.id,
+                ...snap.data(),
+                orgId: orgId || account?.orgId || "",
+            };
+            patchDonationAccountLocal(orgId, accountId, account);
+        }
+    } catch (error) {
+        console.error("Error loading donation account:", error);
+    }
+
+    if (!account) {
+        bodyEl.innerHTML = `<div class="payout-account-loading" style="color:#b91c1c">Donation account not found.</div>`;
+        return;
+    }
+
+    renderDonationAccountModal(account);
+}
+
+window.viewDonationAccount = viewDonationAccount;
+
+async function verifyDonationAccountFromModal() {
+    if (!currentDonationAccountCtx?.orgId) return;
+    const { orgId, accountId } = currentDonationAccountCtx;
+    const button = document.getElementById("donationAccountVerifyBtn");
+    if (button) button.disabled = true;
+    try {
+        await adminVerifyMayaAccount(
+            orgId,
+            accountId,
+            auth.currentUser?.email || ""
+        );
+        invalidateAdminCache(ADMIN_CACHE_KEYS.DONATION_ACCOUNTS);
+        invalidateOrgCache(orgId, ORG_CACHE_KEYS.MAYA_WALLET);
+        const updated = patchDonationAccountLocal(orgId, accountId, {
+            verificationStatus: WALLET_STATUS.VERIFIED,
+            rejectionReason: "",
+        });
+        filterDonationAccounts();
+        if (updated) renderDonationAccountModal(updated);
+        await adminAlert("Maya wallet verified.", { title: "Verified" });
+    } catch (error) {
+        console.error(error);
+        await adminAlert(error?.message || "Could not verify account.", {
+            title: "Verify failed",
+        });
+        if (button) button.disabled = false;
+    }
+}
+
+async function confirmDonationAccountReject() {
+    if (!currentDonationAccountCtx?.orgId) return;
+    const { orgId, accountId } = currentDonationAccountCtx;
+    const textarea = document.getElementById("donationAccountRejectReasonInput");
+    const err = document.getElementById("donationAccountRejectReasonError");
+    const reason = (textarea?.value || "").trim();
+    if (!reason) {
+        if (err) err.textContent = "A rejection reason is required.";
+        textarea?.focus();
+        return;
+    }
+    if (err) err.textContent = "";
+    closeDonationAccountRejectModal();
+    try {
+        await adminRejectMayaAccount(
+            orgId,
+            accountId,
+            reason,
+            auth.currentUser?.email || ""
+        );
+        invalidateAdminCache(ADMIN_CACHE_KEYS.DONATION_ACCOUNTS);
+        invalidateOrgCache(orgId, ORG_CACHE_KEYS.MAYA_WALLET);
+        const updated = patchDonationAccountLocal(orgId, accountId, {
+            verificationStatus: WALLET_STATUS.REJECTED,
+            rejectionReason: reason,
+        });
+        filterDonationAccounts();
+        if (updated) renderDonationAccountModal(updated);
+    } catch (error) {
+        console.error(error);
+        await adminAlert(error?.message || "Could not reject account.", {
+            title: "Reject failed",
+        });
+    }
+}
+
+function wireDonationAccountModal() {
+    const tbody = document.getElementById("donationAccountsTableBody");
+    if (tbody && tbody.dataset.wired !== "1") {
+        tbody.dataset.wired = "1";
+        tbody.addEventListener("click", (e) => {
+            const viewBtn = e.target.closest("[data-donation-view]");
+            const tr = e.target.closest("tr[data-donation-org]");
+            if (!viewBtn && !tr) return;
+            e.preventDefault();
+            const orgId =
+                viewBtn?.getAttribute("data-org-id") ||
+                tr?.getAttribute("data-donation-org") ||
+                "";
+            const accountId =
+                viewBtn?.getAttribute("data-account-id") ||
+                tr?.getAttribute("data-donation-account") ||
+                "maya";
+            if (!orgId) return;
+            void viewDonationAccount(orgId, accountId);
+        });
+    }
+
+    document
+        .getElementById("donationAccountRejectCancel")
+        ?.addEventListener("click", closeDonationAccountRejectModal);
+    document
+        .getElementById("donationAccountRejectConfirm")
+        ?.addEventListener("click", () => {
+            void confirmDonationAccountReject();
+        });
+    document
+        .getElementById("donationAccountRejectModal")
+        ?.addEventListener("click", (event) => {
+            if (event.target === event.currentTarget) {
+                closeDonationAccountRejectModal();
+            }
+        });
+    document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        const rejectOpen = document
+            .getElementById("donationAccountRejectModal")
+            ?.classList.contains("is-open");
+        if (rejectOpen) {
+            closeDonationAccountRejectModal();
+            return;
+        }
+        const modal = document.getElementById("adminDonationAccountModal");
+        if (modal && !modal.hidden) closeDonationAccountModal();
+    });
 }
 
 function filterDonationAccounts() {

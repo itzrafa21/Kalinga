@@ -52,11 +52,8 @@ Route::redirect('/donation/account', '/donation');
 Route::get('/donation/campaigns/create', function () {
     return view('organization.campaign-form');
 });
-Route::get('/admin/donation-accounts/{orgId}/{accountId}', function (string $orgId, string $accountId) {
-    return view('admin.donation-account-details', [
-        'orgId' => $orgId,
-        'accountId' => $accountId,
-    ]);
+Route::get('/admin/donation-accounts/{orgId}/{accountId}', function () {
+    return redirect('/admin/dashboard#donation-accounts');
 })->where(['orgId' => '[^/]+', 'accountId' => '[^/]+']);
 
 Route::get('/donation/campaigns/history', function () {

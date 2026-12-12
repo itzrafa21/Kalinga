@@ -190,6 +190,37 @@ html[data-theme="dark"] body.admin-app .org-details-modal__header {
   color: #e2e8f0 !important;
 }
 
+html[data-theme="dark"] body.admin-app #adminDonationAccountModal.payout-account-modal {
+  background: #1e293b !important;
+}
+html[data-theme="dark"] body.admin-app .payout-account-modal__header,
+html[data-theme="dark"] body.admin-app .payout-account-modal__footer,
+html[data-theme="dark"] body.admin-app .payout-account-modal__body {
+  background: #1e293b !important;
+}
+html[data-theme="dark"] body.admin-app .payout-account-modal__header h2 {
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] body.admin-app .payout-account-modal__close-x {
+  background: #334155 !important;
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] body.admin-app .payout-proof {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+}
+html[data-theme="dark"] body.admin-app .payout-proof__view {
+  background: #1e293b !important;
+  border-color: #475569 !important;
+  color: #e2e8f0 !important;
+}
+html[data-theme="dark"] body.admin-app .payout-proof__label {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] body.admin-app .payout-proof__name {
+  color: #86efac !important;
+}
+
 html[data-theme="dark"] body.admin-app .stat-val,
 html[data-theme="dark"] body.admin-app h1,
 html[data-theme="dark"] body.admin-app h2,

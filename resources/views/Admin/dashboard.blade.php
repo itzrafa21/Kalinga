@@ -70,9 +70,9 @@
     html[data-admin-tab="campaigns"] .nav-item[data-tab="campaigns"],
     html[data-admin-tab="campaigns"] .nav-item[data-tab="campaigns"]:hover,
     html[data-admin-tab="campaigns"] .nav-item[data-tab="campaigns"]:focus,
-    html[data-admin-tab="donation-accounts"] .nav-item[data-tab="donation-accounts"],
-    html[data-admin-tab="donation-accounts"] .nav-item[data-tab="donation-accounts"]:hover,
-    html[data-admin-tab="donation-accounts"] .nav-item[data-tab="donation-accounts"]:focus {
+    html[data-admin-tab="donation-accounts"] .nav-item[data-tab="campaigns"],
+    html[data-admin-tab="donation-accounts"] .nav-item[data-tab="campaigns"]:hover,
+    html[data-admin-tab="donation-accounts"] .nav-item[data-tab="campaigns"]:focus {
       background: #aaf0ba;
       color: #000;
       font-weight: 500;
@@ -464,6 +464,268 @@
 }
 .org-details-modal__close-btn:hover { background: #15803d; }
 
+/* Payout account modal (donation account verification) */
+#adminDonationAccountModal.payout-account-modal {
+  width: min(440px, 94vw);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+}
+.payout-account-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.15rem 1.25rem 0.35rem;
+  background: #fff;
+}
+.payout-account-modal__header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #111827;
+  letter-spacing: -0.01em;
+}
+.payout-account-modal__close-x {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: #f3f4f6;
+  color: #6b7280;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.payout-account-modal__close-x:hover {
+  background: #e5e7eb;
+  color: #111827;
+}
+.payout-account-modal__body {
+  padding: 0.85rem 1.25rem 0.5rem;
+  overflow-y: auto;
+  flex: 1;
+}
+.payout-account-card {
+  background: linear-gradient(165deg, #1f6b4a 0%, #14532d 55%, #0f3d22 100%);
+  border-radius: 14px;
+  padding: 1.1rem 1.15rem 1.15rem;
+  color: #fff;
+  box-shadow: 0 8px 24px rgba(20, 83, 45, 0.28);
+}
+.payout-account-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.15rem;
+}
+.payout-account-card__brand {
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: lowercase;
+}
+.payout-account-card__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  background: #fff;
+  color: #14532d;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.payout-account-card__badge.is-pending {
+  color: #92400e;
+}
+.payout-account-card__badge.is-rejected {
+  color: #991b1b;
+}
+.payout-account-card__badge.is-registered {
+  color: #374151;
+}
+.payout-account-card__label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.72);
+  margin-bottom: 0.2rem;
+}
+.payout-account-card__mobile {
+  margin: 0 0 1.1rem;
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
+  word-break: break-word;
+}
+.payout-account-card__bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.payout-account-card__holder {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.payout-account-card__org {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.9);
+  text-align: right;
+  max-width: 48%;
+  word-break: break-word;
+}
+.payout-proof {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+  padding: 0.7rem 0.75rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+}
+.payout-proof__thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  background: #eef6f1;
+  color: #6b7280;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  font-size: 0.65rem;
+  font-weight: 600;
+}
+.payout-proof__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.payout-proof__meta {
+  flex: 1;
+  min-width: 0;
+}
+.payout-proof__label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #4b5563;
+  margin-bottom: 0.15rem;
+}
+.payout-proof__name {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #166534;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.payout-proof__empty {
+  color: #9ca3af;
+  font-weight: 500;
+}
+.payout-proof__view {
+  flex-shrink: 0;
+  border: 1px solid #d1d5db;
+  background: #fff;
+  color: #111827;
+  border-radius: 8px;
+  padding: 0.4rem 0.85rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.payout-proof__view:hover {
+  background: #f9fafb;
+}
+.payout-account-reject-note {
+  margin-top: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+.payout-account-reject-note strong {
+  display: block;
+  margin-bottom: 0.15rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.payout-account-modal__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  justify-content: flex-end;
+  padding: 0.85rem 1.25rem 1.2rem;
+  background: #fff;
+  border-top: none;
+}
+.payout-account-modal__close-btn {
+  background: #14532d;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 0.55rem 1.35rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.payout-account-modal__close-btn:hover { background: #0f3d22; }
+.payout-account-modal__reject-btn {
+  background: #fff;
+  color: #dc2626;
+  border: 1px solid #fca5a5;
+  border-radius: 8px;
+  padding: 0.55rem 1.1rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.payout-account-modal__reject-btn:hover { background: #fef2f2; }
+.payout-account-modal__verify-btn {
+  background: #16a34a;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 0.55rem 1.1rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.payout-account-modal__verify-btn:hover { background: #15803d; }
+.payout-account-modal__verify-btn:disabled,
+.payout-account-modal__reject-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.payout-account-loading {
+  padding: 2rem 0.5rem;
+  text-align: center;
+  color: #6b7280;
+  font-size: 0.92rem;
+}
+
     * { box-sizing: border-box; }
     body {
       margin: 0;
@@ -754,9 +1016,6 @@
       </a>
       <a class="nav-item" href="#campaigns" data-tab="campaigns">
         <i class="ti ti-gift"></i> Campaigns
-      </a>
-      <a class="nav-item" href="#donation-accounts" data-tab="donation-accounts">
-        <i class="ti ti-wallet"></i> Account Verification
       </a>
       <div class="sb-section">Admin</div>
       <a class="nav-item" href="/admin/config">
@@ -1312,6 +1571,45 @@
   <div class="org-details-modal__body" id="adminCampaignModalBody"></div>
   <div class="org-details-modal__footer" id="adminCampaignModalFooter">
     <button type="button" class="org-details-modal__close-btn" onclick="closeAdminCampaignModal()">Close</button>
+  </div>
+</div>
+
+<!-- Admin Donation Account Details Modal -->
+<div id="adminDonationAccountBackdrop" class="org-modal-backdrop" hidden onclick="closeDonationAccountModal()"></div>
+<div id="adminDonationAccountModal" class="org-details-modal payout-account-modal" hidden role="dialog" aria-modal="true" aria-labelledby="adminDonationAccountModalTitle">
+  <div class="payout-account-modal__header">
+    <h2 id="adminDonationAccountModalTitle">Payout account</h2>
+    <button type="button" class="payout-account-modal__close-x" aria-label="Close" onclick="closeDonationAccountModal()">&times;</button>
+  </div>
+  <div class="payout-account-modal__body" id="adminDonationAccountModalBody"></div>
+  <div class="payout-account-modal__footer" id="adminDonationAccountModalFooter">
+    <button type="button" class="payout-account-modal__close-btn" onclick="closeDonationAccountModal()">Close</button>
+  </div>
+</div>
+
+<div
+  id="donationAccountRejectModal"
+  class="reject-modal-overlay"
+  hidden
+  aria-modal="true"
+  role="dialog"
+  aria-labelledby="donationAccountRejectModalTitle"
+>
+  <div class="reject-modal" role="document">
+    <h2 id="donationAccountRejectModalTitle">Reject Maya wallet</h2>
+    <p class="reject-modal-help">Provide a reason for rejecting this registration. The organization will see this message.</p>
+    <label for="donationAccountRejectReasonInput">Reason (required)</label>
+    <textarea
+      id="donationAccountRejectReasonInput"
+      rows="4"
+      placeholder="e.g. Proof does not match account name"
+      autocomplete="off"
+    ></textarea>
+    <p id="donationAccountRejectReasonError" class="reject-modal-error" role="alert"></p>
+    <div class="reject-modal-actions">
+      <button type="button" class="reject-modal-cancel" id="donationAccountRejectCancel">Cancel</button>
+      <button type="button" class="reject-modal-confirm" id="donationAccountRejectConfirm">Reject</button>
+    </div>
   </div>
 </div>
 
