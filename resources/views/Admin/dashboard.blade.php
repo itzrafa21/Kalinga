@@ -403,11 +403,12 @@
 .org-status-badge.verified { background: #16a34a; }
 .org-status-badge.rejected { background: #dc2626; }
 
-/* Missions / organizations table status columns */
+/* Missions / organizations table status + type columns */
 .admin-mission-status,
 .admin-org-status,
 .admin-campaign-status,
-.admin-volunteer-status {
+.admin-volunteer-status,
+.admin-mission-type {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -444,6 +445,44 @@
 .admin-mission-status--default,
 .admin-org-status--default,
 .admin-campaign-status--default {
+  background: #E5E7EB !important;
+  color: #374151 !important;
+}
+
+/* Mission type column — same pastel pill treatment as status */
+.admin-mission-type--outreach {
+  background: #C4B5FD !important;
+  color: #5B21B6 !important;
+}
+.admin-mission-type--general {
+  background: #CBD5E1 !important;
+  color: #334155 !important;
+}
+.admin-mission-type--health {
+  background: #FDA4AF !important;
+  color: #9F1239 !important;
+}
+.admin-mission-type--environment {
+  background: #A7D7B5 !important;
+  color: #14532D !important;
+}
+.admin-mission-type--education {
+  background: #DBEAFE !important;
+  color: #1E40AF !important;
+}
+.admin-mission-type--disaster {
+  background: #FFEDD5 !important;
+  color: #9A3412 !important;
+}
+.admin-mission-type--food {
+  background: #FEF3C7 !important;
+  color: #92400E !important;
+}
+.admin-mission-type--animal {
+  background: #CCFBF1 !important;
+  color: #115E59 !important;
+}
+.admin-mission-type--default {
   background: #E5E7EB !important;
   color: #374151 !important;
 }
@@ -1219,7 +1258,7 @@
                   <th>Mission Name</th>
                   <th>Organization</th>
                   <th>Type</th>
-                  <th>Date</th>
+                  <th id="adminMissionDateSortHeader" class="th-sortable" role="button" tabindex="0" title="Sort by Date"><button type="button" class="th-sort-btn">Date <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i></button></th>
                   <th>Location</th>
                   <th>Status</th>
                   <th>Actions</th>

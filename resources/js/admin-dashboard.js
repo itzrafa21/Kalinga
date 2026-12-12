@@ -41,7 +41,12 @@ import {
     ORG_VERIFICATION_STATUS,
     buildOrganizationNameMap,
 } from "./org-verification.js";
-import { updateDateSortHeader } from "./table-date-sort.js";
+import {
+    updateDateSortHeader,
+    wireDateSortHeader,
+    parseSortableDateMs,
+    compareDateMs,
+} from "./table-date-sort.js";
 import {
     CAMPAIGN_STATUS,
     WALLET_STATUS,
@@ -1115,6 +1120,9 @@ const adminCreatedAtSortDir = {
     volunteers: "desc",
     campaigns: "desc",
 };
+/** @type {"createdAt"|"date"} */
+let adminMissionsSortField = "createdAt";
+let adminMissionDateSortDir = "desc";
 
 function adminTableAlreadyPainted(tbodyId) {
     const html = document.getElementById(tbodyId)?.innerHTML || "";
@@ -1130,7 +1138,13 @@ function adminTableAlreadyPainted(tbodyId) {
 function isDefaultAdminTableView(searchId, filterId, sortKey) {
     const query = (document.getElementById(searchId)?.value || "").trim();
     const filter = document.getElementById(filterId)?.value || "all";
-    return !query && filter === "all" && adminCreatedAtSortDir[sortKey] === "desc";
+    if (query || filter !== "all" || adminCreatedAtSortDir[sortKey] !== "desc") {
+        return false;
+    }
+    if (sortKey === "missions" && adminMissionsSortField !== "createdAt") {
+        return false;
+    }
+    return true;
 }
 
 function persistAdminListTable(cacheKey, tbodyId, searchId, filterId, sortKey) {
@@ -1365,50 +1379,35 @@ function filterAdminMissionsTable() {
     applyAdminMissionsPagination();
 }
 
-function getMissionTypeBadgeStyle(type) {
+function getMissionTypeBadgeClass(type) {
     const raw = String(type || "General").trim();
     const key = raw.toLowerCase().replace(/\s+/g, " ");
 
     if (key.includes("health") || key.includes("medical")) {
-        return "background-color: #e11d48; color: #ffffff;";
+        return "admin-mission-type admin-mission-type--health";
     }
     if (key.includes("environment") || key.includes("eco") || key.includes("tree")) {
-        return "background-color: #16a34a; color: #ffffff;";
+        return "admin-mission-type admin-mission-type--environment";
     }
     if (key.includes("education") || key.includes("tutor") || key.includes("school")) {
-        return "background-color: #2563eb; color: #ffffff;";
+        return "admin-mission-type admin-mission-type--education";
     }
     if (key.includes("disaster") || key.includes("relief") || key.includes("emergency")) {
-        return "background-color: #ea580c; color: #ffffff;";
+        return "admin-mission-type admin-mission-type--disaster";
     }
     if (key.includes("community") || key.includes("outreach")) {
-        return "background-color: #7c3aed; color: #ffffff;";
+        return "admin-mission-type admin-mission-type--outreach";
     }
     if (key.includes("food") || key.includes("feeding") || key.includes("hunger")) {
-        return "background-color: #d97706; color: #ffffff;";
+        return "admin-mission-type admin-mission-type--food";
     }
     if (key.includes("animal")) {
-        return "background-color: #0d9488; color: #ffffff;";
+        return "admin-mission-type admin-mission-type--animal";
     }
     if (key === "general" || key === "") {
-        return "background-color: #64748b; color: #ffffff;";
+        return "admin-mission-type admin-mission-type--general";
     }
-
-    const palette = [
-        "#0891b2",
-        "#9333ea",
-        "#db2777",
-        "#4f46e5",
-        "#059669",
-        "#ca8a04",
-        "#dc2626",
-        "#0284c7",
-    ];
-    let hash = 0;
-    for (let i = 0; i < key.length; i++) {
-        hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
-    }
-    return `background-color: ${palette[hash % palette.length]}; color: #ffffff;`;
+    return "admin-mission-type admin-mission-type--default";
 }
 
 function renderAdminMissionsTable(missions) {
@@ -1429,13 +1428,20 @@ function renderAdminMissionsTable(missions) {
         return;
     }
 
-    const sortedMissions = [...missions].sort((a, b) =>
-        compareCreatedAtDesc(
+    const sortedMissions = [...missions].sort((a, b) => {
+        if (adminMissionsSortField === "date") {
+            return compareDateMs(
+                parseSortableDateMs(a.date || a.startDate),
+                parseSortableDateMs(b.date || b.startDate),
+                adminMissionDateSortDir
+            );
+        }
+        return compareCreatedAtDesc(
             a.createdAt || a.submittedAt,
             b.createdAt || b.submittedAt,
             adminCreatedAtSortDir.missions
-        )
-    );
+        );
+    });
     tbody.innerHTML = sortedMissions
         .map((mission) => {
             const displayStatus = resolveMissionDisplayStatus(mission);
@@ -1453,7 +1459,7 @@ function renderAdminMissionsTable(missions) {
                         <strong>${mission.missionName || mission.name}</strong>
                     </td>
                     <td>${escapeHtml(mission.displayOrgName || mission.orgName || "Unknown")}</td>
-                    <td><span class="badge" style="${getMissionTypeBadgeStyle(mission.type)}">${escapeHtml(mission.type || "General")}</span></td>
+                    <td><span class="badge ${getMissionTypeBadgeClass(mission.type)}">${escapeHtml(mission.type || "General")}</span></td>
                     <td class="text-nowrap">${escapeHtml(mission.date || "Not set")}</td>
                     <td>${mission.location || "Not specified"}</td>
                     <td><span class="badge ${statusBadge}">${escapeHtml(displayStatus)}</span></td>
@@ -1527,12 +1533,7 @@ async function loadMissionsData({ force = false } = {}) {
         ) {
             allAdminMissions = readAdminCache(ADMIN_CACHE_KEYS.MISSIONS).payload;
             seedAdminMissionDetailCaches(allAdminMissions);
-            if (adminTableAlreadyPainted("missionsTableBody")) {
-                initAdminMissionsPaginationControls();
-                applyAdminMissionsPagination();
-            } else {
-                renderAdminMissionsTable(allAdminMissions);
-            }
+            renderAdminMissionsTable(allAdminMissions);
             return;
         }
 
@@ -2309,8 +2310,10 @@ function setupEventListeners() {
             adminCreatedAtSortDir[key] === "desc" ? "asc" : "desc";
         updateDateSortHeader(th, adminCreatedAtSortDir[key]);
         if (key === "organizations") filterOrganizations();
-        else if (key === "missions") filterMissions();
-        else if (key === "volunteers") filterVolunteers();
+        else if (key === "missions") {
+            adminMissionsSortField = "createdAt";
+            renderAdminMissionsTable(allAdminMissions);
+        } else if (key === "volunteers") filterVolunteers();
         else if (key === "campaigns") filterCampaigns();
     };
 
@@ -2319,6 +2322,17 @@ function setupEventListeners() {
         if (key && key in adminCreatedAtSortDir) {
             updateDateSortHeader(th, adminCreatedAtSortDir[key]);
         }
+    });
+
+    wireDateSortHeader(document.getElementById("adminMissionDateSortHeader"), {
+        getDir: () => adminMissionDateSortDir,
+        setDir: (d) => {
+            adminMissionDateSortDir = d === "desc" ? "desc" : "asc";
+        },
+        onSort: () => {
+            adminMissionsSortField = "date";
+            renderAdminMissionsTable(allAdminMissions);
+        },
     });
 
     document.addEventListener("click", (e) => {
