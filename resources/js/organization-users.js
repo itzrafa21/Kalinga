@@ -77,7 +77,7 @@ function openAddModal() {
     }
     overlay.removeAttribute("hidden");
     overlay.classList.add("is-open");
-    document.getElementById("userName")?.focus();
+    document.getElementById("userFirstName")?.focus();
 }
 
 function closeAddModal() {
@@ -411,12 +411,20 @@ function wireUi() {
         if (submitBtn) submitBtn.disabled = true;
         try {
             const role = document.getElementById("userRole")?.value || "";
-            const name = document.getElementById("userName")?.value || "";
+            const firstName = String(
+                document.getElementById("userFirstName")?.value || ""
+            ).trim();
+            const lastName = String(
+                document.getElementById("userLastName")?.value || ""
+            ).trim();
+            const name = [firstName, lastName].filter(Boolean).join(" ");
             const username = sanitizeUsername(
                 document.getElementById("userUsername")?.value || ""
             );
             if (userUsernameInput) userUsernameInput.value = username;
             await createOrgTeamMember(orgId, {
+                firstName,
+                lastName,
                 name,
                 emailAddress: document.getElementById("userEmail")?.value,
                 username,

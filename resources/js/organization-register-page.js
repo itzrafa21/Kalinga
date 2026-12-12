@@ -528,8 +528,10 @@ function getFieldFormatError(id) {
       return value ? null : "Enter the complete address.";
     case "orgScope":
       return value ? null : "Select an organization scope.";
-    case "repFullName":
-      return value ? null : "Enter the representative’s full name.";
+    case "repFirstName":
+      return value ? null : "Enter the representative’s first name.";
+    case "repLastName":
+      return value ? null : "Enter the representative’s last name.";
     case "repPosition":
       return value ? null : "Enter the position or designation.";
     case "repEmail":
@@ -605,7 +607,8 @@ function stepFieldIds(step) {
   }
   if (step === 1) {
     return [
-      "repFullName",
+      "repFirstName",
+      "repLastName",
       "repPosition",
       "repEmail",
       "repContactNumber",
@@ -1134,13 +1137,19 @@ document.addEventListener("DOMContentLoaded", () => {
         orgScope: readValue("orgScope"),
         profilePictureURL: logoUrl || "",
         profilePictureBase64,
-        representative: {
-          fullName: readValue("repFullName"),
-          position: readValue("repPosition"),
-          email: readValue("repEmail"),
-          contactNumber: readValue("repContactNumber"),
-          govIdType: readValue("repGovIdType"),
-        },
+        representative: (() => {
+          const firstName = readValue("repFirstName");
+          const lastName = readValue("repLastName");
+          return {
+            firstName,
+            lastName,
+            fullName: [firstName, lastName].filter(Boolean).join(" "),
+            position: readValue("repPosition"),
+            email: readValue("repEmail"),
+            contactNumber: readValue("repContactNumber"),
+            govIdType: readValue("repGovIdType"),
+          };
+        })(),
         documents: {
           logo: logoDoc,
           govIdFront,

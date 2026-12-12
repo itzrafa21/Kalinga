@@ -431,14 +431,20 @@ function overlayPendingOrgEdits() {
         phone: phones[0] || "",
         completeAddress: address,
         address,
-        representative: {
-            ...(currentOrgData.representative || {}),
-            fullName: readEditValue("repFullName"),
-            position: readEditValue("repPosition"),
-            email: readEditValue("repEmail"),
-            contactNumber: readEditValue("repContactNumber"),
-            govIdType: readEditValue("repGovIdType"),
-        },
+        representative: (() => {
+            const firstName = readEditValue("repFirstName");
+            const lastName = readEditValue("repLastName");
+            return {
+                ...(currentOrgData.representative || {}),
+                firstName,
+                lastName,
+                fullName: [firstName, lastName].filter(Boolean).join(" "),
+                position: readEditValue("repPosition"),
+                email: readEditValue("repEmail"),
+                contactNumber: readEditValue("repContactNumber"),
+                govIdType: readEditValue("repGovIdType"),
+            };
+        })(),
     };
 }
 
@@ -1278,6 +1284,15 @@ function repIdSideHtml(docItem, docKey, placeholder) {
 
 function representativePanelHtml(rep, docs) {
     const fullName = String(rep.fullName || "").trim();
+    const firstName =
+        String(rep.firstName || "").trim() ||
+        fullName.split(/\s+/)[0] ||
+        "";
+    const lastName =
+        String(rep.lastName || "").trim() ||
+        fullName.split(/\s+/).slice(1).join(" ") ||
+        "";
+    const displayName = [firstName, lastName].filter(Boolean).join(" ") || fullName;
     const position = String(rep.position || "").trim();
     const email = String(rep.email || "").trim();
     const contact = String(rep.contactNumber || "").trim();
@@ -1285,8 +1300,11 @@ function representativePanelHtml(rep, docs) {
     const idTitle = govIdType || "Government-issued ID";
 
     const nameHtml = orgEditing
-        ? editControl("repFullName", fullName)
-        : escapeHtml(fullName || "—");
+        ? `<div class="org-rep-name-edit">
+            ${editControl("repFirstName", firstName, { hint: "First name" })}
+            ${editControl("repLastName", lastName, { hint: "Last name" })}
+          </div>`
+        : escapeHtml(displayName || "—");
     const roleHtml = orgEditing
         ? editControl("repPosition", position)
         : escapeHtml(position || "—");
@@ -2054,14 +2072,20 @@ async function saveOrganizationEdits() {
         phone: phones[0] || "",
         completeAddress: address,
         address,
-        representative: {
-            ...(currentOrgData?.representative || {}),
-            fullName: readEditValue("repFullName"),
-            position: readEditValue("repPosition"),
-            email: readEditValue("repEmail"),
-            contactNumber: readEditValue("repContactNumber"),
-            govIdType,
-        },
+        representative: (() => {
+            const firstName = readEditValue("repFirstName");
+            const lastName = readEditValue("repLastName");
+            return {
+                ...(currentOrgData?.representative || {}),
+                firstName,
+                lastName,
+                fullName: [firstName, lastName].filter(Boolean).join(" "),
+                position: readEditValue("repPosition"),
+                email: readEditValue("repEmail"),
+                contactNumber: readEditValue("repContactNumber"),
+                govIdType,
+            };
+        })(),
         updatedAt: serverTimestamp(),
     };
 

@@ -268,9 +268,23 @@ export async function listOrgTeam(orgId) {
 
 export async function createOrgTeamMember(
     orgId,
-    { name, username, password, role, emailAddress, createdBy, accessRights }
+    {
+        name,
+        firstName,
+        lastName,
+        username,
+        password,
+        role,
+        emailAddress,
+        createdBy,
+        accessRights,
+    }
 ) {
-    const cleanName = String(name || "").trim();
+    const cleanFirst = String(firstName || "").trim();
+    const cleanLast = String(lastName || "").trim();
+    const cleanName =
+        String(name || "").trim() ||
+        [cleanFirst, cleanLast].filter(Boolean).join(" ");
     const cleanUsername = sanitizeUsername(username);
     const cleanPassword = String(password || "");
     const cleanRole = String(role || "").trim();
@@ -279,6 +293,8 @@ export async function createOrgTeamMember(
         accessRights || accessRightsForRole()
     );
 
+    if (!cleanFirst) throw new Error("Enter the person's first name.");
+    if (!cleanLast) throw new Error("Enter the person's last name.");
     if (!cleanName) throw new Error("Enter the person's name.");
     if (!cleanRole) throw new Error("Enter a role.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
@@ -329,6 +345,8 @@ export async function createOrgTeamMember(
 
     const now = new Date().toISOString();
     const record = {
+        firstName: cleanFirst,
+        lastName: cleanLast,
         name: cleanName,
         username: cleanUsername,
         email,

@@ -711,6 +711,14 @@
       line-height: 1.25;
       word-break: break-word;
     }
+    .org-rep-name-edit {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.55rem;
+    }
+    @media (max-width: 640px) {
+      .org-rep-name-edit { grid-template-columns: 1fr; }
+    }
     .org-rep-role {
       margin: -0.35rem 0 0.15rem;
       color: #64748b;

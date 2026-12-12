@@ -103,6 +103,14 @@
       font-weight: 600;
       color: #374151;
     }
+    .reg-name-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+    @media (max-width: 560px) {
+      .reg-name-row { grid-template-columns: 1fr; }
+    }
 
     .label-info {
       position: relative;
@@ -656,8 +664,8 @@
         <div class="reg-steps" aria-label="Registration steps">
           <span class="reg-step-pill active" data-step-pill="0">A. Organization</span>
           <span class="reg-step-pill" data-step-pill="1">B. Representative</span>
-          <span class="reg-step-pill" data-step-pill="2">Documents</span>
-          <span class="reg-step-pill" data-step-pill="3">C. Account</span>
+          <span class="reg-step-pill" data-step-pill="2">C. Documents</span>
+          <span class="reg-step-pill" data-step-pill="3">D. Account</span>
         </div>
 
         <form id="registerForm">
@@ -753,8 +761,16 @@
           <section class="reg-section reg-step" data-step="1" hidden aria-labelledby="section-rep-info">
             <h3 id="section-rep-info">B. Authorized Representative Information</h3>
 
-            <label class="form-label" for="repFullName">Full Name</label>
-            <input type="text" id="repFullName" class="form-control" placeholder="Complete name of the representative">
+            <div class="reg-name-row">
+              <div>
+                <label class="form-label" for="repFirstName">First Name</label>
+                <input type="text" id="repFirstName" class="form-control" placeholder="First name" autocomplete="given-name">
+              </div>
+              <div>
+                <label class="form-label" for="repLastName">Last Name</label>
+                <input type="text" id="repLastName" class="form-control" placeholder="Last name" autocomplete="family-name">
+              </div>
+            </div>
 
             <label class="form-label" for="repPosition">Position / Designation</label>
             <input type="text" id="repPosition" class="form-control" placeholder="e.g. President, Director, Coordinator">

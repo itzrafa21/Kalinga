@@ -371,6 +371,14 @@
       display: grid;
       gap: 0.85rem;
     }
+    .users-form-name-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.85rem;
+    }
+    @media (max-width: 520px) {
+      .users-form-name-row { grid-template-columns: 1fr; }
+    }
     .users-form-group {
       display: flex;
       flex-direction: column;
@@ -597,9 +605,15 @@
             <label for="userRole">Role / Position</label>
             <input id="userRole" name="role" type="text" required maxlength="40" placeholder="e.g. Coordinator" autocomplete="off">
           </div>
-          <div class="users-form-group">
-            <label for="userName">Name</label>
-            <input id="userName" name="name" type="text" required maxlength="80" placeholder="Full name" autocomplete="name">
+          <div class="users-form-name-row">
+            <div class="users-form-group">
+              <label for="userFirstName">First name</label>
+              <input id="userFirstName" name="firstName" type="text" required maxlength="40" placeholder="First name" autocomplete="given-name">
+            </div>
+            <div class="users-form-group">
+              <label for="userLastName">Last name</label>
+              <input id="userLastName" name="lastName" type="text" required maxlength="40" placeholder="Last name" autocomplete="family-name">
+            </div>
           </div>
           <div class="users-form-group">
             <label for="userEmail">Email address</label>

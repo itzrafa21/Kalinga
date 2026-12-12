@@ -804,8 +804,12 @@
               <h2>Authorized representative</h2>
               <div class="form-grid">
                 <div class="form-group">
-                  <label class="form-label" for="repFullName">Full name</label>
-                  <input type="text" id="repFullName" name="repFullName" class="form-control" placeholder="Complete name of the representative">
+                  <label class="form-label" for="repFirstName">First name</label>
+                  <input type="text" id="repFirstName" name="repFirstName" class="form-control" placeholder="First name" autocomplete="given-name">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="repLastName">Last name</label>
+                  <input type="text" id="repLastName" name="repLastName" class="form-control" placeholder="Last name" autocomplete="family-name">
                 </div>
                 <div class="form-group">
                   <label class="form-label" for="repPosition">Position / designation</label>

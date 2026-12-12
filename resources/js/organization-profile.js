@@ -236,7 +236,22 @@ function fillProfileForm(data, user) {
   fillMultiField("orgContactNumber", contacts);
 
   const rep = data.representative || {};
-  setValue("repFullName", rep.fullName || "");
+  const repFirst =
+    String(rep.firstName || "").trim() ||
+    String(rep.fullName || "")
+      .trim()
+      .split(/\s+/)[0] ||
+    "";
+  const repLast =
+    String(rep.lastName || "").trim() ||
+    String(rep.fullName || "")
+      .trim()
+      .split(/\s+/)
+      .slice(1)
+      .join(" ") ||
+    "";
+  setValue("repFirstName", repFirst);
+  setValue("repLastName", repLast);
   setValue("repPosition", rep.position || "");
   setValue("repEmail", rep.email || "");
   setValue("repContactNumber", rep.contactNumber || "");
@@ -1024,13 +1039,19 @@ function initializeFormHandlers() {
         phone: orgContactNumber,
         address: completeAddress,
         email: currentUser.email,
-        representative: {
-          ...existingRep,
-          fullName: readValue("repFullName"),
-          position: readValue("repPosition"),
-          email: readValue("repEmail"),
-          contactNumber: readValue("repContactNumber"),
-        },
+        representative: (() => {
+          const firstName = readValue("repFirstName");
+          const lastName = readValue("repLastName");
+          return {
+            ...existingRep,
+            firstName,
+            lastName,
+            fullName: [firstName, lastName].filter(Boolean).join(" "),
+            position: readValue("repPosition"),
+            email: readValue("repEmail"),
+            contactNumber: readValue("repContactNumber"),
+          };
+        })(),
         updatedAt: new Date(),
       });
 
