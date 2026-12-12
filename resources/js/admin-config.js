@@ -3,17 +3,25 @@ import "./admin-theme.js";
 import { adminAlert, adminConfirm } from "./admin-dialog.js";
 import { onAuthStateChanged } from "firebase/auth";
 import { doc, getDoc, setDoc, serverTimestamp, deleteField } from "firebase/firestore";
-import { clearPlatformConfigCache, parseDurationBoundsFromSub } from "./platform-config.js";
+import {
+    clearPlatformConfigCache,
+    parseDurationBoundsFromSub,
+    normalizeVolunteerLevelBands,
+    validateVolunteerLevels,
+} from "./platform-config.js";
 import {
     badgesFromLevels,
     buildInitialPlatformConfigSeed,
 } from "./platform-config-seed.js";
+import { recalculateVolunteerLevelsFromConfig } from "./volunteer-recognition.js";
 import { uploadFileToCloudinary } from "./cloudinary-upload.js";
 
 const CONFIG_DOC = ["platform_config", "settings"];
 
 /** @type {File|null} */
 let pendingLevelImageFile = null;
+/** @type {File|null} */
+let pendingBadgeImageFile = null;
 
 document.addEventListener("DOMContentLoaded", () => {
     checkAdminAuth();
@@ -467,7 +475,9 @@ function renderLevelsList(levels) {
 
 function bindLevelRow(row, key) {
     row.querySelectorAll(".range-in").forEach((input) => {
-        input.addEventListener("change", () => persistConfig());
+        input.addEventListener("change", () => {
+            void persistLevelsAndRecalculate();
+        });
     });
     row.querySelector("[data-remove-level]")?.addEventListener("click", () => removeLevel(key));
 }
@@ -478,13 +488,32 @@ function setLevelModalError(message) {
     err.textContent = String(message || "").trim();
 }
 
-function resetLevelImageUi() {
-    pendingLevelImageFile = null;
-    const input = document.getElementById("nl-image");
-    const preview = document.getElementById("nlImagePreview");
-    const icon = document.getElementById("nlImageIcon");
-    const label = document.getElementById("nlImageLabel");
-    const hint = document.getElementById("nlImageHint");
+function isAllowedRecognitionImage(file) {
+    if (!file) return false;
+    const type = String(file.type || "").toLowerCase();
+    const name = String(file.name || "").toLowerCase();
+    return (
+        /^image\/(jpeg|jpg|png|svg\+xml)$/i.test(type) ||
+        /\.(jpe?g|png|svg)$/i.test(name)
+    );
+}
+
+function resetImageDropzone(prefix, hintText) {
+    if (prefix === "nl") pendingLevelImageFile = null;
+    else pendingBadgeImageFile = null;
+    const input = document.getElementById(`${prefix}-image`);
+    const preview = document.getElementById(
+        prefix === "nl" ? "nlImagePreview" : "nbImagePreview"
+    );
+    const icon = document.getElementById(
+        prefix === "nl" ? "nlImageIcon" : "nbImageIcon"
+    );
+    const label = document.getElementById(
+        prefix === "nl" ? "nlImageLabel" : "nbImageLabel"
+    );
+    const hint = document.getElementById(
+        prefix === "nl" ? "nlImageHint" : "nbImageHint"
+    );
     if (input) input.value = "";
     if (preview) {
         preview.hidden = true;
@@ -492,7 +521,181 @@ function resetLevelImageUi() {
     }
     if (icon) icon.hidden = false;
     if (label) label.textContent = "Upload image";
-    if (hint) hint.textContent = "JPG or PNG, optional";
+    if (hint) hint.textContent = hintText || "JPG, PNG or validated SVG";
+}
+
+function resetLevelImageUi() {
+    resetImageDropzone("nl", "JPG, PNG or validated SVG");
+}
+
+function resetBadgeImageUi() {
+    resetImageDropzone("nb", "JPG, PNG or validated SVG");
+}
+
+function syncRecognitionTypeUi() {
+    const type = document.getElementById("nl-type")?.value || "level";
+    const levelPanel = document.getElementById("nlLevelPanel");
+    const badgePanel = document.getElementById("nlBadgePanel");
+    const hintText = document.getElementById("nlTypeHintText");
+    const submit = document.getElementById("addLevelSubmit");
+    const isLevel = type === "level";
+    if (levelPanel) levelPanel.hidden = !isLevel;
+    if (badgePanel) badgePanel.hidden = isLevel;
+    if (hintText) {
+        hintText.textContent = isLevel
+            ? "Volunteer levels are determined by accumulated points."
+            : "Special badges are earned by fulfilling specific achievement requirements.";
+    }
+    if (submit) submit.textContent = isLevel ? "Add level" : "Add badge";
+    syncBadgeTriggerUi();
+}
+
+const BADGE_TRIGGER_META = {
+    completed_missions: {
+        label: "Completed missions",
+        thresholdLabel: "Required missions",
+        panel: "count",
+        awarding: "automatic",
+    },
+    mission_category: {
+        label: "Mission category",
+        panel: "category",
+        awarding: "automatic",
+    },
+    volunteer_service_hours: {
+        label: "Volunteer service hours",
+        thresholdLabel: "Required hours",
+        panel: "count",
+        awarding: "automatic",
+    },
+    attendance_rate: {
+        label: "Attendance rate",
+        thresholdLabel: "Required attendance rate (%)",
+        panel: "count",
+        awarding: "automatic",
+    },
+    consecutive_missions: {
+        label: "Consecutive missions",
+        thresholdLabel: "Required consecutive missions",
+        panel: "count",
+        awarding: "automatic",
+    },
+    early_checkins: {
+        label: "Early check-ins",
+        thresholdLabel: "Required early check-ins",
+        panel: "count",
+        awarding: "automatic",
+    },
+    different_organizations: {
+        label: "Different organizations",
+        thresholdLabel: "Required organizations",
+        panel: "count",
+        awarding: "automatic",
+    },
+    leaderboard_ranking: {
+        label: "Leaderboard ranking",
+        panel: "leaderboard",
+        awarding: "automatic",
+    },
+    manual_recognition: {
+        label: "Manual recognition",
+        panel: "none",
+        awarding: "manual",
+    },
+};
+
+function populateMissionCategoryOptions() {
+    const select = document.getElementById("nb-category");
+    if (!select) return;
+    const previous = select.value;
+    const options = [];
+    document.querySelectorAll("#type-list .cfg-row[id^='mt-']").forEach((row) => {
+        const id = row.id.replace(/^mt-/, "");
+        const name = row.querySelector(".cfg-label")?.textContent?.trim() || id;
+        options.push({ id, name });
+    });
+    if (!options.length) {
+        options.push(
+            { id: "General", name: "General" },
+            { id: "HealthMedical", name: "Health/Medical" },
+            { id: "Environment", name: "Environment" },
+            { id: "Education", name: "Education" },
+            { id: "DisasterRelief", name: "Disaster Relief" }
+        );
+    }
+    select.innerHTML = options
+        .map(
+            (opt) =>
+                `<option value="${escapeHtml(opt.id)}">${escapeHtml(opt.name)}</option>`
+        )
+        .join("");
+    if (previous && options.some((o) => o.id === previous)) {
+        select.value = previous;
+    }
+}
+
+function setBadgeTriggerValue(value, { close = true } = {}) {
+    const trigger = BADGE_TRIGGER_META[value] ? value : "completed_missions";
+    const hidden = document.getElementById("nb-trigger");
+    const label = document.getElementById("nbTriggerLabel");
+    const meta = BADGE_TRIGGER_META[trigger];
+    if (hidden) hidden.value = trigger;
+    if (label) label.textContent = meta.label;
+
+    document.querySelectorAll("#nbTriggerMenu .recog-select__option").forEach((btn) => {
+        const selected = btn.dataset.value === trigger;
+        btn.classList.toggle("is-selected", selected);
+        btn.setAttribute("aria-selected", selected ? "true" : "false");
+    });
+
+    if (close) closeTriggerSelect();
+    syncBadgeTriggerUi();
+}
+
+function openTriggerSelect() {
+    const menu = document.getElementById("nbTriggerMenu");
+    const btn = document.getElementById("nbTriggerBtn");
+    if (!menu || !btn) return;
+    populateMissionCategoryOptions();
+    menu.hidden = false;
+    btn.setAttribute("aria-expanded", "true");
+}
+
+function closeTriggerSelect() {
+    const menu = document.getElementById("nbTriggerMenu");
+    const btn = document.getElementById("nbTriggerBtn");
+    if (menu) menu.hidden = true;
+    if (btn) btn.setAttribute("aria-expanded", "false");
+}
+
+function syncBadgeTriggerUi() {
+    const trigger =
+        document.getElementById("nb-trigger")?.value || "completed_missions";
+    const meta = BADGE_TRIGGER_META[trigger] || BADGE_TRIGGER_META.completed_missions;
+    const count = document.getElementById("nbCountFields");
+    const category = document.getElementById("nbCategoryFields");
+    const board = document.getElementById("nbLeaderboardFields");
+    const thresholdLabel = document.getElementById("nbThresholdLabel");
+    const award = document.getElementById("nbAwardingMethod");
+    const awardIcon = document.getElementById("nbAwardingIcon");
+    const awardText = document.getElementById("nbAwardingText");
+
+    if (count) count.hidden = meta.panel !== "count";
+    if (category) category.hidden = meta.panel !== "category";
+    if (board) board.hidden = meta.panel !== "leaderboard";
+    if (thresholdLabel && meta.thresholdLabel) {
+        thresholdLabel.innerHTML = `${escapeHtml(meta.thresholdLabel)} <span class="req">*</span>`;
+    }
+    if (meta.panel === "category") populateMissionCategoryOptions();
+
+    const isManual = meta.awarding === "manual";
+    if (award) award.classList.toggle("is-manual", isManual);
+    if (awardIcon) {
+        awardIcon.className = isManual ? "ti ti-hand-stop" : "ti ti-bolt";
+    }
+    if (awardText) {
+        awardText.textContent = isManual ? "Manual awarding" : "Automatic awarding";
+    }
 }
 
 function closeAddLevelModal() {
@@ -502,7 +705,12 @@ function closeAddLevelModal() {
     overlay.classList.remove("is-open");
     document.getElementById("addLevelForm")?.reset();
     resetLevelImageUi();
+    resetBadgeImageUi();
     setLevelModalError("");
+    const typeSelect = document.getElementById("nl-type");
+    if (typeSelect) typeSelect.value = "level";
+    setBadgeTriggerValue("completed_missions", { close: true });
+    syncRecognitionTypeUi();
     const submit = document.getElementById("addLevelSubmit");
     if (submit) {
         submit.disabled = false;
@@ -515,48 +723,56 @@ window.showAddLevel = function () {
     if (!overlay) return;
     document.getElementById("addLevelForm")?.reset();
     resetLevelImageUi();
+    resetBadgeImageUi();
     setLevelModalError("");
+    const typeSelect = document.getElementById("nl-type");
+    if (typeSelect) typeSelect.value = "level";
+    const minInput = document.getElementById("nl-min");
+    if (minInput) minInput.value = "0";
+    const rankInput = document.getElementById("nb-rank");
+    if (rankInput) rankInput.value = "1";
+    const threshold = document.getElementById("nb-threshold");
+    if (threshold) threshold.value = "1";
+    const categoryCount = document.getElementById("nb-category-count");
+    if (categoryCount) categoryCount.value = "1";
+    setBadgeTriggerValue("completed_missions", { close: true });
+    syncRecognitionTypeUi();
     overlay.hidden = false;
     overlay.classList.add("is-open");
-    document.getElementById("nl-name")?.focus();
+    document.getElementById("nl-type")?.focus();
 };
 
 window.closeAddLevelModal = closeAddLevelModal;
 
-function wireAddLevelModal() {
-    const overlay = document.getElementById("addLevelModal");
-    const form = document.getElementById("addLevelForm");
-    const dropzone = document.getElementById("nlImageDropzone");
-    const fileInput = document.getElementById("nl-image");
-    const cancelBtn = document.getElementById("addLevelCancel");
-    if (!overlay || overlay.dataset.wired === "1") return;
-    overlay.dataset.wired = "1";
-
-    cancelBtn?.addEventListener("click", closeAddLevelModal);
-    overlay.addEventListener("click", (e) => {
-        if (e.target === overlay) closeAddLevelModal();
-    });
-    document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && overlay.classList.contains("is-open")) {
-            closeAddLevelModal();
-        }
-    });
+function wireImageDropzone(dropzoneId, inputId, prefix) {
+    const dropzone = document.getElementById(dropzoneId);
+    const fileInput = document.getElementById(inputId);
     dropzone?.addEventListener("click", () => fileInput?.click());
     fileInput?.addEventListener("change", () => {
         const file = fileInput.files?.[0] || null;
-        pendingLevelImageFile = file;
-        const preview = document.getElementById("nlImagePreview");
-        const icon = document.getElementById("nlImageIcon");
-        const label = document.getElementById("nlImageLabel");
-        const hint = document.getElementById("nlImageHint");
+        if (prefix === "nl") pendingLevelImageFile = file;
+        else pendingBadgeImageFile = file;
+        const preview = document.getElementById(
+            prefix === "nl" ? "nlImagePreview" : "nbImagePreview"
+        );
+        const icon = document.getElementById(
+            prefix === "nl" ? "nlImageIcon" : "nbImageIcon"
+        );
+        const label = document.getElementById(
+            prefix === "nl" ? "nlImageLabel" : "nbImageLabel"
+        );
+        const hint = document.getElementById(
+            prefix === "nl" ? "nlImageHint" : "nbImageHint"
+        );
         if (!file) {
-            resetLevelImageUi();
+            resetImageDropzone(prefix);
             return;
         }
-        if (!/^image\/(jpeg|jpg|png)$/i.test(file.type)) {
-            pendingLevelImageFile = null;
+        if (!isAllowedRecognitionImage(file)) {
+            if (prefix === "nl") pendingLevelImageFile = null;
+            else pendingBadgeImageFile = null;
             fileInput.value = "";
-            setLevelModalError("Image must be JPG or PNG.");
+            setLevelModalError("Image must be JPG, PNG, or SVG.");
             return;
         }
         setLevelModalError("");
@@ -568,21 +784,90 @@ function wireAddLevelModal() {
         }
         if (icon) icon.hidden = true;
     });
+}
+
+function wireAddLevelModal() {
+    const overlay = document.getElementById("addLevelModal");
+    const form = document.getElementById("addLevelForm");
+    const cancelBtn = document.getElementById("addLevelCancel");
+    const closeX = document.getElementById("addLevelCloseX");
+    if (!overlay || overlay.dataset.wired === "1") return;
+    overlay.dataset.wired = "1";
+
+    cancelBtn?.addEventListener("click", closeAddLevelModal);
+    closeX?.addEventListener("click", closeAddLevelModal);
+    overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) closeAddLevelModal();
+    });
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && overlay.classList.contains("is-open")) {
+            closeAddLevelModal();
+        }
+    });
+    document.getElementById("nl-type")?.addEventListener("change", syncRecognitionTypeUi);
+    const triggerBtn = document.getElementById("nbTriggerBtn");
+    const triggerMenu = document.getElementById("nbTriggerMenu");
+    triggerBtn?.addEventListener("click", (e) => {
+        e.preventDefault();
+        const open = triggerMenu && !triggerMenu.hidden;
+        if (open) closeTriggerSelect();
+        else openTriggerSelect();
+    });
+    triggerMenu?.querySelectorAll(".recog-select__option").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+            e.preventDefault();
+            setBadgeTriggerValue(btn.dataset.value || "completed_missions");
+        });
+    });
+    document.addEventListener("click", (e) => {
+        const wrap = document.getElementById("nbTriggerSelect");
+        if (!wrap || wrap.contains(e.target)) return;
+        closeTriggerSelect();
+    });
+    wireImageDropzone("nlImageDropzone", "nl-image", "nl");
+    wireImageDropzone("nbImageDropzone", "nb-image", "nb");
     form?.addEventListener("submit", (e) => {
         e.preventDefault();
-        void addLevelFromModal();
+        void addRecognitionFromModal();
     });
+    setBadgeTriggerValue("completed_missions", { close: true });
+    syncRecognitionTypeUi();
+}
+
+async function uploadRecognitionImage(file, folder, tag) {
+    if (!file) return "";
+    const uploaded = await uploadFileToCloudinary(file, {
+        folder,
+        resourceType: "image",
+        maxBytes: 5 * 1024 * 1024,
+        tags: [tag],
+    });
+    return uploaded.url || "";
+}
+
+async function addRecognitionFromModal() {
+    const type = document.getElementById("nl-type")?.value || "level";
+    if (type === "badge") {
+        await addSpecialBadgeFromModal();
+        return;
+    }
+    await addLevelFromModal();
 }
 
 async function addLevelFromModal() {
     const name = document.getElementById("nl-name")?.value.trim() || "";
     const desc = document.getElementById("nl-desc")?.value.trim() || "";
-    const mn = document.getElementById("nl-min")?.value || "0";
+    const mn = document.getElementById("nl-min")?.value;
     const mx = document.getElementById("nl-max")?.value || "";
     const submit = document.getElementById("addLevelSubmit");
     if (!name) {
         setLevelModalError("Level name is required.");
         document.getElementById("nl-name")?.focus();
+        return;
+    }
+    if (mn === "" || mn == null || Number.isNaN(Number(mn))) {
+        setLevelModalError("Min points is required.");
+        document.getElementById("nl-min")?.focus();
         return;
     }
 
@@ -599,13 +884,11 @@ async function addLevelFromModal() {
             submit.textContent = "Uploading…";
         }
         try {
-            const uploaded = await uploadFileToCloudinary(pendingLevelImageFile, {
-                folder: "kalinga/platform/levels",
-                resourceType: "image",
-                maxBytes: 5 * 1024 * 1024,
-                tags: ["volunteer-level", key],
-            });
-            imageUrl = uploaded.url || "";
+            imageUrl = await uploadRecognitionImage(
+                pendingLevelImageFile,
+                "kalinga/platform/levels",
+                "volunteer-level"
+            );
         } catch (err) {
             console.error(err);
             setLevelModalError(err?.message || "Could not upload image.");
@@ -631,11 +914,199 @@ async function addLevelFromModal() {
     bindLevelRow(row, key);
     document.getElementById("level-list")?.appendChild(row);
     closeAddLevelModal();
+    await persistLevelsAndRecalculate();
+}
+
+function createSpecialBadgeRowElement(badge) {
+    const key = String(badge.id || badge.name || "")
+        .replace(/\s+/g, "")
+        .trim();
+    const name = badge.name || key;
+    const description = badge.description || "Special badge";
+    const triggerKey = badge.triggerType || "completed_missions";
+    const trigger =
+        BADGE_TRIGGER_META[triggerKey]?.label ||
+        String(triggerKey).replace(/_/g, " ");
+    const rarity = badge.rarity || "epic";
+    const imageUrl = badge.imageUrl || "";
+    const row = document.createElement("div");
+    row.className = "level-row";
+    row.id = "sb-" + key;
+    row.dataset.description = description;
+    row.dataset.triggerType = badge.triggerType || "completed_missions";
+    row.dataset.missionCategory = badge.missionCategory || "";
+    row.dataset.leaderboardPeriod = badge.leaderboardPeriod || "monthly";
+    row.dataset.requiredRank = String(badge.requiredRank ?? 1);
+    row.dataset.requiredValue = String(
+        badge.requiredValue == null ? "" : badge.requiredValue
+    );
+    row.dataset.rarity = rarity;
+    row.dataset.awardingMethod = badge.awardingMethod || "automatic";
+    row.dataset.color = badge.color || "#8b5cf6";
+    if (imageUrl) row.dataset.imageUrl = imageUrl;
+    const media = imageUrl
+        ? `<img class="level-thumb" src="${escapeHtml(imageUrl)}" alt="" data-badge-image="${escapeHtml(imageUrl)}">`
+        : `<div class="level-dot" style="background:${escapeHtml(badge.color || "#8b5cf6")}" data-level-color="${escapeHtml(badge.color || "#8b5cf6")}"></div>`;
+    row.innerHTML = `
+      <div class="level-left">
+        ${media}
+        <div>
+          <div class="level-name">${escapeHtml(name)}</div>
+          <div class="level-sub">${escapeHtml(description)} · ${escapeHtml(trigger)} · ${escapeHtml(rarity)}</div>
+        </div>
+      </div>
+      <div class="range-row">
+        <span class="preview-chip" style="border-color:#c4b5fd;color:#6d28d9;background:#f5f3ff;">Special</span>
+        <button type="button" class="btn btn-r btn-sm" style="margin-left:6px;" data-remove-badge="${escapeHtml(key)}"><i class="ti ti-trash" style="font-size:11px"></i></button>
+      </div>`;
+    return row;
+}
+
+function bindSpecialBadgeRow(row, key) {
+    row.querySelector("[data-remove-badge]")?.addEventListener("click", () => {
+        void removeSpecialBadge(key);
+    });
+}
+
+function renderSpecialBadgesList(badges) {
+    const list = document.getElementById("special-badge-list");
+    const hint = document.getElementById("specialBadgeEmptyHint");
+    if (!list) return;
+    list.innerHTML = "";
+    (badges || []).forEach((badge) => {
+        const row = createSpecialBadgeRowElement(badge);
+        const key = row.id.replace(/^sb-/, "");
+        bindSpecialBadgeRow(row, key);
+        list.appendChild(row);
+    });
+    if (hint) hint.hidden = Boolean(badges?.length);
+}
+
+async function addSpecialBadgeFromModal() {
+    const name = document.getElementById("nb-name")?.value.trim() || "";
+    const desc = document.getElementById("nb-desc")?.value.trim() || "";
+    const triggerType =
+        document.getElementById("nb-trigger")?.value || "completed_missions";
+    const meta = BADGE_TRIGGER_META[triggerType] || BADGE_TRIGGER_META.completed_missions;
+    const leaderboardPeriod =
+        document.getElementById("nb-period")?.value || "monthly";
+    const requiredRank = Number(document.getElementById("nb-rank")?.value || 1);
+    const missionCategory = document.getElementById("nb-category")?.value || "";
+    const categoryCount = Number(
+        document.getElementById("nb-category-count")?.value || 1
+    );
+    const requiredValue = Number(
+        triggerType === "mission_category"
+            ? categoryCount
+            : document.getElementById("nb-threshold")?.value || 0
+    );
+    const rarity = document.getElementById("nb-rarity")?.value || "epic";
+    const awardingMethod = meta.awarding === "manual" ? "manual" : "automatic";
+    const submit = document.getElementById("addLevelSubmit");
+
+    if (!name) {
+        setLevelModalError("Badge name is required.");
+        document.getElementById("nb-name")?.focus();
+        return;
+    }
+    if (triggerType === "leaderboard_ranking" && (!requiredRank || requiredRank < 1)) {
+        setLevelModalError("Required rank must be at least 1.");
+        document.getElementById("nb-rank")?.focus();
+        return;
+    }
+    if (triggerType === "mission_category" && !missionCategory) {
+        setLevelModalError("Mission category is required.");
+        document.getElementById("nb-category")?.focus();
+        return;
+    }
+    if (
+        meta.panel === "count" &&
+        (!Number.isFinite(requiredValue) || requiredValue < 1)
+    ) {
+        setLevelModalError("Required value must be at least 1.");
+        document.getElementById("nb-threshold")?.focus();
+        return;
+    }
+    if (
+        meta.panel === "category" &&
+        (!Number.isFinite(requiredValue) || requiredValue < 1)
+    ) {
+        setLevelModalError("Required missions in category must be at least 1.");
+        document.getElementById("nb-category-count")?.focus();
+        return;
+    }
+
+    const key = name.replace(/\s+/g, "");
+    if (document.getElementById("sb-" + key) || document.getElementById("lv-" + key)) {
+        setLevelModalError("A recognition with this name already exists.");
+        return;
+    }
+
+    let imageUrl = "";
+    if (pendingBadgeImageFile) {
+        if (submit) {
+            submit.disabled = true;
+            submit.textContent = "Uploading…";
+        }
+        try {
+            imageUrl = await uploadRecognitionImage(
+                pendingBadgeImageFile,
+                "kalinga/platform/badges",
+                "special-badge"
+            );
+        } catch (err) {
+            console.error(err);
+            setLevelModalError(err?.message || "Could not upload image.");
+            if (submit) {
+                submit.disabled = false;
+                submit.textContent = "Add badge";
+            }
+            return;
+        }
+    }
+
+    const badge = {
+        id: key,
+        name,
+        description: desc || "Special badge",
+        type: "special",
+        triggerType,
+        missionCategory: triggerType === "mission_category" ? missionCategory : "",
+        leaderboardPeriod,
+        requiredRank,
+        requiredValue: meta.panel === "none" ? null : requiredValue,
+        rarity,
+        awardingMethod,
+        color: "#8b5cf6",
+        imageUrl,
+        active: true,
+    };
+    const row = createSpecialBadgeRowElement(badge);
+    bindSpecialBadgeRow(row, key);
+    document.getElementById("special-badge-list")?.appendChild(row);
+    const hint = document.getElementById("specialBadgeEmptyHint");
+    if (hint) hint.hidden = true;
+    closeAddLevelModal();
     persistConfig();
 }
 
 window.addLevel = function () {
-    void addLevelFromModal();
+    void addRecognitionFromModal();
+};
+
+window.removeSpecialBadge = async function (k) {
+    const confirmed = await adminConfirm("Are you sure you want to delete this badge?", {
+        title: "Delete badge",
+        confirmLabel: "Delete",
+        danger: true,
+    });
+    if (!confirmed) return;
+    const e = document.getElementById("sb-" + k);
+    if (e) e.remove();
+    const list = document.getElementById("special-badge-list");
+    const hint = document.getElementById("specialBadgeEmptyHint");
+    if (hint) hint.hidden = Boolean(list?.children?.length);
+    persistConfig();
 };
 
 window.removeLevel = async function (k) {
@@ -647,7 +1118,7 @@ window.removeLevel = async function (k) {
     if (!confirmed) return;
     const e = document.getElementById("lv-" + k);
     if (e) e.remove();
-    persistConfig();
+    await persistLevelsAndRecalculate();
 };
 
 function collectConfigFromDom() {
@@ -697,12 +1168,17 @@ function collectConfigFromDom() {
             row.dataset.imageUrl ||
             row.querySelector("[data-level-image]")?.getAttribute("data-level-image") ||
             "";
+        const minRaw = parseFloat(inputs[0]?.value);
+        const maxRaw =
+            inputs[1]?.value === "" || inputs[1]?.value == null
+                ? null
+                : parseFloat(inputs[1]?.value);
         levels.push({
             id: row.id.replace(/^lv-/, ""),
             name: row.querySelector(".level-name")?.textContent?.trim() || "",
             description: row.querySelector(".level-sub")?.textContent?.trim() || "",
-            min: parseFloat(inputs[0]?.value) || 0,
-            max: inputs[1]?.value === "" ? null : parseFloat(inputs[1]?.value),
+            min: Number.isFinite(minRaw) ? minRaw : 0,
+            max: Number.isFinite(maxRaw) ? maxRaw : null,
             color: normalizeStoredLevelColor(
                 row.querySelector("[data-level-color]")?.getAttribute("data-level-color") ||
                     row.querySelector(".level-dot")?.style.background ||
@@ -712,48 +1188,144 @@ function collectConfigFromDom() {
         });
     });
 
-    // Levels are the single recognition source; badges stay in sync for unlocks.
+    const specialBadges = [];
+    document.querySelectorAll("#special-badge-list .level-row[id^='sb-']").forEach((row) => {
+        const id = row.id.replace(/^sb-/, "");
+        const imageUrl =
+            row.dataset.imageUrl ||
+            row.querySelector("[data-badge-image]")?.getAttribute("data-badge-image") ||
+            "";
+        specialBadges.push({
+            id,
+            name: row.querySelector(".level-name")?.textContent?.trim() || id,
+            description: row.dataset.description || "Special badge",
+            type: "special",
+            triggerType: row.dataset.triggerType || "completed_missions",
+            missionCategory: row.dataset.missionCategory || "",
+            leaderboardPeriod: row.dataset.leaderboardPeriod || "monthly",
+            requiredRank: Number(row.dataset.requiredRank || 1),
+            requiredValue:
+                row.dataset.requiredValue === ""
+                    ? null
+                    : Number(row.dataset.requiredValue),
+            rarity: row.dataset.rarity || "epic",
+            awardingMethod: row.dataset.awardingMethod || "automatic",
+            color: row.dataset.color || "#8b5cf6",
+            imageUrl: String(imageUrl || "").trim(),
+            active: true,
+        });
+    });
+
+    const normalizedLevels = normalizeVolunteerLevelBands(levels);
+
+    // Level badges stay in sync for unlocks; special badges append alongside them.
     return {
         missionTypes,
         durationMultipliers,
-        levels,
-        badges: badgesFromLevels(levels),
+        levels: normalizedLevels,
+        specialBadges,
+        badges: [...badgesFromLevels(normalizedLevels), ...specialBadges],
     };
 }
 
+function applyNormalizedLevelsToDom(levels) {
+    (levels || []).forEach((lv) => {
+        const row = document.getElementById("lv-" + lv.id);
+        if (!row) return;
+        const inputs = row.querySelectorAll(".range-in");
+        if (inputs[0]) inputs[0].value = String(Number(lv.min) || 0);
+        if (inputs[1]) {
+            inputs[1].value =
+                lv.max == null || lv.max === "" ? "" : String(lv.max);
+        }
+    });
+}
+
+function showConfigSaveToast(updatedVolunteers = 0) {
+    flashSaved();
+    const toast = document.getElementById("configSaveToast");
+    if (!toast) return;
+    toast.hidden = false;
+    toast.innerHTML = `<i class="ti ti-check"></i> Saved${
+        updatedVolunteers
+            ? ` · ${updatedVolunteers} volunteer${
+                  updatedVolunteers === 1 ? "" : "s"
+              } updated`
+            : ""
+    }`;
+    setTimeout(() => {
+        toast.hidden = true;
+    }, 3500);
+}
+
 async function saveConfigToFirestore(options = {}) {
-    const { silent = false } = options;
+    const { silent = false, recalculateLevels = !silent } = options;
+    const collected = collectConfigFromDom();
+    const levelCheck = validateVolunteerLevels(collected.levels);
+    if (!levelCheck.ok) {
+        console.warn("[WARN] invalid volunteer levels:", levelCheck.errors);
+        if (!silent || recalculateLevels) {
+            await adminAlert(levelCheck.errors.join("\n"), {
+                title: "Invalid volunteer levels",
+            });
+        }
+        return false;
+    }
+
+    collected.levels = levelCheck.levels || collected.levels;
+    applyNormalizedLevelsToDom(collected.levels);
+    collected.badges = [
+        ...badgesFromLevels(collected.levels),
+        ...(collected.specialBadges || []),
+    ];
+
     const payload = {
-        ...collectConfigFromDom(),
+        ...collected,
         basePointsByType: deleteField(),
         updatedAt: serverTimestamp(),
     };
     try {
         await setDoc(doc(db, ...CONFIG_DOC), payload, { merge: true });
         clearPlatformConfigCache();
-        if (!silent) {
-            flashSaved();
-            const toast = document.getElementById("configSaveToast");
-            if (toast) {
-                toast.hidden = false;
-                setTimeout(() => {
-                    toast.hidden = true;
-                }, 2500);
+
+        let updatedVolunteers = 0;
+        if (recalculateLevels) {
+            try {
+                updatedVolunteers = await recalculateVolunteerLevelsFromConfig(
+                    collected.levels
+                );
+            } catch (recalcErr) {
+                console.error("[ERROR] recalculate volunteer levels:", recalcErr);
+                await adminAlert(
+                    "Levels were saved, but volunteer levels could not be recalculated. They will update the next time volunteers earn points.",
+                    { title: "Partial save" }
+                );
             }
         }
+
+        if (!silent || recalculateLevels) {
+            showConfigSaveToast(updatedVolunteers);
+        }
+        return true;
     } catch (err) {
         console.error("[ERROR] save config:", err);
-        if (!silent) {
+        if (!silent || recalculateLevels) {
             await adminAlert(
                 "Could not save config. Check Firestore rules for platform_config/settings.",
                 { title: "Save failed" }
             );
         }
+        return false;
     }
 }
 
 function persistConfig() {
     saveConfigToFirestore({ silent: true });
+}
+
+/** Save levels and reassign volunteerLevel from totalPoints for all volunteers. */
+async function persistLevelsAndRecalculate() {
+    return saveConfigToFirestore({ silent: true, recalculateLevels: true });
 }
 
 async function loadConfigFromFirestore() {
@@ -772,6 +1344,12 @@ async function loadConfigFromFirestore() {
                 ? data.durationMultipliers
                 : null;
         let levels = Array.isArray(data.levels) && data.levels.length > 0 ? data.levels : null;
+        let specialBadges = Array.isArray(data.specialBadges) ? data.specialBadges : null;
+        if (!specialBadges && Array.isArray(data.badges)) {
+            specialBadges = data.badges.filter(
+                (b) => String(b?.type || "").toLowerCase() === "special"
+            );
+        }
 
         const needsSeed = !missionTypes || !durationMultipliers || !levels;
         if (needsSeed) {
@@ -792,6 +1370,7 @@ async function loadConfigFromFirestore() {
                 levels = initial.levels;
                 seedPayload.levels = levels;
                 seedPayload.badges = badgesFromLevels(levels);
+                seedPayload.specialBadges = [];
             }
             await setDoc(ref, seedPayload, { merge: true });
             clearPlatformConfigCache();
@@ -800,11 +1379,13 @@ async function loadConfigFromFirestore() {
         renderMissionTypesList(missionTypes || []);
         renderDurationMultipliers(durationMultipliers || []);
         renderLevelsList(levels || []);
+        renderSpecialBadgesList(specialBadges || []);
     } catch (err) {
         console.warn("[WARN] load config:", err);
         renderMissionTypesList([]);
         renderDurationMultipliers([]);
         renderLevelsList([]);
+        renderSpecialBadgesList([]);
     }
     bindAllConfigRows();
 }
@@ -819,5 +1400,10 @@ function bindAllConfigRows() {
     document.querySelectorAll("#level-list .level-row[id^='lv-']").forEach((row) => {
         const key = row.id.replace(/^lv-/, "");
         bindLevelRow(row, key);
+    });
+
+    document.querySelectorAll("#special-badge-list .level-row[id^='sb-']").forEach((row) => {
+        const key = row.id.replace(/^sb-/, "");
+        bindSpecialBadgeRow(row, key);
     });
 }

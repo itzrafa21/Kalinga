@@ -10,6 +10,7 @@
   @vite(['resources/css/app.css', 'resources/js/admin-campaign-details.js'])
   @include('partials.admin-topbar-styles')
   @include('partials.page-back-styles')
+  @include('partials.admin-detail-actions-styles')
   <style>
     * { box-sizing: border-box; }
     body {
@@ -321,42 +322,6 @@
     .org-status-badge.pending_approval { background: #f59e0b; color: #111; }
     .org-status-badge.rejected { background: #dc2626; }
     .org-status-badge.draft { background: #6b7280; }
-    .org-page__footer {
-      padding: 1rem 1.5rem;
-      border-top: 1px solid #eef0f3;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-      flex-shrink: 0;
-    }
-    .org-page__actions { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
-    .org-action {
-      border-radius: 8px;
-      padding: 0.65rem 1.15rem;
-      font-weight: 600;
-      font-size: 14px;
-      cursor: pointer;
-      font-family: inherit;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      text-decoration: none;
-    }
-    .org-action--reject {
-      background: #fff;
-      color: #dc2626;
-      border: 1px solid #fca5a5;
-    }
-    .org-action--reject:hover { background: #fef2f2; }
-    .org-action--verify {
-      background: #16a34a;
-      color: #fff;
-      border: none;
-    }
-    .org-action--verify:hover { background: #15803d; }
-    .org-action:disabled { opacity: 0.6; cursor: not-allowed; }
     .reject-modal-overlay, .success-modal-overlay {
       position: fixed;
       inset: 0;

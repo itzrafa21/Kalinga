@@ -773,9 +773,9 @@ function renderMission(mission, orgDisplayName) {
                 <button type="button" class="org-action org-action--save" id="missionSaveBtn"><i class="fas fa-save"></i> Save changes</button>`;
         } else if (statusKey === "pending") {
             actions.innerHTML = `
-                <button type="button" class="org-action org-action--edit" id="missionEditBtn"><i class="fas fa-pen"></i> Edit details</button>
                 <button type="button" class="org-action org-action--reject" id="missionRejectBtn"><i class="fas fa-times"></i> Reject</button>
-                <button type="button" class="org-action org-action--verify" id="missionApproveBtn"><i class="fas fa-check"></i> Approve</button>`;
+                <button type="button" class="org-action org-action--verify" id="missionApproveBtn"><i class="fas fa-check"></i> Approve</button>
+                <button type="button" class="org-action org-action--edit" id="missionEditBtn"><i class="fas fa-pen"></i> Edit details</button>`;
         } else {
             actions.innerHTML = "";
         }

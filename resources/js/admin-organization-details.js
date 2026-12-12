@@ -2008,7 +2008,7 @@ function renderOrganization(data, initialTab = "organization") {
                     ? `<button type="button" class="org-action org-action--reject" id="orgRejectBtn" data-org-action="reject"><i class="fas fa-times"></i> Reject</button>`
                     : "";
             const editBtn = `<button type="button" class="org-action org-action--edit" id="orgEditBtn"><i class="fas fa-pen"></i> Edit details</button>`;
-            actions.innerHTML = `${editBtn}${rejectBtn}${verifyBtn}`;
+            actions.innerHTML = `${rejectBtn}${verifyBtn}${editBtn}`;
             bindOrganizationActions();
             syncOrgEditButtonForTab(startTab);
         }

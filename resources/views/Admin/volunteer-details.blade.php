@@ -10,6 +10,7 @@
   @vite(['resources/css/app.css', 'resources/js/admin-volunteer-details.js'])
   @include('partials.admin-topbar-styles')
   @include('partials.page-back-styles')
+  @include('partials.admin-detail-actions-styles')
   <style>
     * { box-sizing: border-box; }
     body {
@@ -121,28 +122,29 @@
     }
     .vol-hero-card {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 1rem;
       padding: 1.25rem 1.35rem;
     }
     .vol-hero-avatar {
-      width: 64px;
-      height: 64px;
+      width: 72px;
+      height: 72px;
       border-radius: 50%;
       background: #e8f5ee;
       color: #166534;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 24px;
+      font-size: 26px;
       font-weight: 700;
       flex-shrink: 0;
     }
     .vol-hero-copy {
       min-width: 0;
+      flex: 1;
       display: flex;
       flex-direction: column;
-      gap: 0.45rem;
+      gap: 0.5rem;
     }
     .vol-hero-name {
       color: #0f172a;
@@ -151,10 +153,116 @@
       line-height: 1.2;
       word-break: break-word;
     }
-    .vol-hero-badges {
+    .vol-hero-pills {
       display: flex;
       flex-wrap: wrap;
       gap: 0.45rem;
+    }
+    .vol-hero-icons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      margin-top: 0.15rem;
+    }
+    .vol-badge-icon {
+      position: relative;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      box-shadow: 0 0 0 1px #d8e8df, 0 2px 6px rgba(15, 23, 42, 0.08);
+      background: #e2e8f0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      overflow: visible;
+      cursor: default;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    .vol-badge-icon--special {
+      box-shadow: 0 0 0 1px #c4b5fd, 0 2px 6px rgba(109, 40, 217, 0.12);
+    }
+    .vol-badge-icon img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 50%;
+      display: block;
+    }
+    .vol-badge-icon__fallback {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      display: block;
+    }
+    .vol-badge-tip {
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 10px);
+      transform: translateX(-50%);
+      width: 220px;
+      padding: 0.85rem 0.9rem;
+      border-radius: 12px;
+      background: #1f2937;
+      color: #f8fafc;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.15s ease, visibility 0.15s ease;
+      z-index: 20;
+      text-align: center;
+    }
+    .vol-badge-tip::after {
+      content: "";
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 7px solid transparent;
+      border-top-color: #1f2937;
+    }
+    .vol-badge-icon:hover .vol-badge-tip,
+    .vol-badge-icon:focus-within .vol-badge-tip {
+      opacity: 1;
+      visibility: visible;
+    }
+    .vol-badge-tip__media {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      margin: 0 auto 0.55rem;
+      overflow: hidden;
+      background: #374151;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .vol-badge-tip__media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .vol-badge-tip__kind {
+      font-size: 11px;
+      font-weight: 600;
+      color: #cbd5e1;
+      margin-bottom: 0.2rem;
+    }
+    .vol-badge-tip__name {
+      font-size: 0.95rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      color: #fff;
+      line-height: 1.2;
+    }
+    .vol-badge-tip__desc {
+      margin: 0.35rem 0 0;
+      font-size: 12px;
+      color: #94a3b8;
+      line-height: 1.4;
     }
     .vol-stats-row {
       display: grid;
@@ -179,6 +287,36 @@
       font-weight: 700;
       line-height: 1.15;
     }
+    .vol-tabs {
+      display: flex;
+      gap: 1.25rem;
+      border-bottom: 1px solid #e5ebe7;
+      margin: 0.15rem 0 0;
+    }
+    .vol-tab {
+      border: none;
+      background: transparent;
+      color: #64748b;
+      font: inherit;
+      font-size: 0.95rem;
+      font-weight: 650;
+      padding: 0.55rem 0.1rem 0.7rem;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+    }
+    .vol-tab:hover { color: #166534; }
+    .vol-tab.active {
+      color: #166534;
+      border-bottom-color: #166534;
+    }
+    .vol-tab-panel[hidden] { display: none !important; }
+    .vol-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.7fr) minmax(260px, 0.9fr);
+      gap: 1rem;
+      align-items: start;
+    }
     .vol-profile-card,
     .vol-activity-card {
       padding: 1.15rem 1.25rem 1.25rem;
@@ -192,8 +330,8 @@
     }
     .vol-profile-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 1rem 1.5rem;
+      grid-template-columns: 1fr;
+      gap: 0.95rem;
       margin-top: 0.95rem;
     }
     .vol-profile-field {
@@ -249,35 +387,72 @@
       color: #fff;
     }
     .vol-activity-table-wrap {
+      background: #fff;
+      border: 1px solid #d8e8df;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(56, 107, 87, 0.08);
       overflow-x: auto;
     }
     .vol-activity-table {
       width: 100%;
       border-collapse: collapse;
-      min-width: 560px;
+      min-width: 720px;
+      font-size: 0.85rem;
     }
     .vol-activity-table th,
     .vol-activity-table td {
-      padding: 0.7rem 0.55rem;
+      padding: 8px 10px;
+      font-size: 0.85rem;
       text-align: left;
-      border-bottom: 1px solid #eef2f0;
-      font-size: 13px;
       vertical-align: middle;
     }
-    .vol-activity-table th {
-      color: #64748b;
+    .vol-activity-table thead th {
+      padding: 12px 14px;
+      background: #386b57 !important;
+      color: #ffffff !important;
+      font-size: 14px;
       font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
       white-space: nowrap;
+      border: none;
+      border-bottom: 2px solid #163d30;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
-    .vol-activity-table td {
-      color: #0f172a;
-      font-weight: 500;
+    .vol-activity-table thead th:first-child {
+      border-radius: 11px 0 0 0;
+    }
+    .vol-activity-table thead th:last-child {
+      border-radius: 0 11px 0 0;
+    }
+    .vol-activity-table tbody td {
+      font-weight: 400;
+      color: #374151;
+      background: #fff;
+      border-bottom: 1px solid #c5d9ce;
+      word-break: break-word;
+    }
+    .vol-activity-table tbody tr:hover td {
+      background: #eef6f1;
+    }
+    .vol-activity-table tbody tr:nth-child(even) td {
+      background: #f6faf8;
+    }
+    .vol-activity-table tbody tr:nth-child(even):hover td {
+      background: #e8f3ec;
+    }
+    .vol-activity-table tbody tr:last-child td:first-child {
+      border-radius: 0 0 0 11px;
+    }
+    .vol-activity-table tbody tr:last-child td:last-child {
+      border-radius: 0 0 11px 0;
     }
     .vol-activity-empty {
       text-align: center;
       color: #64748b !important;
       font-weight: 500 !important;
       padding: 1.25rem 0.75rem !important;
+      background: #fff !important;
     }
     .vol-activity-type {
       display: inline-flex;
@@ -321,6 +496,11 @@
       background: #dbeafe;
       color: #1d4ed8;
     }
+    @media (max-width: 980px) {
+      .vol-split {
+        grid-template-columns: 1fr;
+      }
+    }
     @media (max-width: 900px) {
       .vol-stats-row {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -330,45 +510,22 @@
       }
     }
     @media (max-width: 640px) {
-      .vol-profile-grid {
-        grid-template-columns: 1fr;
-      }
       .vol-stats-row {
         grid-template-columns: 1fr;
       }
       .vol-hero-card {
         align-items: flex-start;
       }
+      .vol-badge-tip {
+        left: 0;
+        transform: none;
+        width: 200px;
+      }
+      .vol-badge-tip::after {
+        left: 18px;
+        transform: none;
+      }
     }
-    .org-page__footer {
-      padding: 1rem 1.5rem;
-      border-top: 1px solid #eee;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      justify-content: space-between;
-      align-items: center;
-      flex-shrink: 0;
-      background: #fff;
-    }
-    .vol-page-actions-slot {
-      justify-content: flex-end;
-      align-items: center;
-      gap: 0.65rem;
-    }
-    .vol-page-actions-slot .page-back {
-      margin: 0;
-      min-height: 0;
-      padding: 0.65rem 1.15rem;
-      font-size: 14px;
-      line-height: 1.2;
-      align-self: center;
-    }
-    .vol-page-actions-slot .org-page__actions,
-    .vol-page-actions-slot .org-action {
-      align-items: center;
-    }
-    .org-page__actions { display: flex; flex-wrap: wrap; gap: 0.65rem; }
     .org-edit-input {
       width: 100%;
       box-sizing: border-box;
@@ -385,38 +542,6 @@
       border-color: #16a34a;
       box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.15);
     }
-    .org-action {
-      border-radius: 8px;
-      padding: 0.65rem 1.15rem;
-      font-weight: 600;
-      font-size: 14px;
-      cursor: pointer;
-      font-family: inherit;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      text-decoration: none;
-    }
-    .org-action--save {
-      background: #16a34a;
-      color: #fff;
-      border: none;
-      padding: 0.65rem 1.15rem;
-    }
-    .org-action--save:hover { background: #15803d; color: #fff; }
-    .org-action--edit {
-      background: #166534;
-      color: #fff;
-      border: none;
-    }
-    .org-action--edit:hover { background: #14532d; color: #fff; }
-    .org-action--ghost {
-      background: #fff;
-      color: #334155;
-      border: 1px solid #cbd5e1;
-    }
-    .org-action--ghost:hover { background: #f8fafc; }
-    .org-action:disabled { opacity: 0.6; cursor: not-allowed; }
   </style>
 </head>
 <body class="admin-app" data-volunteer-id="{{ $volunteerId }}">
@@ -454,19 +579,31 @@
     ])
     <div class="content">
       <section class="org-page" aria-label="Volunteer details">
-        <div class="page-back-slot vol-page-actions-slot">
+        <div class="page-back-slot">
           <a class="page-back" href="/admin/dashboard#volunteers"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
-          <div class="org-page__actions" id="volunteerPageActions"></div>
         </div>
         <div class="org-page__status" id="volunteerPageStatus">Loading volunteer…</div>
         <div class="org-page__body" id="volunteerPageBody" hidden></div>
-        <footer class="org-page__footer" id="volunteerPageFooter" hidden></footer>
+        <footer class="org-page__footer" id="volunteerPageFooter" hidden>
+          <div class="org-page__actions" id="volunteerPageActions"></div>
+        </footer>
       </section>
       <script>
         (function () {
           var id = document.body.getAttribute("data-volunteer-id") || "";
           if (!id) return;
-          var key = "kalinga-admin:volunteer-detail:" + id;
+          var key = "kalinga-admin:volunteer-detail-v4:" + id;
+          var legacyKeys = [
+            "kalinga-admin:volunteer-detail:" + id,
+            "kalinga-admin:volunteer-detail-v2:" + id,
+            "kalinga-admin:volunteer-detail-v3:" + id,
+          ];
+          try {
+            legacyKeys.forEach(function (legacyKey) {
+              localStorage.removeItem(legacyKey);
+              sessionStorage.removeItem(legacyKey);
+            });
+          } catch (e) {}
           var raw = null;
           try { raw = localStorage.getItem(key); } catch (e) {}
           if (!raw) {
@@ -480,6 +617,14 @@
           } catch (e) {}
           var html = payload && typeof payload.bodyHtml === "string" ? payload.bodyHtml : "";
           if (!html.trim() || html.toLowerCase().indexOf("loading volunteer") !== -1) return;
+          // Drop stale markup (old layout without hero icons / split overview).
+          if (
+            html.toLowerCase().indexOf("vol-hero-icons") === -1 ||
+            html.toLowerCase().indexOf("vol-split") === -1 ||
+            !/<\s*th[^>]*>\s*points\s*<\s*\/\s*th>/i.test(html)
+          ) {
+            return;
+          }
           var body = document.getElementById("volunteerPageBody");
           var status = document.getElementById("volunteerPageStatus");
           var footer = document.getElementById("volunteerPageFooter");
@@ -491,7 +636,7 @@
           if (actions && typeof payload.footerHtml === "string" && payload.footerHtml.trim()) {
             actions.innerHTML = payload.footerHtml;
           }
-          if (footer) footer.hidden = true;
+          if (footer) footer.hidden = false;
           if (status) status.hidden = true;
         })();
       </script>

@@ -459,13 +459,25 @@ html[data-theme="dark"] body.admin-app .camp-cover {
 }
 html[data-theme="dark"] body.admin-app .vol-hero-name,
 html[data-theme="dark"] body.admin-app .vol-section-title,
-html[data-theme="dark"] body.admin-app .vol-profile-field__value,
-html[data-theme="dark"] body.admin-app .vol-activity-table td {
+html[data-theme="dark"] body.admin-app .vol-profile-field__value {
   color: #f1f5f9 !important;
+}
+html[data-theme="dark"] body.admin-app .vol-tab {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] body.admin-app .vol-tab.active {
+  color: #86efac !important;
+  border-bottom-color: #86efac !important;
+}
+html[data-theme="dark"] body.admin-app .vol-tabs {
+  border-bottom-color: #334155 !important;
+}
+html[data-theme="dark"] body.admin-app .vol-badge-icon {
+  border-color: #0f172a !important;
+  box-shadow: 0 0 0 1px #475569, 0 2px 6px rgba(0, 0, 0, 0.35) !important;
 }
 html[data-theme="dark"] body.admin-app .vol-stat-card__label,
 html[data-theme="dark"] body.admin-app .vol-profile-field__label,
-html[data-theme="dark"] body.admin-app .vol-activity-table th,
 html[data-theme="dark"] body.admin-app .vol-activity-empty {
   color: #94a3b8 !important;
 }
@@ -476,9 +488,30 @@ html[data-theme="dark"] body.admin-app .vol-hero-avatar {
   background: #14532d !important;
   color: #bbf7d0 !important;
 }
-html[data-theme="dark"] body.admin-app .vol-activity-table th,
-html[data-theme="dark"] body.admin-app .vol-activity-table td {
+html[data-theme="dark"] body.admin-app .vol-activity-table-wrap {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  box-shadow: none !important;
+}
+html[data-theme="dark"] body.admin-app .vol-activity-table thead th {
+  background: #386b57 !important;
+  color: #ffffff !important;
+  border-bottom-color: #163d30 !important;
+}
+html[data-theme="dark"] body.admin-app .vol-activity-table tbody td {
+  background: #1e293b !important;
   border-bottom-color: #334155 !important;
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] body.admin-app .vol-activity-table tbody tr:nth-child(even) td {
+  background: #0f172a !important;
+}
+html[data-theme="dark"] body.admin-app .vol-activity-table tbody tr:hover td,
+html[data-theme="dark"] body.admin-app .vol-activity-table tbody tr:nth-child(even):hover td {
+  background: rgba(148, 163, 184, 0.1) !important;
+}
+html[data-theme="dark"] body.admin-app .vol-activity-empty {
+  background: #1e293b !important;
 }
 html[data-theme="dark"] body.admin-app .vol-activity-filter:not(.active) {
   background: #334155 !important;

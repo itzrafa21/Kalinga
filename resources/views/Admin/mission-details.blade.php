@@ -10,6 +10,7 @@
   @vite(['resources/css/app.css', 'resources/js/admin-mission-details.js'])
   @include('partials.admin-topbar-styles')
   @include('partials.page-back-styles')
+  @include('partials.admin-detail-actions-styles')
   <style>
     * { box-sizing: border-box; }
     body {
@@ -332,61 +333,6 @@
     .org-status-badge.active,
     .org-status-badge.ongoing { background: #16a34a; }
     .org-status-badge.completed { background: #0284c7; }
-    .org-page__footer {
-      padding: 1rem 1.5rem;
-      border-top: 1px solid #eee;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      justify-content: space-between;
-      align-items: center;
-      flex-shrink: 0;
-      background: #fff;
-    }
-    .org-page__actions { display: flex; flex-wrap: wrap; gap: 0.65rem; }
-    .org-action {
-      border-radius: 8px;
-      padding: 0.65rem 1.15rem;
-      font-weight: 600;
-      font-size: 14px;
-      cursor: pointer;
-      font-family: inherit;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      text-decoration: none;
-    }
-    .org-action--reject {
-      background: #fff;
-      color: #dc2626;
-      border: 1px solid #fca5a5;
-    }
-    .org-action--reject:hover { background: #fef2f2; }
-    .org-action--verify {
-      background: #16a34a;
-      color: #fff;
-      border: none;
-    }
-    .org-action--verify:hover { background: #15803d; }
-    .org-action--edit {
-      background: #166534;
-      color: #fff;
-      border: none;
-    }
-    .org-action--edit:hover { background: #14532d; }
-    .org-action--save {
-      background: #16a34a;
-      color: #fff;
-      border: none;
-    }
-    .org-action--save:hover { background: #15803d; }
-    .org-action--ghost {
-      background: #fff;
-      color: #475569;
-      border: 1px solid #cbd5e1;
-    }
-    .org-action--ghost:hover { background: #f8fafc; }
-    .org-action:disabled { opacity: 0.6; cursor: not-allowed; }
     .org-edit-input {
       width: 100%;
       border: 1px solid #cbd5e1;

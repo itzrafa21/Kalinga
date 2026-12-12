@@ -246,35 +246,128 @@
     .level-modal-overlay.is-open { display: flex; }
     .level-modal-overlay[hidden] { display: none !important; }
     .level-modal {
-      width: min(100%, 440px); background: #fff; border-radius: 14px;
+      width: min(100%, 460px); max-height: min(92vh, 760px);
+      background: #fff; border-radius: 16px;
       padding: 1.25rem 1.3rem 1.15rem; box-shadow: 0 18px 48px rgba(15, 23, 42, 0.22);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .level-modal__header {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem;
+      margin-bottom: 0.15rem; flex-shrink: 0;
     }
     .level-modal h2 {
-      margin: 0 0 0.25rem; font-size: 1.1rem; color: #111827; font-weight: 700;
+      margin: 0; font-size: 1.15rem; color: #111827; font-weight: 700;
     }
+    .level-modal__close {
+      width: 32px; height: 32px; border: none; border-radius: 50%;
+      background: #f3f4f6; color: #6b7280; font-size: 1.15rem; line-height: 1;
+      cursor: pointer; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .level-modal__close:hover { background: #e5e7eb; color: #111827; }
     .level-modal__sub {
-      margin: 0 0 1rem; font-size: 0.85rem; color: #6b7280; line-height: 1.4;
+      margin: 0.2rem 0 1rem; font-size: 0.85rem; color: #6b7280; line-height: 1.4;
+      flex-shrink: 0;
     }
-    .level-modal-field { display: block; margin-bottom: 0.85rem; }
-    .level-modal-field > span {
+    #addLevelForm {
+      display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden;
+    }
+    .level-modal__body {
+      overflow-y: auto; flex: 1; min-height: 0; padding-right: 0.35rem;
+      overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+      scrollbar-gutter: stable;
+    }
+    .level-modal__body::-webkit-scrollbar { width: 6px; }
+    .level-modal__body::-webkit-scrollbar-thumb {
+      background: #cbd5e1; border-radius: 999px;
+    }
+    .level-modal__body::-webkit-scrollbar-track { background: transparent; }
+    .level-modal-field { display: block; margin-bottom: 0.9rem; }
+    .level-modal-field > span,
+    .level-modal-field > .level-modal-label {
       display: block; font-size: 0.8rem; font-weight: 650; color: #374151; margin-bottom: 0.35rem;
     }
+    .level-modal-field .req { color: #dc2626; }
     .level-modal-field input[type="text"],
-    .level-modal-field input[type="number"] {
-      width: 100%; height: 36px; padding: 0 0.7rem; border: 1px solid #d1d5db;
-      border-radius: 8px; font: inherit; font-size: 0.9rem; color: #111827; background: #fff;
+    .level-modal-field input[type="number"],
+    .level-modal-field select,
+    .level-modal-field textarea {
+      width: 100%; padding: 0 0.75rem; border: 1px solid #d1d5db;
+      border-radius: 10px; font: inherit; font-size: 0.9rem; color: #111827; background: #fff;
       box-sizing: border-box;
     }
-    .level-modal-field input:focus {
+    .level-modal-field input[type="text"],
+    .level-modal-field input[type="number"],
+    .level-modal-field select {
+      height: 42px;
+    }
+    .level-modal-field textarea {
+      min-height: 84px; padding: 0.65rem 0.75rem; resize: vertical;
+    }
+    .level-modal-field input:focus,
+    .level-modal-field select:focus,
+    .level-modal-field textarea:focus {
       outline: none; border-color: var(--color-accent);
       box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.15);
     }
+    .level-modal-hint {
+      display: flex; align-items: flex-start; gap: 0.45rem;
+      margin: -0.35rem 0 0.9rem; padding: 0.65rem 0.75rem;
+      border-radius: 10px; background: #f3f4f6; color: #4b5563;
+      font-size: 0.8rem; line-height: 1.4;
+    }
+    .level-modal-hint i { color: #6b7280; margin-top: 0.1rem; flex-shrink: 0; }
     .level-modal-range {
       display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;
     }
+    .level-modal-award {
+      display: flex; align-items: center; gap: 0.45rem;
+      margin: 0 0 0.9rem; font-size: 0.88rem; font-weight: 650; color: #166534;
+    }
+    .level-modal-award i { color: #16a34a; }
+    .level-modal-award.is-manual { color: #92400e; }
+    .level-modal-award.is-manual i { color: #d97706; }
+    .level-modal-panel[hidden] { display: none !important; }
+    .recog-select { position: relative; }
+    .recog-select__btn {
+      width: 100%; height: 42px; padding: 0 0.75rem; border: 1px solid #d1d5db;
+      border-radius: 10px; background: #fff; color: #111827; font: inherit; font-size: 0.9rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+      cursor: pointer; text-align: left;
+    }
+    .recog-select__btn:hover { border-color: #9ca3af; }
+    .recog-select__btn:focus {
+      outline: none; border-color: var(--color-accent);
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.15);
+    }
+    .recog-select__btn i { color: #6b7280; font-size: 1rem; flex-shrink: 0; }
+    .recog-select__menu {
+      position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 30;
+      margin: 0; padding: 0.35rem; list-style: none;
+      background: #fff; border: 1px solid #e5e7eb; border-radius: 12px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+      max-height: 260px; overflow-y: auto;
+    }
+    .recog-select__menu[hidden] { display: none !important; }
+    .recog-select__option {
+      display: flex; align-items: center; gap: 0.55rem;
+      width: 100%; padding: 0.65rem 0.7rem; border: none; border-radius: 8px;
+      background: transparent; color: #111827; font: inherit; font-size: 0.9rem;
+      text-align: left; cursor: pointer;
+    }
+    .recog-select__option:hover { background: #f3f4f6; }
+    .recog-select__option.is-selected {
+      font-weight: 700;
+    }
+    .recog-select__check {
+      width: 1rem; flex-shrink: 0; color: #111827; font-size: 0.95rem;
+      visibility: hidden;
+    }
+    .recog-select__option.is-selected .recog-select__check { visibility: visible; }
+    .nb-trigger-fields[hidden] { display: none !important; }
     .level-modal-image {
-      width: 100%; border: 1.5px dashed #cbd5e1; border-radius: 10px;
-      background: #f8fafc; padding: 0.9rem; display: flex; flex-direction: column;
+      width: 100%; border: 1.5px dashed #cbd5e1; border-radius: 12px;
+      background: #f8fafc; padding: 1.15rem 0.9rem; display: flex; flex-direction: column;
       align-items: center; gap: 0.35rem; cursor: pointer; font: inherit; color: #334155;
     }
     .level-modal-image:hover { background: #f1f5f9; }
@@ -282,15 +375,30 @@
       width: 64px; height: 64px; border-radius: 10px; object-fit: cover;
       border: 1px solid #e5e7eb;
     }
-    .level-modal-image i { font-size: 1.35rem; color: #64748b; }
-    .level-modal-image strong { font-size: 0.85rem; }
+    .level-modal-image i { font-size: 1.5rem; color: #64748b; }
+    .level-modal-image strong { font-size: 0.88rem; font-weight: 650; }
     .level-modal-image span { font-size: 0.75rem; color: #94a3b8; }
     .level-modal-error {
       margin: 0 0 0.75rem; font-size: 0.82rem; color: #b91c1c; min-height: 1rem;
     }
     .level-modal-actions {
       display: flex; justify-content: flex-end; gap: 0.55rem; flex-wrap: wrap;
+      padding-top: 0.75rem; margin-top: 0.15rem; flex-shrink: 0;
+      border-top: 1px solid #f3f4f6;
     }
+    .level-modal-actions .btn-cancel-recognition {
+      border: 1px solid #d1d5db; background: #fff; color: #374151;
+      border-radius: 10px; height: 40px; padding: 0 1rem; font: inherit; font-weight: 650;
+      cursor: pointer;
+    }
+    .level-modal-actions .btn-cancel-recognition:hover { background: #f9fafb; }
+    .level-modal-actions .btn-add-recognition {
+      border: none; background: #166534; color: #fff;
+      border-radius: 10px; height: 40px; padding: 0 1.1rem; font: inherit; font-weight: 700;
+      cursor: pointer;
+    }
+    .level-modal-actions .btn-add-recognition:hover { background: #14532d; }
+    .level-modal-actions .btn-add-recognition:disabled { opacity: 0.65; cursor: not-allowed; }
   </style>
 </head>
 <body class="admin-app">
@@ -490,6 +598,20 @@
               <p class="info-hint"><i class="ti ti-info-circle"></i> Ranges should not overlap. Reaching a level awards that badge automatically.</p>
             </div>
           </section>
+          <section class="section-panel" aria-labelledby="special-badges-heading" style="margin-top:1rem;">
+            <div class="section-head">
+              <div>
+                <div class="section-title" id="special-badges-heading">
+                  <i class="ti ti-medal" aria-hidden="true"></i> Special badges
+                </div>
+                <p class="section-desc">Achievement badges with custom triggers</p>
+              </div>
+            </div>
+            <div class="section-body">
+              <div id="special-badge-list"></div>
+              <p class="info-hint" id="specialBadgeEmptyHint"><i class="ti ti-info-circle"></i> Use Add to create a Special Badge recognition.</p>
+            </div>
+          </section>
         </div>
       </div>
     </div>
@@ -505,41 +627,196 @@
   aria-labelledby="addLevelModalTitle"
 >
   <div class="level-modal" role="document">
-    <h2 id="addLevelModalTitle">Add volunteer level</h2>
-    <p class="level-modal__sub">Create a recognition level badge ranked by total points.</p>
+    <div class="level-modal__header">
+      <h2 id="addLevelModalTitle">Add Recognition</h2>
+      <button type="button" class="level-modal__close" id="addLevelCloseX" aria-label="Close">&times;</button>
+    </div>
+    <p class="level-modal__sub">Create a volunteer level or special achievement badge.</p>
     <form id="addLevelForm" novalidate>
-      <label class="level-modal-field">
-        <span>Level name <abbr title="required">*</abbr></span>
-        <input type="text" id="nl-name" name="name" required placeholder="e.g. Champion" autocomplete="off">
-      </label>
-      <label class="level-modal-field">
-        <span>Description</span>
-        <input type="text" id="nl-desc" name="description" placeholder="Short description">
-      </label>
-      <div class="level-modal-range">
+      <div class="level-modal__body">
         <label class="level-modal-field">
-          <span>Min points</span>
-          <input type="number" id="nl-min" name="min" min="0" placeholder="0">
+          <span class="level-modal-label">Recognition type <span class="req">*</span></span>
+          <select id="nl-type" name="recognitionType">
+            <option value="level" selected>Volunteer Level</option>
+            <option value="badge">Special Badge</option>
+          </select>
         </label>
-        <label class="level-modal-field">
-          <span>Max points</span>
-          <input type="number" id="nl-max" name="max" min="0" placeholder="Optional">
-        </label>
+
+        <div class="level-modal-hint" id="nlTypeHint">
+          <i class="ti ti-info-circle" aria-hidden="true"></i>
+          <span id="nlTypeHintText">Volunteer levels are determined by accumulated points.</span>
+        </div>
+
+        <div class="level-modal-panel" id="nlLevelPanel">
+          <label class="level-modal-field">
+            <span class="level-modal-label">Level name <span class="req">*</span></span>
+            <input type="text" id="nl-name" name="name" required placeholder="e.g. Champion" autocomplete="off">
+          </label>
+          <label class="level-modal-field">
+            <span class="level-modal-label">Description</span>
+            <textarea id="nl-desc" name="description" rows="3" placeholder="Enter a short description"></textarea>
+          </label>
+          <div class="level-modal-range">
+            <label class="level-modal-field">
+              <span class="level-modal-label">Min points <span class="req">*</span></span>
+              <input type="number" id="nl-min" name="min" min="0" value="0" required>
+            </label>
+            <label class="level-modal-field">
+              <span class="level-modal-label">Max points</span>
+              <input type="number" id="nl-max" name="max" min="0" placeholder="Optional">
+            </label>
+          </div>
+          <div class="level-modal-field">
+            <span class="level-modal-label">Level image</span>
+            <button type="button" class="level-modal-image" id="nlImageDropzone">
+              <i class="ti ti-photo-up" aria-hidden="true" id="nlImageIcon"></i>
+              <img id="nlImagePreview" alt="" hidden>
+              <strong id="nlImageLabel">Upload image</strong>
+              <span id="nlImageHint">JPG, PNG or validated SVG</span>
+            </button>
+            <input type="file" id="nl-image" accept=".jpg,.jpeg,.png,.svg,image/jpeg,image/png,image/svg+xml" hidden>
+          </div>
+        </div>
+
+        <div class="level-modal-panel" id="nlBadgePanel" hidden>
+          <label class="level-modal-field">
+            <span class="level-modal-label">Badge name <span class="req">*</span></span>
+            <input type="text" id="nb-name" name="badgeName" placeholder="e.g. Earth Guardian" autocomplete="off">
+          </label>
+          <label class="level-modal-field">
+            <span class="level-modal-label">Description</span>
+            <textarea id="nb-desc" name="badgeDescription" rows="3" placeholder="Enter a short description"></textarea>
+          </label>
+          <div class="level-modal-field">
+            <span class="level-modal-label">Trigger / Requirement type <span class="req">*</span></span>
+            <div class="recog-select" id="nbTriggerSelect">
+              <button type="button" class="recog-select__btn" id="nbTriggerBtn" aria-haspopup="listbox" aria-expanded="false">
+                <span id="nbTriggerLabel">Completed missions</span>
+                <i class="ti ti-chevron-down" aria-hidden="true"></i>
+              </button>
+              <ul class="recog-select__menu" id="nbTriggerMenu" role="listbox" hidden>
+                <li>
+                  <button type="button" class="recog-select__option is-selected" data-value="completed_missions" role="option" aria-selected="true">
+                    <i class="ti ti-check recog-select__check" aria-hidden="true"></i>
+                    <span>Completed missions</span>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" class="recog-select__option" data-value="mission_category" role="option" aria-selected="false">
+                    <i class="ti ti-check recog-select__check" aria-hidden="true"></i>
+                    <span>Mission category</span>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" class="recog-select__option" data-value="volunteer_service_hours" role="option" aria-selected="false">
+                    <i class="ti ti-check recog-select__check" aria-hidden="true"></i>
+                    <span>Volunteer service hours</span>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" class="recog-select__option" data-value="attendance_rate" role="option" aria-selected="false">
+                    <i class="ti ti-check recog-select__check" aria-hidden="true"></i>
+                    <span>Attendance rate</span>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" class="recog-select__option" data-value="consecutive_missions" role="option" aria-selected="false">
+                    <i class="ti ti-check recog-select__check" aria-hidden="true"></i>
+                    <span>Consecutive missions</span>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" class="recog-select__option" data-value="early_checkins" role="option" aria-selected="false">
+                    <i class="ti ti-check recog-select__check" aria-hidden="true"></i>
+                    <span>Early check-ins</span>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" class="recog-select__option" data-value="different_organizations" role="option" aria-selected="false">
+                    <i class="ti ti-check recog-select__check" aria-hidden="true"></i>
+                    <span>Different organizations</span>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" class="recog-select__option" data-value="leaderboard_ranking" role="option" aria-selected="false">
+                    <i class="ti ti-check recog-select__check" aria-hidden="true"></i>
+                    <span>Leaderboard ranking</span>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" class="recog-select__option" data-value="manual_recognition" role="option" aria-selected="false">
+                    <i class="ti ti-check recog-select__check" aria-hidden="true"></i>
+                    <span>Manual recognition</span>
+                  </button>
+                </li>
+              </ul>
+              <input type="hidden" id="nb-trigger" name="triggerType" value="completed_missions">
+            </div>
+          </div>
+
+          <div class="nb-trigger-fields" id="nbCountFields">
+            <label class="level-modal-field">
+              <span class="level-modal-label" id="nbThresholdLabel">Required missions <span class="req">*</span></span>
+              <input type="number" id="nb-threshold" name="requiredValue" min="1" value="1" placeholder="e.g. 10">
+            </label>
+          </div>
+          <div class="nb-trigger-fields" id="nbCategoryFields" hidden>
+            <label class="level-modal-field">
+              <span class="level-modal-label">Mission category <span class="req">*</span></span>
+              <select id="nb-category" name="missionCategory"></select>
+            </label>
+            <label class="level-modal-field">
+              <span class="level-modal-label">Required missions in category <span class="req">*</span></span>
+              <input type="number" id="nb-category-count" name="categoryCount" min="1" value="1">
+            </label>
+          </div>
+          <div class="nb-trigger-fields" id="nbLeaderboardFields" hidden>
+            <label class="level-modal-field">
+              <span class="level-modal-label">Leaderboard period</span>
+              <select id="nb-period" name="leaderboardPeriod">
+                <option value="weekly">Weekly</option>
+                <option value="monthly" selected>Monthly</option>
+                <option value="yearly">Yearly</option>
+                <option value="all_time">All time</option>
+              </select>
+            </label>
+            <label class="level-modal-field">
+              <span class="level-modal-label">Required rank <span class="req">*</span></span>
+              <input type="number" id="nb-rank" name="requiredRank" min="1" value="1">
+            </label>
+          </div>
+
+          <label class="level-modal-field">
+            <span class="level-modal-label">Badge rarity</span>
+            <select id="nb-rarity" name="rarity">
+              <option value="common">Common</option>
+              <option value="uncommon">Uncommon</option>
+              <option value="rare">Rare</option>
+              <option value="epic" selected>Epic</option>
+              <option value="legendary">Legendary</option>
+            </select>
+          </label>
+          <div class="level-modal-award" id="nbAwardingMethod" aria-label="Awarding method">
+            <i class="ti ti-bolt" aria-hidden="true" id="nbAwardingIcon"></i>
+            <span id="nbAwardingText">Automatic awarding</span>
+          </div>
+          <div class="level-modal-field">
+            <span class="level-modal-label">Badge image</span>
+            <button type="button" class="level-modal-image" id="nbImageDropzone">
+              <i class="ti ti-download" aria-hidden="true" id="nbImageIcon"></i>
+              <img id="nbImagePreview" alt="" hidden>
+              <strong id="nbImageLabel">Upload image</strong>
+              <span id="nbImageHint">JPG, PNG or validated SVG</span>
+            </button>
+            <input type="file" id="nb-image" accept=".jpg,.jpeg,.png,.svg,image/jpeg,image/png,image/svg+xml" hidden>
+          </div>
+        </div>
+
+        <p class="level-modal-error" id="nlError" role="alert"></p>
       </div>
-      <div class="level-modal-field">
-        <span>Level image</span>
-        <button type="button" class="level-modal-image" id="nlImageDropzone">
-          <i class="ti ti-photo-up" aria-hidden="true" id="nlImageIcon"></i>
-          <img id="nlImagePreview" alt="" hidden>
-          <strong id="nlImageLabel">Upload image</strong>
-          <span id="nlImageHint">JPG or PNG, optional</span>
-        </button>
-        <input type="file" id="nl-image" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden>
-      </div>
-      <p class="level-modal-error" id="nlError" role="alert"></p>
       <div class="level-modal-actions">
-        <button type="button" class="btn btn-sm" id="addLevelCancel">Cancel</button>
-        <button type="submit" class="btn btn-g btn-sm" id="addLevelSubmit">Add level</button>
+        <button type="button" class="btn-cancel-recognition" id="addLevelCancel">Cancel</button>
+        <button type="submit" class="btn-add-recognition" id="addLevelSubmit">Add level</button>
       </div>
     </form>
   </div>

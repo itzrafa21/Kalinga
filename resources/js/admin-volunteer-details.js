@@ -12,11 +12,17 @@ import {
   updateDoc,
   where,
 } from "firebase/firestore";
-import { loadPlatformConfig, resolveVolunteerLevel } from "./platform-config.js";
+import {
+  computeMissionDurationHours,
+  loadPlatformConfig,
+  resolveUnlockedBadges,
+  resolveVolunteerLevel,
+} from "./platform-config.js";
 import {
   computeGlobalVolunteerStats,
   readStoredProfileStats,
 } from "./volunteer-stats.js";
+import { resolveMissionIdFromApplication } from "./application-storage.js";
 import {
   ADMIN_CACHE_KEYS,
   invalidateAdminCache,
@@ -26,8 +32,37 @@ import {
 
 const volunteerId = document.body.dataset.volunteerId || "";
 
+const VOLUNTEER_DETAIL_CACHE_VERSION = "v4";
+let volunteerDetailTab = "overview";
+
 function volunteerDetailKey() {
-  return `volunteer-detail:${volunteerId}`;
+  return `volunteer-detail-${VOLUNTEER_DETAIL_CACHE_VERSION}:${volunteerId}`;
+}
+
+function clearLegacyVolunteerDetailCache() {
+  if (!volunteerId) return;
+  const legacyKeys = [
+    `volunteer-detail:${volunteerId}`,
+    `volunteer-detail-v2:${volunteerId}`,
+    `volunteer-detail-v3:${volunteerId}`,
+  ];
+  try {
+    legacyKeys.forEach((legacy) => {
+      localStorage.removeItem(`kalinga-admin:${legacy}`);
+      sessionStorage.removeItem(`kalinga-admin:${legacy}`);
+    });
+  } catch {
+    /* ignore */
+  }
+}
+
+function activityTableSchemaOk(html = "") {
+  const text = String(html || "");
+  if (/hours\s*\/\s*amount/i.test(text) && !/<\s*th[^>]*>\s*points\s*<\s*\/\s*th>/i.test(text)) {
+    return false;
+  }
+  if (!/vol-split/i.test(text) || !/vol-hero-icons/i.test(text)) return false;
+  return /<\s*th[^>]*>\s*points\s*<\s*\/\s*th>/i.test(text);
 }
 
 function detailBodyReady(bodyId) {
@@ -78,6 +113,8 @@ let volunteerGlobal = null;
 let volunteerActivityItems = [];
 let volunteerActivityFilter = "all";
 let volunteerActivityLoading = false;
+/** @type {Record<string, any>|null} */
+let lastPaintedVolunteer = null;
 
 function escapeHtml(text) {
   return String(text ?? "")
@@ -165,15 +202,21 @@ function formatPeso(amount) {
   return `₱${n.toLocaleString("en-PH", { maximumFractionDigits: 0 })}`;
 }
 
-function activityMetricHtml(item) {
-  if (item.kind === "donation") {
-    return escapeHtml(formatPeso(item.amount));
-  }
+function activityHoursHtml(item) {
+  if (item.kind === "donation") return "—";
   const hours = Number(item.hours) || 0;
+  return escapeHtml(hours > 0 ? `${hours}h` : "0h");
+}
+
+function activityPointsHtml(item) {
+  if (item.kind === "donation") return "—";
   const points = Number(item.points) || 0;
-  const hoursLabel = hours > 0 ? `${hours}h` : "0h";
-  const pointsLabel = points > 0 ? `+${points} pts` : "+0 pts";
-  return escapeHtml(`${hoursLabel} · ${pointsLabel}`);
+  return escapeHtml(points > 0 ? `+${points}` : "0");
+}
+
+function activityAmountHtml(item) {
+  if (item.kind !== "donation") return "—";
+  return escapeHtml(formatPeso(item.amount));
 }
 
 function activityTypeBadge(item) {
@@ -185,7 +228,7 @@ function activityTypeBadge(item) {
 
 function activityRowsHtml(filter = volunteerActivityFilter) {
   if (volunteerActivityLoading && !volunteerActivityItems.length) {
-    return `<tr><td colspan="4" class="vol-activity-empty">Loading activity…</td></tr>`;
+    return `<tr><td colspan="6" class="vol-activity-empty">Loading activity…</td></tr>`;
   }
   const rows = volunteerActivityItems.filter((item) => {
     if (filter === "missions") return item.kind === "mission";
@@ -193,7 +236,7 @@ function activityRowsHtml(filter = volunteerActivityFilter) {
     return true;
   });
   if (!rows.length) {
-    return `<tr><td colspan="4" class="vol-activity-empty">No activity yet</td></tr>`;
+    return `<tr><td colspan="6" class="vol-activity-empty">No activity yet</td></tr>`;
   }
   return rows
     .map(
@@ -202,28 +245,85 @@ function activityRowsHtml(filter = volunteerActivityFilter) {
         <td>${activityTypeBadge(item)}</td>
         <td>${escapeHtml(item.name || "—")}</td>
         <td class="text-nowrap">${escapeHtml(formatActivityDate(item.date))}</td>
-        <td class="text-nowrap">${activityMetricHtml(item)}</td>
+        <td class="text-nowrap">${activityHoursHtml(item)}</td>
+        <td class="text-nowrap">${activityPointsHtml(item)}</td>
+        <td class="text-nowrap">${activityAmountHtml(item)}</td>
       </tr>`
     )
     .join("");
 }
 
-function wireVolunteerActivityFilters(root) {
-  const buttons = Array.from(root.querySelectorAll("[data-vol-activity-filter]"));
-  if (!buttons.length) return;
-  buttons.forEach((btn) => {
+function wireVolunteerDetailUi(root) {
+  const filterButtons = Array.from(
+    root.querySelectorAll("[data-vol-activity-filter]")
+  );
+  filterButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
       volunteerActivityFilter = btn.getAttribute("data-vol-activity-filter") || "all";
-      buttons.forEach((other) => {
+      filterButtons.forEach((other) => {
         const active =
           other.getAttribute("data-vol-activity-filter") === volunteerActivityFilter;
         other.classList.toggle("active", active);
         other.setAttribute("aria-pressed", active ? "true" : "false");
       });
-      const tbody = root.querySelector("#volActivityTableBody");
-      if (tbody) tbody.innerHTML = activityRowsHtml(volunteerActivityFilter);
+      root.querySelectorAll("[data-vol-activity-body]").forEach((tbody) => {
+        tbody.innerHTML = activityRowsHtml(volunteerActivityFilter);
+      });
     });
   });
+
+  const tabs = Array.from(root.querySelectorAll("[data-vol-tab]"));
+  const panels = Array.from(root.querySelectorAll("[data-vol-panel]"));
+  if (!tabs.length) return;
+  const activate = (name) => {
+    volunteerDetailTab = name || "overview";
+    tabs.forEach((tab) => {
+      const active = tab.getAttribute("data-vol-tab") === volunteerDetailTab;
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    panels.forEach((panel) => {
+      panel.hidden = panel.getAttribute("data-vol-panel") !== volunteerDetailTab;
+    });
+  };
+  tabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      activate(tab.getAttribute("data-vol-tab") || "overview");
+    });
+  });
+  activate(volunteerDetailTab);
+}
+
+function wireVolunteerActivityFilters(root) {
+  wireVolunteerDetailUi(root);
+}
+
+function renderBadgeIcon(badge) {
+  const isSpecial = badge.type === "special";
+  const color = badge.color || (isSpecial ? "#8b5cf6" : "#94a3b8");
+  const media = badge.imageUrl
+    ? `<img src="${escapeHtml(badge.imageUrl)}" alt="">`
+    : `<span class="vol-badge-icon__fallback" style="background:${escapeHtml(color)}"></span>`;
+  const tipMedia = badge.imageUrl
+    ? `<img src="${escapeHtml(badge.imageUrl)}" alt="">`
+    : `<span class="vol-badge-icon__fallback" style="background:${escapeHtml(color)};width:100%;height:100%;"></span>`;
+  const kind = isSpecial
+    ? `Special badge${badge.rarity ? ` · ${escapeHtml(String(badge.rarity))}` : ""}`
+    : "Volunteer level";
+  return `
+    <button type="button" class="vol-badge-icon${isSpecial ? " vol-badge-icon--special" : ""}" aria-label="${escapeHtml(badge.name || "Badge")}">
+      ${media}
+      <span class="vol-badge-tip" role="tooltip">
+        <span class="vol-badge-tip__media">${tipMedia}</span>
+        <span class="vol-badge-tip__kind">${kind}</span>
+        <span class="vol-badge-tip__name">${escapeHtml(badge.name || "Badge")}</span>
+        ${
+          badge.description
+            ? `<p class="vol-badge-tip__desc">${escapeHtml(badge.description)}</p>`
+            : ""
+        }
+      </span>
+    </button>`;
 }
 
 function toActivityMs(value) {
@@ -234,6 +334,198 @@ function toActivityMs(value) {
   return Number.isFinite(t) ? t : 0;
 }
 
+function isActivityParticipationStatus(status) {
+  const s = String(status || "").toLowerCase();
+  return s === "approved" || s === "accepted" || s === "completed";
+}
+
+function hoursFromActivityRecord(data = {}, mission = null) {
+  const fromRecord = Number(
+    data.durationHours ?? data.missionDurationHours ?? data.hours ?? data.totalHours
+  );
+  if (Number.isFinite(fromRecord) && fromRecord > 0) return fromRecord;
+  if (!mission) return 0;
+  const stored = Number(mission.durationHours);
+  if (Number.isFinite(stored) && stored > 0) return stored;
+  return computeMissionDurationHours(mission) || 0;
+}
+
+async function resolveActivityMissionDoc(missionId, orgId = "") {
+  const oid = String(orgId || "").trim();
+  const refs = [];
+  if (oid) {
+    refs.push(
+      doc(db, "organizations", oid, "missions", missionId),
+      doc(db, "organizations", oid, "history", missionId)
+    );
+  }
+  refs.push(doc(db, "mission_submissions", missionId));
+
+  for (const ref of refs) {
+    try {
+      const snap = await getDoc(ref);
+      if (snap.exists()) return snap.data() || {};
+    } catch {
+      /* try next */
+    }
+  }
+  return null;
+}
+
+async function loadVolunteerMissionActivityDocs(userId) {
+  const docs = [];
+  const seenPaths = new Set();
+  const pushUnique = (snap) => {
+    if (!snap?.docs) return;
+    snap.docs.forEach((docSnap) => {
+      const key = docSnap.ref?.path || docSnap.id;
+      if (!key || seenPaths.has(key)) return;
+      seenPaths.add(key);
+      docs.push(docSnap);
+    });
+  };
+
+  const results = await Promise.allSettled([
+    getDocs(collection(db, "users", userId, "pointsLedger")),
+    getDocs(collection(db, "users", userId, "applications")),
+    getDocs(
+      query(collectionGroup(db, "applications"), where("userId", "==", userId))
+    ),
+  ]);
+
+  if (results[0].status === "fulfilled") {
+    results[0].value.docs.forEach((docSnap) => {
+      docs.push({ __source: "ledger", docSnap });
+    });
+  } else {
+    console.warn("[WARN] volunteer activity ledger:", results[0].reason);
+  }
+
+  if (results[1].status === "fulfilled") {
+    pushUnique(results[1].value);
+  } else {
+    console.warn("[WARN] volunteer activity user applications:", results[1].reason);
+  }
+
+  if (results[2].status === "fulfilled") {
+    pushUnique(results[2].value);
+  } else {
+    console.warn(
+      "[WARN] volunteer activity collectionGroup applications:",
+      results[2].reason
+    );
+  }
+
+  // Tag remaining docs as applications (ledger entries already tagged).
+  return docs.map((entry) =>
+    entry?.__source === "ledger"
+      ? entry
+      : { __source: "application", docSnap: entry }
+  );
+}
+
+async function buildMissionActivityItems(userId) {
+  const byMissionId = new Map();
+  const sources = await loadVolunteerMissionActivityDocs(userId);
+
+  for (const entry of sources) {
+    if (entry.__source !== "ledger") continue;
+    const ledgerDoc = entry.docSnap;
+    const data = ledgerDoc.data() || {};
+    const missionId = ledgerDoc.id;
+    if (!missionId) continue;
+    const orgId = data.orgId || data.organizationId || "";
+    let missionName = data.missionName || data.name || data.title || "";
+    let hours = hoursFromActivityRecord(data);
+    let mission = null;
+    if (!missionName || hours <= 0) {
+      mission = await resolveActivityMissionDoc(missionId, orgId);
+      if (mission) {
+        missionName =
+          missionName ||
+          mission.missionName ||
+          mission.name ||
+          mission.title ||
+          "";
+        if (hours <= 0) hours = hoursFromActivityRecord(data, mission);
+      }
+    }
+    const date = data.awardedAt || data.createdAt || data.updatedAt || null;
+    byMissionId.set(missionId, {
+      kind: "mission",
+      id: missionId,
+      name: missionName || "Mission",
+      date,
+      hours,
+      points: Number(data.points) || 0,
+      sortMs: toActivityMs(date),
+      fromLedger: true,
+    });
+  }
+
+  for (const entry of sources) {
+    if (entry.__source !== "application") continue;
+    const appDoc = entry.docSnap;
+    const data = appDoc.data() || {};
+    if (!isActivityParticipationStatus(data.status)) continue;
+
+    let missionId = resolveMissionIdFromApplication(data, appDoc.ref?.path || "");
+    if (!missionId && appDoc.id) missionId = appDoc.id;
+    if (!missionId) continue;
+
+    const existing = byMissionId.get(missionId);
+    const orgId = data.orgId || data.organizationId || "";
+    let missionName =
+      data.missionName || data.mission_name || data.name || data.title || "";
+    let hours = hoursFromActivityRecord(data);
+    const date =
+      data.completedAt ||
+      data.attendedAt ||
+      data.approvedAt ||
+      data.updatedAt ||
+      data.createdAt ||
+      null;
+
+    if (!missionName || hours <= 0) {
+      const mission = await resolveActivityMissionDoc(missionId, orgId);
+      if (mission) {
+        missionName =
+          missionName ||
+          mission.missionName ||
+          mission.name ||
+          mission.title ||
+          "";
+        if (hours <= 0) hours = hoursFromActivityRecord(data, mission);
+      }
+    }
+
+    if (existing) {
+      if (!existing.name || existing.name === "Mission") {
+        existing.name = missionName || existing.name;
+      }
+      if (!(existing.hours > 0) && hours > 0) existing.hours = hours;
+      if (!existing.date && date) {
+        existing.date = date;
+        existing.sortMs = toActivityMs(date);
+      }
+      continue;
+    }
+
+    byMissionId.set(missionId, {
+      kind: "mission",
+      id: missionId,
+      name: missionName || "Mission",
+      date,
+      hours,
+      points: 0,
+      sortMs: toActivityMs(date),
+      fromLedger: false,
+    });
+  }
+
+  return [...byMissionId.values()];
+}
+
 async function loadVolunteerActivity(userId) {
   volunteerActivityLoading = true;
   const tbody = document.getElementById("volActivityTableBody");
@@ -241,38 +533,10 @@ async function loadVolunteerActivity(userId) {
 
   const items = [];
   try {
-    const ledgerSnap = await getDocs(collection(db, "users", userId, "pointsLedger"));
-    const missionItems = await Promise.all(
-      ledgerSnap.docs.map(async (ledgerDoc) => {
-        const data = ledgerDoc.data() || {};
-        let missionName =
-          data.missionName || data.name || data.title || "";
-        if (!missionName) {
-          try {
-            const missionSnap = await getDoc(doc(db, "mission_submissions", ledgerDoc.id));
-            if (missionSnap.exists()) {
-              const mission = missionSnap.data() || {};
-              missionName =
-                mission.missionName || mission.name || mission.title || "";
-            }
-          } catch {
-            /* ignore missing mission doc */
-          }
-        }
-        return {
-          kind: "mission",
-          id: ledgerDoc.id,
-          name: missionName || "Mission",
-          date: data.awardedAt || data.createdAt || data.updatedAt || null,
-          hours: Number(data.hours || data.totalHours || data.durationHours) || 0,
-          points: Number(data.points) || 0,
-          sortMs: toActivityMs(data.awardedAt || data.createdAt || data.updatedAt),
-        };
-      })
-    );
+    const missionItems = await buildMissionActivityItems(userId);
     items.push(...missionItems);
   } catch (err) {
-    console.warn("[WARN] volunteer activity ledger:", err);
+    console.warn("[WARN] volunteer activity missions:", err);
   }
 
   const donationById = new Map();
@@ -403,8 +667,15 @@ async function loadVolunteerActivity(userId) {
   items.sort((a, b) => (b.sortMs || 0) - (a.sortMs || 0));
   volunteerActivityItems = items;
   volunteerActivityLoading = false;
-  const liveBody = document.getElementById("volActivityTableBody");
-  if (liveBody) liveBody.innerHTML = activityRowsHtml(volunteerActivityFilter);
+  const pageBody = document.getElementById("volunteerPageBody");
+  if (pageBody && !activityTableSchemaOk(pageBody.innerHTML) && lastPaintedVolunteer) {
+    paintVolunteer(lastPaintedVolunteer);
+    return;
+  }
+  document.querySelectorAll("[data-vol-activity-body]").forEach((liveBody) => {
+    liveBody.innerHTML = activityRowsHtml(volunteerActivityFilter);
+  });
+  if (lastPaintedVolunteer) persistVolunteerDetail(lastPaintedVolunteer);
 }
 
 function deriveVolunteerStatus(volunteer) {
@@ -468,7 +739,15 @@ function buildVolunteerFromDoc(userId, data, global = null) {
 
   const levelMeta = resolveVolunteerLevel({
     totalPoints,
-    levelName: data.volunteerLevel || "",
+  });
+  const badges = resolveUnlockedBadges({
+    ...data,
+    totalPoints,
+    missionsCompleted: missionsJoined,
+    missionsJoined,
+    totalVolunteerHours: hoursVolunteered,
+    hoursVolunteered,
+    volunteerLevel: levelMeta.name || data.volunteerLevel || "",
   });
 
   return {
@@ -479,7 +758,8 @@ function buildVolunteerFromDoc(userId, data, global = null) {
     hoursVolunteered,
     level: levelMeta.name || "—",
     levelColor: levelMeta.color || "#94a3b8",
-    badgeCount: Array.isArray(data.badges) ? data.badges.length : 0,
+    badges,
+    badgeCount: badges.length,
     totalPoints,
     disabled: data.disabled === true,
     accountStatus: String(data.status || data.accountStatus || "").toLowerCase(),
@@ -505,7 +785,6 @@ function renderVolunteer(volunteer) {
   const source = editSource();
   const levelMeta = resolveVolunteerLevel({
     totalPoints: volunteer.totalPoints,
-    levelName: volunteer.level,
   });
   const levelName = levelMeta.name || volunteer.level || "—";
   const phoneDisplay = volunteerEditing
@@ -530,16 +809,54 @@ function renderVolunteer(volunteer) {
     return `<button type="button" class="vol-activity-filter${active ? " active" : ""}" data-vol-activity-filter="${key}" aria-pressed="${active ? "true" : "false"}">${label}</button>`;
   };
 
+  const badgeIcons =
+    Array.isArray(volunteer.badges) && volunteer.badges.length
+      ? `<div class="vol-hero-icons" aria-label="Unlocked badges">${volunteer.badges
+          .map((badge) => renderBadgeIcon(badge))
+          .join("")}</div>`
+      : "";
+
+  const activityTable = (bodyId) => `
+    <div class="vol-activity-table-wrap">
+      <table class="vol-activity-table">
+        <thead>
+          <tr>
+            <th>Type</th>
+            <th>Name</th>
+            <th>Date</th>
+            <th>Hours</th>
+            <th>Points</th>
+            <th>Amount</th>
+          </tr>
+        </thead>
+        <tbody id="${bodyId}" data-vol-activity-body>
+          ${activityRowsHtml(volunteerActivityFilter)}
+        </tbody>
+      </table>
+    </div>`;
+
+  const profileCard = `
+    <section class="vol-profile-card">
+      <h3 class="vol-section-title">Profile</h3>
+      <div class="vol-profile-grid">
+        ${volProfileField("Email", emailDisplay)}
+        ${volProfileField("Phone", phoneDisplay)}
+        ${volProfileField("Address", addressDisplay)}
+        ${volProfileField("User ID", showText(volunteer.id))}
+      </div>
+    </section>`;
+
   return `
     <div class="vol-overview">
       <section class="vol-hero-card">
         <div class="vol-hero-avatar" aria-hidden="true">${escapeHtml(volInitials(volunteer.name))}</div>
         <div class="vol-hero-copy">
           <div class="vol-hero-name">${nameDisplay}</div>
-          <div class="vol-hero-badges">
+          <div class="vol-hero-pills">
             <span class="vol-status-badge ${statusBadgeClass(status)}">${escapeHtml(status)}</span>
             <span class="vol-level-badge">Level: ${escapeHtml(levelName)}</span>
           </div>
+          ${badgeIcons}
         </div>
       </section>
 
@@ -547,44 +864,39 @@ function renderVolunteer(volunteer) {
         ${volStatCard("Missions joined", escapeHtml(String(volunteer.missionsJoined)))}
         ${volStatCard("Hours volunteered", escapeHtml(hoursLabel))}
         ${volStatCard("Total points", escapeHtml(String(volunteer.totalPoints)))}
-        ${volStatCard("Badges", escapeHtml(String(volunteer.badgeCount)))}
+        ${volStatCard("Badges", escapeHtml(String(volunteer.badgeCount || 0)))}
       </div>
 
-      <section class="vol-profile-card">
-        <h3 class="vol-section-title">Profile</h3>
-        <div class="vol-profile-grid">
-          ${volProfileField("Email", emailDisplay)}
-          ${volProfileField("Phone", phoneDisplay)}
-          ${volProfileField("Address", addressDisplay)}
-          ${volProfileField("User ID", showText(volunteer.id))}
-        </div>
-      </section>
+      <div class="vol-tabs" role="tablist" aria-label="Volunteer sections">
+        <button type="button" class="vol-tab${volunteerDetailTab === "overview" ? " active" : ""}" data-vol-tab="overview" role="tab" aria-selected="${volunteerDetailTab === "overview" ? "true" : "false"}">Overview</button>
+        <button type="button" class="vol-tab${volunteerDetailTab === "activity" ? " active" : ""}" data-vol-tab="activity" role="tab" aria-selected="${volunteerDetailTab === "activity" ? "true" : "false"}">Activity</button>
+      </div>
 
-      <section class="vol-activity-card">
-        <div class="vol-activity-head">
-          <h3 class="vol-section-title">Activity history</h3>
-          <div class="vol-activity-filters" role="group" aria-label="Activity filters">
-            ${filterBtn("all", "All")}
-            ${filterBtn("missions", "Missions")}
-            ${filterBtn("donations", "Donations")}
+      <div class="vol-tab-panel" data-vol-panel="overview" ${volunteerDetailTab === "overview" ? "" : "hidden"}>
+        <div class="vol-split">
+          <section class="vol-activity-card">
+            <div class="vol-activity-head">
+              <h3 class="vol-section-title">Activity history</h3>
+            </div>
+            ${activityTable("volActivityTableBody")}
+          </section>
+          ${profileCard}
+        </div>
+      </div>
+
+      <div class="vol-tab-panel" data-vol-panel="activity" ${volunteerDetailTab === "activity" ? "" : "hidden"}>
+        <section class="vol-activity-card">
+          <div class="vol-activity-head">
+            <h3 class="vol-section-title">Activity history</h3>
+            <div class="vol-activity-filters" role="group" aria-label="Activity filters">
+              ${filterBtn("all", "All")}
+              ${filterBtn("missions", "Missions")}
+              ${filterBtn("donations", "Donations")}
+            </div>
           </div>
-        </div>
-        <div class="vol-activity-table-wrap">
-          <table class="vol-activity-table">
-            <thead>
-              <tr>
-                <th>Type</th>
-                <th>Name</th>
-                <th>Date</th>
-                <th>Hours / amount</th>
-              </tr>
-            </thead>
-            <tbody id="volActivityTableBody">
-              ${activityRowsHtml(volunteerActivityFilter)}
-            </tbody>
-          </table>
-        </div>
-      </section>
+          ${activityTable("volActivityTableBodyFull")}
+        </section>
+      </div>
     </div>`;
 }
 
@@ -593,6 +905,7 @@ function paintVolunteer(volunteer) {
   const status = document.getElementById("volunteerPageStatus");
   const footer = document.getElementById("volunteerPageFooter");
   const actionsHost = document.getElementById("volunteerPageActions");
+  lastPaintedVolunteer = volunteer;
 
   if (body) {
     body.innerHTML = renderVolunteer(volunteer);
@@ -600,7 +913,6 @@ function paintVolunteer(volunteer) {
     wireVolunteerActivityFilters(body);
   }
   if (status) status.hidden = true;
-  if (footer) footer.hidden = true;
   if (actionsHost) {
     actionsHost.innerHTML = volunteerEditing
       ? `<button type="button" class="org-action org-action--ghost" id="volCancelEditBtn">Cancel</button>
@@ -608,6 +920,7 @@ function paintVolunteer(volunteer) {
       : `<button type="button" class="org-action org-action--edit" id="volEditBtn"><i class="fas fa-pen"></i> Edit details</button>`;
     bindVolunteerActions(volunteer);
   }
+  if (footer) footer.hidden = false;
   persistVolunteerDetail(volunteer);
 }
 
@@ -662,23 +975,38 @@ async function loadVolunteer() {
     return;
   }
 
+  clearLegacyVolunteerDetailCache();
+
   const cached = readAdminCache(volunteerDetailKey())?.payload;
   const savedView = cached?.record?.view;
-  if (savedView && detailBodyReady("volunteerPageBody")) {
+  const bodyEl = document.getElementById("volunteerPageBody");
+  const hydratedHtml = bodyEl?.innerHTML || "";
+  const hydratedOk =
+    detailBodyReady("volunteerPageBody") && activityTableSchemaOk(hydratedHtml);
+
+  if (savedView && hydratedOk) {
     currentVolunteerRaw = cached.record.raw || null;
     volunteerGlobal = cached.record.global || null;
-    const body = document.getElementById("volunteerPageBody");
-    if (body) wireVolunteerActivityFilters(body);
+    lastPaintedVolunteer = savedView;
+    if (bodyEl) wireVolunteerActivityFilters(bodyEl);
     const status = document.getElementById("volunteerPageStatus");
     const footer = document.getElementById("volunteerPageFooter");
     const actionsHost = document.getElementById("volunteerPageActions");
     if (status) status.hidden = true;
-    if (footer) footer.hidden = true;
     if (actionsHost && cached?.footerHtml) {
       actionsHost.innerHTML = cached.footerHtml;
     }
+    if (footer) footer.hidden = false;
     bindVolunteerActions(savedView);
-    void loadPlatformConfig();
+    void loadPlatformConfig().then(() => {
+      if (volunteerEditing || !currentVolunteerRaw) return;
+      const refreshed = buildVolunteerFromDoc(
+        volunteerId,
+        currentVolunteerRaw,
+        volunteerGlobal
+      );
+      paintVolunteer(refreshed);
+    });
     void loadVolunteerActivity(volunteerId);
     return;
   }
@@ -686,16 +1014,23 @@ async function loadVolunteer() {
     currentVolunteerRaw = cached.record.raw || null;
     volunteerGlobal = cached.record.global || null;
     paintVolunteer(savedView);
-    void loadPlatformConfig();
+    void loadPlatformConfig().then(() => {
+      if (volunteerEditing || !currentVolunteerRaw) return;
+      paintVolunteer(
+        buildVolunteerFromDoc(volunteerId, currentVolunteerRaw, volunteerGlobal)
+      );
+    });
     void loadVolunteerActivity(volunteerId);
     return;
   }
 
   setStatus("Loading volunteer…");
-  void loadPlatformConfig();
 
   try {
-    const snap = await getDoc(doc(db, "users", volunteerId));
+    const [, snap] = await Promise.all([
+      loadPlatformConfig(),
+      getDoc(doc(db, "users", volunteerId)),
+    ]);
     if (!snap.exists()) {
       setStatus("Volunteer not found.", true);
       return;
@@ -708,7 +1043,7 @@ async function loadVolunteer() {
     paintVolunteer(volunteer);
     void loadVolunteerActivity(volunteerId);
 
-    // Refine activity totals in the background (user-scoped reads only).
+    // Refine activity totals / badges in the background (user-scoped reads only).
     try {
       const global = await computeGlobalVolunteerStats(volunteerId);
       volunteerGlobal = global;
@@ -716,7 +1051,9 @@ async function loadVolunteer() {
       if (
         !volunteerEditing &&
         (refined.missionsJoined !== volunteer.missionsJoined ||
-          refined.hoursVolunteered !== volunteer.hoursVolunteered)
+          refined.hoursVolunteered !== volunteer.hoursVolunteered ||
+          refined.badgeCount !== volunteer.badgeCount ||
+          refined.level !== volunteer.level)
       ) {
         paintVolunteer(refined);
       }

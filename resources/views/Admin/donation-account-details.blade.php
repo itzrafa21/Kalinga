@@ -10,6 +10,7 @@
   @vite(['resources/css/app.css', 'resources/js/admin-donation-account-details.js'])
   @include('partials.admin-topbar-styles')
   @include('partials.page-back-styles')
+  @include('partials.admin-detail-actions-styles')
   <style>
     * { box-sizing: border-box; }
     body {
@@ -66,11 +67,6 @@
     .org-page__body[hidden],
     .org-page__footer[hidden] { display: none !important; }
     .org-page__body { overflow-y: auto; flex: 1; min-height: 0; background: #f8faf9; padding: 1.25rem 1.5rem; }
-    .org-page__footer {
-      border-top: 1px solid #e5e7eb; padding: 1rem 1.5rem;
-      display: flex; gap: 0.75rem; justify-content: flex-end; flex-wrap: wrap;
-      background: #fff; flex-shrink: 0;
-    }
     .org-detail-toolbar { padding: 0.85rem 1.5rem 0; background: #fff; }
     .account-card {
       background: #fff; border: 1px solid #d8e8df; border-radius: 14px;
@@ -94,14 +90,6 @@
     .org-status-badge.verified { background: #16a34a; }
     .org-status-badge.rejected { background: #dc2626; }
     .org-status-badge.registered { background: #6c757d; }
-    .org-action {
-      border-radius: 8px; padding: 0.65rem 1.15rem; font-weight: 600; font-size: 14px;
-      cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; gap: 0.4rem;
-      border: 1px solid transparent;
-    }
-    .org-action--verify { background: #16a34a; color: #fff; }
-    .org-action--reject { background: #fff; color: #dc2626; border-color: #fca5a5; }
-    .org-action:disabled { opacity: 0.6; cursor: not-allowed; }
     .proof-btn {
       display: inline-flex; align-items: center; gap: 0.35rem;
       background: none; border: none; color: #166534; font-weight: 650;

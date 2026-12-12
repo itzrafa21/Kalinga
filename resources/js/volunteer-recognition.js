@@ -12,6 +12,7 @@ import {
     loadPlatformConfig,
     resolveMissionPoints,
     getLevelForPoints,
+    getLevels,
     evaluateBadgeUnlocks,
     computeMissionPointsPayload,
 } from "./platform-config.js";
@@ -172,4 +173,65 @@ export async function awardMissionPoints(orgId, missionId, mission) {
     } catch {
         /* submission may not exist */
     }
+}
+
+/**
+ * Recalculate volunteerLevel (and badges) for users from the current levels ladder.
+ * Call after Rules & Rewards levels are saved so custom bands apply immediately.
+ * @returns {Promise<number>} number of user docs updated
+ */
+export async function recalculateVolunteerLevelsFromConfig(levels = null) {
+    const list = Array.isArray(levels) && levels.length ? levels : null;
+    if (!list) {
+        await loadPlatformConfig(true);
+    }
+    const ladder = list || getLevels();
+    if (!ladder.length) return 0;
+
+    const snap = await getDocs(collection(db, "users"));
+    let updated = 0;
+
+    for (const d of snap.docs) {
+        const data = d.data() || {};
+        const hasVolunteerSignal =
+            data.totalPoints != null ||
+            data.volunteerLevel ||
+            data.missionsCompleted != null ||
+            data.applicationCount != null ||
+            Array.isArray(data.badges);
+        if (!hasVolunteerSignal) continue;
+
+        const totalPoints = Number(data.totalPoints) || 0;
+        const level = getLevelForPoints(totalPoints, ladder);
+        const nextName = level.name || "";
+        const badges = evaluateBadgeUnlocks({
+            ...data,
+            totalPoints,
+            missionsCompleted:
+                Number(data.missionsCompleted) ||
+                Number(data.applicationCount) ||
+                0,
+            totalVolunteerHours:
+                Number(data.totalVolunteerHours ?? data.hoursVolunteered) || 0,
+            volunteerLevel: nextName,
+        });
+
+        const prevBadges = Array.isArray(data.badges) ? data.badges : [];
+        const badgesUnchanged =
+            prevBadges.length === badges.length &&
+            prevBadges.every((b, i) => String(b) === String(badges[i]));
+
+        if (String(data.volunteerLevel || "") === nextName && badgesUnchanged) {
+            continue;
+        }
+
+        await updateDoc(d.ref, {
+            volunteerLevel: nextName,
+            badges,
+            updatedAt: serverTimestamp(),
+        });
+        updated += 1;
+    }
+
+    return updated;
 }

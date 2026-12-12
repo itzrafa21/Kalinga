@@ -12,18 +12,30 @@ function emptyConfig() {
         durationMultipliers: [],
         levels: [],
         badges: [],
+        specialBadges: [],
     };
 }
 
 function normalizeConfig(data = {}) {
+    const levels = Array.isArray(data.levels) ? data.levels : [];
+    const badges = Array.isArray(data.badges) ? data.badges : [];
+    let specialBadges = Array.isArray(data.specialBadges)
+        ? data.specialBadges
+        : [];
+    if (!specialBadges.length && badges.length) {
+        specialBadges = badges.filter(
+            (b) => String(b?.type || "").toLowerCase() === "special"
+        );
+    }
     return {
         ...data,
         missionTypes: Array.isArray(data.missionTypes) ? data.missionTypes : [],
         durationMultipliers: Array.isArray(data.durationMultipliers)
             ? data.durationMultipliers
             : [],
-        levels: Array.isArray(data.levels) ? data.levels : [],
-        badges: Array.isArray(data.badges) ? data.badges : [],
+        levels,
+        badges,
+        specialBadges,
     };
 }
 
@@ -298,13 +310,145 @@ export function getLevelForPoints(totalPoints, levels = null) {
     return { id: "", name: "", color: "#94a3b8", imageUrl: "" };
 }
 
-/** Resolve level label + color from Rules & Rewards config. */
+/**
+ * Validate volunteer level bands before save.
+ * Requires unique ids/names, non-negative mins, valid maxes, no overlaps,
+ * and contiguous bands (next.min === prev.max + 1 when max is finite).
+ */
+/**
+ * Sort by min and fill each finite max as next.min - 1 so bands stay contiguous.
+ * The top level keeps an open max (null) unless a valid max was already set above min.
+ */
+export function normalizeVolunteerLevelBands(levels = []) {
+    const list = (Array.isArray(levels) ? levels : [])
+        .map((lv) => {
+            const min = Number(lv?.min);
+            const maxRaw = lv?.max;
+            const maxNum =
+                maxRaw == null || maxRaw === "" ? null : Number(maxRaw);
+            return {
+                ...lv,
+                min: Number.isFinite(min) ? min : 0,
+                max: Number.isFinite(maxNum) ? maxNum : null,
+            };
+        })
+        .sort((a, b) => a.min - b.min || String(a.name || "").localeCompare(String(b.name || "")));
+
+    return list.map((lv, i) => {
+        if (i >= list.length - 1) {
+            if (lv.max != null && lv.max < lv.min) {
+                return { ...lv, max: null };
+            }
+            return { ...lv, max: lv.max };
+        }
+        const nextMin = list[i + 1].min;
+        const max = Math.max(lv.min, nextMin - 1);
+        return { ...lv, max };
+    });
+}
+
+export function validateVolunteerLevels(levels = []) {
+    const list = normalizeVolunteerLevelBands(levels);
+    const errors = [];
+    if (!list.length) {
+        return { ok: true, errors: [], levels: list };
+    }
+
+    const ids = new Set();
+    const names = new Set();
+
+    for (const lv of list) {
+        const id = String(lv?.id || "").trim();
+        const name = String(lv?.name || "").trim();
+        const min = Number(lv?.min);
+        const maxRaw = lv?.max;
+        const max =
+            maxRaw == null || maxRaw === "" ? null : Number(maxRaw);
+
+        if (!id) errors.push("Each level needs an id.");
+        if (!name) errors.push("Each level needs a name.");
+        if (id) {
+            const key = id.toLowerCase();
+            if (ids.has(key)) errors.push(`Duplicate level id: ${id}`);
+            ids.add(key);
+        }
+        if (name) {
+            const key = name.toLowerCase();
+            if (names.has(key)) errors.push(`Duplicate level name: ${name}`);
+            names.add(key);
+        }
+        if (!Number.isFinite(min) || min < 0) {
+            errors.push(`Invalid min points for "${name || id || "level"}".`);
+        }
+        if (max != null && (!Number.isFinite(max) || max < min)) {
+            errors.push(
+                `Invalid max points for "${name || id || "level"}" (must be ≥ min).`
+            );
+        }
+    }
+
+    for (let i = 0; i < list.length; i++) {
+        const cur = list[i];
+        const curName = cur.name || cur.id || `level ${i + 1}`;
+        const curMin = Number(cur.min) || 0;
+        const curMax =
+            cur.max == null || cur.max === "" ? Infinity : Number(cur.max);
+
+        if (i < list.length - 1) {
+            const next = list[i + 1];
+            const nextName = next.name || next.id || `level ${i + 2}`;
+            const nextMin = Number(next.min) || 0;
+            if (nextMin === curMin) {
+                errors.push(
+                    `Duplicate starting points for "${curName}" and "${nextName}".`
+                );
+            } else if (nextMin <= curMin) {
+                errors.push(
+                    `Level "${nextName}" must start after "${curName}".`
+                );
+            } else if (Number.isFinite(curMax) && nextMin !== curMax + 1) {
+                // normalizeVolunteerLevelBands should have fixed this; keep as safety net
+                errors.push(
+                    `Point ranges for "${curName}" and "${nextName}" are not contiguous.`
+                );
+            }
+        }
+
+        for (let j = i + 1; j < list.length; j++) {
+            const other = list[j];
+            const otherName = other.name || other.id || `level ${j + 1}`;
+            const oMin = Number(other.min) || 0;
+            const oMax =
+                other.max == null || other.max === ""
+                    ? Infinity
+                    : Number(other.max);
+            if (curMin <= oMax && oMin <= curMax) {
+                errors.push(
+                    `Overlapping point ranges: "${curName}" and "${otherName}".`
+                );
+            }
+        }
+    }
+
+    const unique = [...new Set(errors)];
+    return { ok: unique.length === 0, errors: unique, levels: list };
+}
+
+/**
+ * Resolve level label + color from Rules & Rewards config.
+ * Points-first: totalPoints maps to the live ladder; levelName is only a fallback.
+ */
 export function resolveVolunteerLevel({
     totalPoints = 0,
     levelName = "",
     levels = null,
 } = {}) {
     const list = levels || cachedConfig?.levels || [];
+    const fromPoints = getLevelForPoints(totalPoints, list);
+    if (fromPoints.name) {
+        return fromPoints;
+    }
+
     const needle = String(levelName || "").trim().toLowerCase();
     if (needle) {
         const match = list.find((lv) => {
@@ -317,37 +461,145 @@ export function resolveVolunteerLevel({
                 id: match.id,
                 name: match.name || match.id || levelName,
                 color: normalizeLevelColor(match.color),
+                imageUrl: match.imageUrl || "",
             };
         }
+        return { id: "", name: levelName, color: "#94a3b8", imageUrl: "" };
     }
-    const fromPoints = getLevelForPoints(totalPoints, list);
-    if (levelName && !fromPoints.name) {
-        return { id: "", name: levelName, color: "#94a3b8" };
-    }
-    if (levelName) {
-        // Keep the stored label, but use points-based color when name isn't configured.
-        return {
-            ...fromPoints,
-            name: levelName,
-            color: normalizeLevelColor(fromPoints.color),
-        };
-    }
+
     return fromPoints;
 }
 
-export function evaluateBadgeUnlocks(userStats, badges = null) {
-    // Prefer levels (single recognition source); fall back to stored badges.
+export function getSpecialBadges() {
+    if (Array.isArray(cachedConfig?.specialBadges) && cachedConfig.specialBadges.length) {
+        return cachedConfig.specialBadges.slice();
+    }
+    return (cachedConfig?.badges || []).filter(
+        (b) => String(b?.type || "").toLowerCase() === "special"
+    );
+}
+
+/** Level badges + special achievement badges from Rules & Rewards. */
+export function getRecognitionBadges() {
     const levels = Array.isArray(cachedConfig?.levels) ? cachedConfig.levels : [];
-    const list =
-        badges ||
-        (levels.length
-            ? levels.map((lv) => ({
-                  id: lv.id,
-                  name: lv.name,
-                  requiredPoints: Number(lv.min) || 0,
-                  active: true,
-              }))
-            : cachedConfig?.badges || []);
+    const levelBadges = levels.map((lv) => ({
+        id: lv.id,
+        name: lv.name,
+        description: lv.description || `Reach ${lv.name}`,
+        type: "Level up",
+        requiredPoints: Number(lv.min) || 0,
+        color: lv.color || "#94a3b8",
+        imageUrl: lv.imageUrl || "",
+        active: true,
+    }));
+    const special = getSpecialBadges().map((b) => ({
+        ...b,
+        type: "special",
+        active: b.active !== false,
+    }));
+    const seen = new Set();
+    const out = [];
+    [...levelBadges, ...special].forEach((badge) => {
+        const id = String(badge.id || badge.name || "").trim();
+        if (!id || seen.has(id)) return;
+        seen.add(id);
+        out.push(badge);
+    });
+    return out;
+}
+
+function specialBadgeUnlocked(badge, userStats, alreadyHas) {
+    const trigger = String(badge.triggerType || "").toLowerCase();
+    const requiredValue = Number(badge.requiredValue);
+    const missionsCompleted = Number(
+        userStats?.missionsCompleted ?? userStats?.missionsJoined
+    ) || 0;
+    const hours =
+        Number(
+            userStats?.totalVolunteerHours ??
+                userStats?.hoursVolunteered ??
+                userStats?.totalHours
+        ) || 0;
+    const totalPoints = Number(userStats?.totalPoints) || 0;
+    const attendanceRate = Number(userStats?.attendanceRate);
+    const consecutive = Number(userStats?.consecutiveMissions);
+    const earlyCheckins = Number(userStats?.earlyCheckins);
+    const orgCount = Number(userStats?.differentOrganizations);
+
+    if (trigger === "manual_recognition" || trigger === "leaderboard_ranking") {
+        return alreadyHas;
+    }
+    if (trigger === "completed_missions") {
+        return Number.isFinite(requiredValue) && missionsCompleted >= requiredValue;
+    }
+    if (trigger === "volunteer_service_hours") {
+        return Number.isFinite(requiredValue) && hours >= requiredValue;
+    }
+    if (trigger === "attendance_rate") {
+        return (
+            Number.isFinite(requiredValue) &&
+            Number.isFinite(attendanceRate) &&
+            attendanceRate >= requiredValue
+        );
+    }
+    if (trigger === "consecutive_missions") {
+        return (
+            Number.isFinite(requiredValue) &&
+            Number.isFinite(consecutive) &&
+            consecutive >= requiredValue
+        );
+    }
+    if (trigger === "early_checkins") {
+        return (
+            Number.isFinite(requiredValue) &&
+            Number.isFinite(earlyCheckins) &&
+            earlyCheckins >= requiredValue
+        );
+    }
+    if (trigger === "different_organizations") {
+        return (
+            Number.isFinite(requiredValue) &&
+            Number.isFinite(orgCount) &&
+            orgCount >= requiredValue
+        );
+    }
+    if (trigger === "mission_category") {
+        const category = String(badge.missionCategory || "").trim().toLowerCase();
+        const byCategory = userStats?.missionsByCategory || {};
+        const count = Number(
+            byCategory[category] ??
+                byCategory[badge.missionCategory] ??
+                userStats?.categoryMissionCount
+        );
+        return Number.isFinite(requiredValue) && Number.isFinite(count) && count >= requiredValue;
+    }
+
+    const requiredPoints = Number(badge.requiredPoints ?? badge.min);
+    if (Number.isFinite(requiredPoints)) {
+        return totalPoints >= requiredPoints;
+    }
+    return alreadyHas;
+}
+
+export function evaluateBadgeUnlocks(userStats, badges = null) {
+    const levels = Array.isArray(cachedConfig?.levels) ? cachedConfig.levels : [];
+    const recognition = getRecognitionBadges();
+    const provided = Array.isArray(badges) ? badges : null;
+    const list = provided
+        ? (() => {
+              const seen = new Set(
+                  provided.map((b) => String(b.id || b.name || "").trim()).filter(Boolean)
+              );
+              const merged = provided.slice();
+              recognition.forEach((badge) => {
+                  const id = String(badge.id || badge.name || "").trim();
+                  if (!id || seen.has(id)) return;
+                  seen.add(id);
+                  merged.push(badge);
+              });
+              return merged;
+          })()
+        : recognition;
 
     const existing = new Set(
         (Array.isArray(userStats?.badges) ? userStats.badges : []).map((b) =>
@@ -369,9 +621,13 @@ export function evaluateBadgeUnlocks(userStats, badges = null) {
         const id = badge.id || badge.name;
         const type = (badge.type || "").toLowerCase();
         const name = (badge.name || "").toLowerCase();
-        const requiredPoints = Number(
-            badge.requiredPoints ?? badge.min
-        );
+        const alreadyHas = existing.has(id) || existing.has(badge.name);
+        const requiredPoints = Number(badge.requiredPoints ?? badge.min);
+
+        if (type === "special") {
+            if (specialBadgeUnlocked(badge, userStats, alreadyHas)) add(id);
+            return;
+        }
 
         if (Number.isFinite(requiredPoints) && totalPoints >= requiredPoints) {
             add(id);
@@ -388,6 +644,52 @@ export function evaluateBadgeUnlocks(userStats, badges = null) {
     });
 
     return unlocked;
+}
+
+/** Map unlocked badge ids to display cards (level + special). */
+export function resolveUnlockedBadges(userStats = {}) {
+    const unlockedIds = evaluateBadgeUnlocks(userStats);
+    const catalog = getRecognitionBadges();
+    const byId = new Map();
+    catalog.forEach((badge) => {
+        const id = String(badge.id || "").trim();
+        const name = String(badge.name || "").trim();
+        if (id) byId.set(id, badge);
+        if (name) byId.set(name, badge);
+    });
+
+    return unlockedIds
+        .map((raw) => {
+            const key = String(raw || "").trim();
+            if (!key) return null;
+            const badge = byId.get(key);
+            if (badge) {
+                return {
+                    id: badge.id || key,
+                    name: badge.name || key,
+                    description: badge.description || "",
+                    type:
+                        String(badge.type || "").toLowerCase() === "special"
+                            ? "special"
+                            : "level",
+                    rarity: badge.rarity || "",
+                    color: badge.color || "#94a3b8",
+                    imageUrl: badge.imageUrl || "",
+                    triggerType: badge.triggerType || "",
+                };
+            }
+            return {
+                id: key,
+                name: key,
+                description: "",
+                type: "level",
+                rarity: "",
+                color: "#94a3b8",
+                imageUrl: "",
+                triggerType: "",
+            };
+        })
+        .filter(Boolean);
 }
 
 export function populateMissionTypeSelect(selectEl, options = {}) {

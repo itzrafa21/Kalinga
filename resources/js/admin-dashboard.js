@@ -2068,7 +2068,6 @@ async function createVolunteerRow(userId, data, globalStats = null) {
 
     const levelMeta = resolveVolunteerLevel({
         totalPoints,
-        levelName: data.volunteerLevel || "",
     });
     const level = levelMeta.name || "—";
     const levelColor = levelMeta.color || "#94a3b8";
@@ -2213,6 +2212,7 @@ async function loadVolunteersData({ force = false } = {}) {
 
     const cached = readAdminCache(ADMIN_CACHE_KEYS.VOLUNTEERS);
     const hasCachedRows = Array.isArray(cached?.payload);
+    const cacheFresh = hasCachedRows && isAdminCacheFresh(ADMIN_CACHE_KEYS.VOLUNTEERS);
 
     if (!force && hasCachedRows) {
         allAdminVolunteers = cached.payload;
@@ -2223,7 +2223,9 @@ async function loadVolunteersData({ force = false } = {}) {
         }
         // Refine level badge colors after paint.
         void loadPlatformConfig().then(() => filterVolunteers());
-        return;
+        // Keep showing cache, but refresh in the background when stale.
+        if (cacheFresh) return;
+        force = true;
     }
 
     if (volunteersRefreshInFlight) {

@@ -1424,7 +1424,7 @@
         }
         paint("organizationsTableBody", "organizations");
         paint("missionsTableBody", "missions");
-        paint("volunteersTableBody", "volunteers-v3");
+        paint("volunteersTableBody", "volunteers-v4");
         paint("campaignsTableBody", "campaigns");
       })();
     </script>
