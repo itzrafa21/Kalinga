@@ -130,10 +130,11 @@
       margin-bottom: 1.15rem;
     }
     .stat-card {
+      position: relative;
       background: #fff;
       border: 1px solid #e5e7eb;
       border-radius: 14px;
-      padding: 1.05rem 1.15rem;
+      padding: 1.05rem 1.15rem 2.1rem;
     }
     .stat-card .label {
       margin: 0;
@@ -142,31 +143,44 @@
       font-weight: 500;
     }
     .stat-card .value {
-      margin: 0.45rem 0 0.2rem;
+      margin: 0.45rem 0 0;
       font-size: 20px;
       font-weight: 500;
       color: #111827;
       letter-spacing: -0.02em;
     }
     .stat-card .hint {
+      position: absolute;
+      right: 1.15rem;
+      bottom: 0.85rem;
       margin: 0;
       color: #9ca3af;
       font-size: 0.82rem;
+      line-height: 1.2;
+      text-align: right;
     }
 
     .campaigns-panel {
-      background: #fff;
-      border: 1px solid #e5e7eb;
-      border-radius: 14px;
-      padding: 1.15rem 1.2rem 1.25rem;
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      padding: 0;
+      box-shadow: none;
     }
     .campaigns-panel__head {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      justify-content: space-between;
+      justify-content: flex-end;
       gap: 0.75rem;
       margin-bottom: 0.85rem;
+    }
+    .campaigns-panel__tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.65rem;
+      margin-left: auto;
     }
     .filter-pills {
       display: inline-flex;
@@ -174,6 +188,7 @@
       border-radius: 999px;
       padding: 0.2rem;
       gap: 0.15rem;
+      flex: 0 0 auto;
     }
     .filter-pills button {
       border: none;
@@ -191,16 +206,19 @@
       color: #fff;
     }
     .campaigns-search {
-      min-width: min(100%, 220px);
-      flex: 1 1 220px;
-      max-width: 320px;
-      padding: 0.5rem 0.75rem;
+      width: 260px;
+      min-width: 200px;
+      max-width: 100%;
+      flex: 0 0 auto;
+      height: 36px;
+      padding: 0 0.75rem;
       border: 1px solid #d1d5db;
       border-radius: 8px;
       font-size: 0.9rem;
       font-family: inherit;
       background: #fff;
       color: #111827;
+      box-sizing: border-box;
     }
     .campaigns-search:focus {
       outline: none;
@@ -441,17 +459,19 @@
 
       <section class="campaigns-panel">
         <div class="campaigns-panel__head">
-          <input
-            type="search"
-            id="donationCampaignSearch"
-            class="campaigns-search"
-            placeholder="Search campaigns…"
-            aria-label="Search campaigns"
-          >
-          <div class="filter-pills" role="tablist" aria-label="Campaign filters">
-            <button type="button" class="active" data-campaign-filter="all">All</button>
-            <button type="button" data-campaign-filter="published">Published</button>
-            <button type="button" data-campaign-filter="drafts">Drafts</button>
+          <div class="campaigns-panel__tools">
+            <input
+              type="search"
+              id="donationCampaignSearch"
+              class="campaigns-search"
+              placeholder="Search campaigns…"
+              aria-label="Search campaigns"
+            >
+            <div class="filter-pills" role="tablist" aria-label="Campaign filters">
+              <button type="button" class="active" data-campaign-filter="all">All</button>
+              <button type="button" data-campaign-filter="published">Published</button>
+              <button type="button" data-campaign-filter="drafts">Drafts</button>
+            </div>
           </div>
         </div>
 

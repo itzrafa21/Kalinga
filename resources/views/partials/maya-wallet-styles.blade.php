@@ -8,8 +8,10 @@
     box-shadow: 0 2px 12px rgba(56, 107, 87, 0.08);
     margin-bottom: 1.15rem;
   }
-  .maya-wallet-card:has(.maya-wallet-manage-btn) {
-    padding-bottom: 3rem;
+  .maya-wallet-card:has(.maya-wallet-manage-btn),
+  .maya-wallet-card:has(.maya-wallet-link-btn),
+  .maya-wallet-card:has(.btn-primary) {
+    padding-bottom: 3.5rem;
   }
   .maya-wallet-card__row {
     display: flex;
@@ -55,27 +57,33 @@
   .maya-wallet-badge--verified { background: #dcfce7; color: #166534; }
   .maya-wallet-badge--rejected { background: #fee2e2; color: #991b1b; }
   .maya-wallet-card__help {
-    margin: 0.85rem 0 0.9rem;
+    margin: 0.85rem 0 0;
     color: #4b5563;
     font-size: 0.92rem;
     line-height: 1.45;
   }
   .maya-wallet-card .btn-primary,
   .maya-wallet-link-btn {
+    position: absolute;
+    right: 1rem;
+    bottom: 0.85rem;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.4rem;
-    width: 100%;
+    width: auto;
+    margin: 0;
     border: none;
     border-radius: 10px;
-    padding: 0.75rem 1.1rem;
-    font-weight: 700;
-    font-size: 0.95rem;
+    padding: 0.7rem 1.05rem;
+    font-weight: 650;
+    font-size: 0.92rem;
     font-family: inherit;
     cursor: pointer;
     background: #166534;
     color: #fff;
+    line-height: 1.2;
+    white-space: nowrap;
   }
   .maya-wallet-manage-btn {
     position: absolute;

@@ -96,7 +96,6 @@ html[data-theme="dark"] body.org-app .empty-card,
 html[data-theme="dark"] body.org-app .filter-card,
 html[data-theme="dark"] body.org-app .share-cta,
 html[data-theme="dark"] body.org-app .campaigns-card,
-html[data-theme="dark"] body.org-app .campaigns-panel,
 html[data-theme="dark"] body.org-app .summary-card,
 html[data-theme="dark"] body.org-app .hero-card,
 html[data-theme="dark"] body.org-app .form-card,
@@ -125,6 +124,12 @@ html[data-theme="dark"] body.org-app .form-side .card {
   border-color: #334155 !important;
   color: #e2e8f0 !important;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28) !important;
+}
+
+html[data-theme="dark"] body.org-app .campaigns-panel {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
 }
 
 html[data-theme="dark"] body.org-app .stat,
