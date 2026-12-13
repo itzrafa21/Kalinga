@@ -16,7 +16,7 @@
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      background: #f5f6f8;
+      background: #effff4;
       height: 100vh;
       color: #111;
     }
@@ -52,14 +52,14 @@
       padding: 0; font-family: inherit;
     }
     .main {
-      flex: 1; overflow: hidden; background: #f5f6f8;
+      flex: 1; overflow: hidden; background: #effff4;
       display: flex; flex-direction: column; min-width: 0;
     }
     .content {
-      padding: 0; flex: 1; min-height: 0; display: flex; background: #fff;
+      padding: 0; flex: 1; min-height: 0; display: flex; background: #effff4;
     }
     .org-page {
-      background: #fff; display: flex; flex-direction: column;
+      background: #effff4; display: flex; flex-direction: column;
       flex: 1; min-height: 0; width: 100%; height: 100%;
     }
     .org-page__status { padding: 2rem 1.5rem; color: #64748b; }
@@ -67,8 +67,8 @@
     .org-page__status[hidden],
     .org-page__body[hidden],
     .org-page__footer[hidden] { display: none !important; }
-    .org-page__body { overflow-y: auto; flex: 1; min-height: 0; background: #f8faf9; padding: 1.25rem 1.5rem; }
-    .org-detail-toolbar { padding: 0.85rem 1.5rem 0; background: #fff; }
+    .org-page__body { overflow-y: auto; flex: 1; min-height: 0; background: #effff4; padding: 1.25rem 1.5rem; }
+    .org-detail-toolbar { padding: 0.85rem 1.5rem 0; background: #effff4; }
     .account-card {
       background: #fff; border: 1px solid #d8e8df; border-radius: 14px;
       padding: 1.25rem 1.35rem; box-shadow: 0 2px 12px rgba(56, 107, 87, 0.08);

@@ -16,7 +16,7 @@
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      background: #f5f6f8;
+      background: #effff4;
       height: 100vh;
       color: #111;
     }
@@ -54,7 +54,7 @@
     }
     .logout-btn:hover { color: #dc2626; }
     .main {
-      flex: 1; overflow: hidden; background: #f5f6f8;
+      flex: 1; overflow: hidden; background: #effff4;
       display: flex; flex-direction: column; min-width: 0;
     }
     .content {
@@ -62,10 +62,10 @@
       flex: 1;
       min-height: 0;
       display: flex;
-      background: #fff;
+      background: #effff4;
     }
     .org-page {
-      background: #fff;
+      background: #effff4;
       border: none;
       border-radius: 0;
       overflow: hidden;
@@ -97,7 +97,7 @@
     .org-page__footer[hidden] { display: none !important; }
     .org-page__status { padding: 2rem 1.5rem; color: #64748b; }
     .org-page__status.is-error { color: #b91c1c; }
-    .org-page__body { overflow-y: auto; flex: 1; min-height: 0; background: #f8faf9; }
+    .org-page__body { overflow-y: auto; flex: 1; min-height: 0; background: #effff4; }
     .org-fields {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -786,7 +786,7 @@
             <a class="page-back" href="/admin/dashboard#missions"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
           </div>
         </div>
-        <div class="org-page__status" id="missionPageStatus">Loading mission…</div>
+        <div class="org-page__status" id="missionPageStatus" hidden></div>
         <div class="org-page__body" id="missionPageBody" hidden></div>
         <footer class="org-page__footer" id="missionPageFooter" hidden>
           <p class="org-page__updated" id="missionPageUpdated" hidden></p>

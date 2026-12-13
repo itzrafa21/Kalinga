@@ -24,7 +24,7 @@
       height: 100%;
       overflow: hidden;
       font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif;
-      background: #f3f4f6;
+      background: #effff4;
     }
     body.org-app { display: flex; }
     .org-main-content.main-content.profile-page {
@@ -34,7 +34,7 @@
       height: 100vh;
       min-height: 100vh;
       padding: 65px 0 0;
-      background: #f3f4f6;
+      background: #effff4;
       display: flex;
       flex-direction: column;
       overflow: hidden;

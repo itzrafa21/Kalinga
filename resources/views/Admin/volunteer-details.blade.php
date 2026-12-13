@@ -16,7 +16,7 @@
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      background: #f5f6f8;
+      background: #effff4;
       height: 100vh;
       color: #111;
     }
@@ -54,7 +54,7 @@
     }
     .logout-btn:hover { color: #dc2626; }
     .main {
-      flex: 1; overflow: hidden; background: #f5f6f8;
+      flex: 1; overflow: hidden; background: #effff4;
       display: flex; flex-direction: column; min-width: 0;
     }
     .content {
@@ -62,10 +62,10 @@
       flex: 1;
       min-height: 0;
       display: flex;
-      background: #fff;
+      background: #effff4;
     }
     .org-page {
-      background: #f5f6f8;
+      background: #effff4;
       border: none;
       border-radius: 0;
       overflow: hidden;
@@ -104,7 +104,7 @@
       overflow-y: auto;
       flex: 1;
       min-height: 0;
-      background: #f5f6f8;
+      background: #effff4;
     }
     .vol-overview {
       display: flex;

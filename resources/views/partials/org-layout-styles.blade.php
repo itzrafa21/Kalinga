@@ -4,7 +4,7 @@
   body.org-app {
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     margin: 0;
-    background: #f0f2f5;
+    background: #effff4;
     color: #333;
   }
   .org-sidebar {
@@ -173,11 +173,12 @@
   .org-topbar-theme-btn .org-theme-icon-sun {
     color: #ca8a04;
   }
-  .org-main-content {
+  .org-main-content,
+  .org-main-content.main-content {
     margin-left: 210px;
     padding: calc(65px + 1.5rem) 2rem 2rem;
     min-height: 100vh;
-    background:#effff4;
+    background: #effff4;
     color: #1f2937;
   }
   @media (max-width: 768px) {
@@ -186,7 +187,8 @@
       transition: transform 0.25s ease;
     }
     .org-sidebar.open { transform: translateX(0); }
-    .org-main-content { margin-left: 0; }
+    .org-main-content,
+    .org-main-content.main-content { margin-left: 0; }
     .org-topbar { left: 0; }
   }
   .org-logout-modal-overlay {
