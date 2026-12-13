@@ -654,7 +654,7 @@
         <div class="page-back-slot">
           <a class="page-back" href="/admin/dashboard#volunteers"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
         </div>
-        <div class="org-page__status" id="volunteerPageStatus">Loading volunteer…</div>
+        <div class="org-page__status" id="volunteerPageStatus" hidden></div>
         <div class="org-page__body" id="volunteerPageBody" hidden></div>
         <footer class="org-page__footer" id="volunteerPageFooter" hidden>
           <p class="org-page__updated" id="volunteerPageUpdated" hidden></p>

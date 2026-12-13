@@ -2144,10 +2144,9 @@ async function createVolunteerRow(userId, data, globalStats = null) {
         globalStats || (await computeGlobalVolunteerStats(userId));
 
     const missionsJoined = Math.max(
-        Number(data.missionsCompleted) || 0,
+        Number(data.missionsCompleted ?? data.missionsJoined) || 0,
         stored.missionsCompleted,
-        global.missionsCompleted,
-        Number(data.applicationCount) || 0
+        global.missionsCompleted
     );
     const hoursVolunteered = Math.max(
         Number(data.totalVolunteerHours ?? data.hoursVolunteered) || 0,

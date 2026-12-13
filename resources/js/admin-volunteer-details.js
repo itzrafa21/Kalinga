@@ -818,10 +818,9 @@ function buildVolunteerFromDoc(userId, data, global = null) {
   const globalHours = Number(global?.totalHours) || 0;
 
   const missionsJoined = Math.max(
-    Number(data.missionsCompleted) || 0,
+    Number(data.missionsCompleted ?? data.missionsJoined) || 0,
     stored.missionsCompleted,
-    globalMissions,
-    Number(data.applicationCount) || 0
+    globalMissions
   );
   const hoursVolunteered = Math.max(
     Number(data.totalVolunteerHours ?? data.hoursVolunteered) || 0,
@@ -1205,10 +1204,16 @@ async function loadVolunteer() {
 
   clearLegacyVolunteerDetailCache();
 
-  // Hide any hydrated cache markup so missions/hours don't flash stale then update.
   const bodyEl = document.getElementById("volunteerPageBody");
+  const statusEl = document.getElementById("volunteerPageStatus");
+  const footerEl = document.getElementById("volunteerPageFooter");
   if (bodyEl) bodyEl.hidden = true;
-  setStatus("Loading volunteer…");
+  if (footerEl) footerEl.hidden = true;
+  if (statusEl) {
+    statusEl.hidden = true;
+    statusEl.textContent = "";
+    statusEl.classList.remove("is-error");
+  }
 
   try {
     const cachedGlobal =
