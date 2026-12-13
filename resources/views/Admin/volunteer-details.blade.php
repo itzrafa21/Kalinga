@@ -386,7 +386,7 @@
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.95rem 1.25rem;
-      margin-top: 0.95rem;
+      margin-top: 0;
     }
     .vol-profile-field:nth-child(4),
     .vol-profile-field:nth-child(8) {
@@ -426,7 +426,7 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      justify-content: space-between;
+      justify-content: flex-end;
       gap: 0.75rem;
       margin-bottom: 0.85rem;
     }
@@ -475,6 +475,10 @@
       font-size: 0.85rem;
       text-align: left;
       vertical-align: middle;
+    }
+    .vol-activity-table th.vol-activity-num,
+    .vol-activity-table td.vol-activity-num {
+      text-align: center;
     }
     .vol-activity-table thead th {
       padding: 12px 14px;
@@ -683,7 +687,11 @@
           if (
             html.toLowerCase().indexOf("vol-hero-icons") === -1 ||
             html.toLowerCase().indexOf("vol-profile-card") === -1 ||
-            html.toLowerCase().indexOf("volunteer information") === -1 ||
+            html.toLowerCase().indexOf("vol-section-title") !== -1 ||
+            html.toLowerCase().indexOf(">type<") !== -1 ||
+            html.toLowerCase().indexOf(">amount<") !== -1 ||
+            html.toLowerCase().indexOf(">organization<") === -1 ||
+            html.toLowerCase().indexOf(">title<") === -1 ||
             !/<\s*th[^>]*>\s*points\s*<\s*\/\s*th>/i.test(html)
           ) {
             return;
