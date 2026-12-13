@@ -175,7 +175,7 @@
       height: 40px;
       border-radius: 50%;
       border: 2px solid #fff;
-      box-shadow: 0 0 0 1px #d8e8df, 0 2px 6px rgba(15, 23, 42, 0.08);
+      box-shadow: 0 0 0 1px #d8e8df, 0 2px 6px rgba(3, 226, 255, 0.91);
       background: #e2e8f0;
       display: inline-flex;
       align-items: center;
@@ -216,9 +216,9 @@
       width: 220px;
       padding: 0.85rem 0.9rem;
       border-radius: 12px;
-      background: #1f2937;
+      background: #14532d;
       color: #f8fafc;
-      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28);
+      box-shadow: 0 12px 28px rgba(20, 83, 45, 0.28);
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
@@ -233,7 +233,7 @@
       left: 50%;
       transform: translateX(-50%);
       border: 7px solid transparent;
-      border-bottom-color: #1f2937;
+      border-bottom-color: #14532d;
     }
     .vol-badge-icon:hover .vol-badge-tip,
     .vol-badge-icon:focus-within .vol-badge-tip {

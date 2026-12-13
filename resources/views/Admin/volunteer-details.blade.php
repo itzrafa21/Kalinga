@@ -281,9 +281,9 @@
       width: 220px;
       padding: 0.85rem 0.9rem;
       border-radius: 12px;
-      background: #1f2937;
+      background: #14532d;
       color: #f8fafc;
-      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28);
+      box-shadow: 0 12px 28px rgba(20, 83, 45, 0.28);
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
@@ -299,7 +299,7 @@
       left: 50%;
       transform: translateX(-50%);
       border: 7px solid transparent;
-      border-bottom-color: #1f2937;
+      border-bottom-color: #14532d;
       border-top-color: transparent;
     }
     .vol-badge-icon:hover .vol-badge-tip,
