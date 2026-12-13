@@ -22,6 +22,11 @@ import {
     uploadFileToCloudinary,
 } from "./cloudinary-upload.js";
 import { createOrgTablePagination } from "./org-table-behavior.js";
+import {
+    compareDateMs,
+    parseSortableDateMs,
+    wireDateSortHeader,
+} from "./table-date-sort.js";
 
 function escapeHtml(text) {
     return String(text ?? "")
@@ -35,6 +40,7 @@ function escapeHtml(text) {
  * @property {string} id
  * @property {string} reportId
  * @property {string} reportDisplayId
+ * @property {unknown} reportCreatedAt
  * @property {string} noticeId
  * @property {string} type
  * @property {string} message
@@ -68,6 +74,9 @@ let statusFilter = "all";
 
 /** @type {string} */
 let searchQuery = "";
+
+/** @type {"asc" | "desc"} */
+let dateSortDir = "desc";
 
 /** @type {ComplianceNotice | null} */
 let activeNotice = null;
@@ -304,6 +313,10 @@ function buildReportThreads(notices) {
             reportDisplayId:
                 messages.find((item) => item.reportDisplayId)?.reportDisplayId ||
                 focus.reportDisplayId,
+            reportCreatedAt:
+                messages.find((item) => item.reportCreatedAt)?.reportCreatedAt ||
+                focus.reportCreatedAt ||
+                null,
             targetName:
                 messages.find((item) => item.targetName)?.targetName || focus.targetName,
             createdAt: messages[0]?.createdAt || focus.createdAt,
@@ -421,14 +434,20 @@ function filteredNotices() {
             .join(" ")
             .toLowerCase();
         return hay.includes(q);
-    });
+    }).sort((a, b) =>
+        compareDateMs(
+            parseSortableDateMs(a.reportCreatedAt),
+            parseSortableDateMs(b.reportCreatedAt),
+            dateSortDir
+        )
+    );
 }
 
 async function loadNotices() {
     const tbody = document.getElementById("orgComplianceBody");
     if (!tbody || !orgId) return;
 
-    tbody.innerHTML = `<tr><td colspan="6"><div class="missions-empty"><i class="bi bi-arrow-repeat"></i><h4>Loading notices…</h4></div></td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7"><div class="missions-empty"><i class="bi bi-arrow-repeat"></i><h4>Loading notices…</h4></div></td></tr>`;
 
     try {
         const snap = await getDocs(
@@ -443,6 +462,7 @@ async function loadNotices() {
                 id: d.id,
                 reportId: String(data.reportId || ""),
                 reportDisplayId: String(data.reportDisplayId || ""),
+                reportCreatedAt: data.reportCreatedAt || null,
                 noticeId: String(data.noticeId || d.id),
                 type: String(data.type || "clarification"),
                 message: String(data.message || ""),
@@ -477,7 +497,7 @@ async function loadNotices() {
         console.error("[ERROR] Failed to load compliance notices:", err);
         allNotices = [];
         paintStats([]);
-        tbody.innerHTML = `<tr><td colspan="6"><div class="missions-empty">
+        tbody.innerHTML = `<tr><td colspan="7"><div class="missions-empty">
           <i class="bi bi-exclamation-circle"></i>
           <h4>Could not load notices</h4>
           <p>${escapeHtml(err?.message || "Something went wrong.")}</p>
@@ -547,6 +567,7 @@ async function enrichNoticesWithReportDecisions(notices) {
                 notice.decisionFindings || report.decisionFindings || ""
             ),
             adminDecisionAt: notice.adminDecisionAt || report.reviewedAt || null,
+            reportCreatedAt: notice.reportCreatedAt || report.createdAt || null,
         };
     });
 }
@@ -581,7 +602,7 @@ function renderTablePage(rows) {
             hasSearch || statusFilter !== "all"
                 ? "Try another search or clear the filter."
                 : "When Kalinga sends a compliance warning, it will appear here.";
-        tbody.innerHTML = `<tr><td colspan="6"><div class="missions-empty">
+        tbody.innerHTML = `<tr><td colspan="7"><div class="missions-empty">
           <i class="bi bi-inbox"></i>
           <h4>${escapeHtml(title)}</h4>
           <p>${escapeHtml(body)}</p>
@@ -595,10 +616,11 @@ function renderTablePage(rows) {
             const canRespond = canRespondToNotice(notice);
             const actionLabel = canRespond ? "Respond" : "View";
             return `<tr data-notice-id="${escapeHtml(notice.threadKey || notice.id)}">
+          <td class="col-date">${formatDeadlineCell(notice.reportCreatedAt)}</td>
           <td><span class="compliance-report-id">${escapeHtml(notice.reportDisplayId || notice.reportId || "—")}</span></td>
           <td><span class="compliance-type">${escapeHtml(typeLabel(notice.type))}</span></td>
           <td>${escapeHtml(notice.targetName || "—")}</td>
-          <td>${formatDeadlineCell(notice.deadlineAt)}</td>
+          <td class="col-date">${formatDeadlineCell(notice.deadlineAt)}</td>
           <td class="col-status">${statusPill(status)}</td>
           <td class="col-actions text-nowrap">
             <button type="button" class="btn btn-sm btn-outline-info js-open-notice" data-notice-id="${escapeHtml(notice.threadKey || notice.id)}" title="${escapeHtml(actionLabel)} notice">
@@ -620,10 +642,10 @@ function renderTablePage(rows) {
     });
 }
 
-function renderTable() {
+function renderTable({ keepPage = false } = {}) {
     ensurePagination();
-    tablePagination?.resetPage();
-    tablePagination?.paint();
+    if (!keepPage) tablePagination?.resetPage();
+    tablePagination?.paint({ keepPage });
 }
 
 /** @param {ComplianceNotice & {messages?: ComplianceNotice[], replyNotice?: ComplianceNotice | null}} notice */
@@ -665,6 +687,7 @@ function openNoticeModal(notice) {
 
     const rows = [
         ["Reported content", notice.targetName || "—"],
+        ["Date reported", formatDateTime(toDate(notice.reportCreatedAt))],
         ["Report type", notice.targetType === "campaign" ? "Campaign" : "Mission"],
         ["Notice type", typeLabel(notice.type)],
         [
@@ -881,6 +904,14 @@ async function submitResponse() {
 }
 
 function wireUi() {
+    wireDateSortHeader(document.getElementById("complianceDateSortHeader"), {
+        getDir: () => dateSortDir,
+        setDir: (dir) => {
+            dateSortDir = dir === "asc" ? "asc" : "desc";
+        },
+        onSort: () => renderTable({ keepPage: true }),
+    });
+
     document
         .getElementById("orgComplianceStatusFilter")
         ?.addEventListener("change", (e) => {

@@ -1256,6 +1256,7 @@ async function createNoticeAndSetUnderReview(notice) {
         await setDoc(doc(db, "organizations", row.orgId, "compliance_notices", noticeRef.id), {
             reportId: row.id,
             reportDisplayId: row.displayId,
+            reportCreatedAt: row.createdAt || null,
             noticeId: noticeRef.id,
             type: notice.type,
             message:

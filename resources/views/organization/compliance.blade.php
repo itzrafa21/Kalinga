@@ -107,11 +107,11 @@
     #complianceTable {
       width: 100%;
       border-collapse: collapse;
-      table-layout: fixed;
+      table-layout: auto;
     }
     #complianceTable th,
     #complianceTable td {
-      padding: 8px 10px;
+      padding: 12px 14px;
       font-size: 0.85rem;
       vertical-align: middle;
     }
@@ -129,6 +129,9 @@
       border-right: none;
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
+    #complianceTable .th-sort-btn:hover {
+      color: #ffffff;
+    }
     #complianceTable thead th:first-child { border-radius: 11px 0 0 0; }
     #complianceTable thead th:last-child { border-radius: 0 11px 0 0; }
     #complianceTable tbody td {
@@ -142,11 +145,19 @@
     }
     #complianceTable tbody tr:nth-child(even) td { background: #f6faf8; }
     #complianceTable tbody tr:hover td { background: #eef6f1; }
+    #complianceTable th.col-date,
+    #complianceTable td.col-date {
+      white-space: nowrap;
+      word-break: normal;
+      text-align: left;
+      vertical-align: middle;
+    }
     #complianceTable th.col-status,
     #complianceTable td.col-status,
     #complianceTable th.col-actions,
     #complianceTable td.col-actions {
       text-align: center;
+      white-space: nowrap;
     }
     #complianceTable td.col-actions { white-space: nowrap; }
     .compliance-report-id {
@@ -548,20 +559,17 @@
 
     <div class="table-wrap">
       <table id="complianceTable" aria-label="Compliance notices">
-        <colgroup>
-          <col style="width: 16%">
-          <col style="width: 14%">
-          <col style="width: 24%">
-          <col style="width: 16%">
-          <col style="width: 16%">
-          <col style="width: 14%">
-        </colgroup>
         <thead>
           <tr>
+            <th scope="col" class="col-date th-sortable" id="complianceDateSortHeader" aria-sort="descending">
+              <button type="button" class="th-sort-btn">
+                Date reported <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i>
+              </button>
+            </th>
             <th scope="col">Report</th>
             <th scope="col">Type</th>
             <th scope="col">Content</th>
-            <th scope="col">Deadline</th>
+            <th scope="col" class="col-date">Deadline</th>
             <th scope="col" class="col-status">Status</th>
             <th scope="col" class="col-actions">Actions</th>
           </tr>
