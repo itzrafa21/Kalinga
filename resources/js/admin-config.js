@@ -22,6 +22,8 @@ const CONFIG_DOC = ["platform_config", "settings"];
 let pendingLevelImageFile = null;
 /** @type {File|null} */
 let pendingBadgeImageFile = null;
+/** @type {"level"|"badge"} */
+let recognitionModalType = "level";
 
 document.addEventListener("DOMContentLoaded", () => {
     checkAdminAuth();
@@ -146,11 +148,8 @@ function checkAdminAuth() {
             window.location.href = "/admin/login";
             return;
         }
-        const email = user.email;
-        const top = document.getElementById("adminEmail");
         const side = document.getElementById("adminEmailSidebar");
-        if (top) top.textContent = email;
-        if (side) side.textContent = email;
+        if (side) side.textContent = user.email;
         loadConfigFromFirestore();
     });
 }
@@ -391,10 +390,6 @@ function applyMissionTypeFromForm() {
     return true;
 }
 
-window.addType = function () {
-    applyMissionTypeFromForm();
-};
-
 function getTypeRowBasePts(row) {
     const input = row.querySelector(".type-pts-in");
     if (input) return parseInt(input.value, 10) || 0;
@@ -409,10 +404,6 @@ function setTypePtsDisplay(row, pts) {
     const display = row.querySelector(".type-pts-display");
     if (display) display.textContent = String(pts);
 }
-
-window.toggleTypeEdit = function (key) {
-    window.openEditType(key);
-};
 
 function renderDurationMultipliers(multipliers) {
     const tiers = Array.isArray(multipliers) ? multipliers : [];
@@ -670,12 +661,16 @@ function resetBadgeImageUi() {
 }
 
 function syncRecognitionTypeUi() {
-    const type = document.getElementById("nl-type")?.value || "level";
     const levelPanel = document.getElementById("nlLevelPanel");
     const badgePanel = document.getElementById("nlBadgePanel");
     const hintText = document.getElementById("nlTypeHintText");
     const submit = document.getElementById("addLevelSubmit");
-    const isLevel = type === "level";
+    const typeSelect = document.getElementById("nl-type");
+    const typeField = document.getElementById("nlTypeField");
+    const editing = Boolean(document.getElementById("nl-edit-key")?.value?.trim());
+    const isLevel = recognitionModalType !== "badge";
+    if (typeSelect) typeSelect.value = isLevel ? "level" : "badge";
+    if (typeField) typeField.hidden = editing;
     if (levelPanel) levelPanel.hidden = !isLevel;
     if (badgePanel) badgePanel.hidden = isLevel;
     if (hintText) {
@@ -683,7 +678,17 @@ function syncRecognitionTypeUi() {
             ? "Volunteer levels are determined by accumulated points."
             : "Special badges are earned by fulfilling specific achievement requirements.";
     }
-    if (submit) submit.textContent = isLevel ? "Add level" : "Add badge";
+    if (!editing) {
+        const title = document.getElementById("addLevelModalTitle");
+        const sub = document.querySelector("#addLevelModal .level-modal__sub");
+        if (title) title.textContent = isLevel ? "Add volunteer level" : "Add special badge";
+        if (sub) {
+            sub.textContent = isLevel
+                ? "Create a volunteer level based on accumulated points."
+                : "Create a special achievement badge.";
+        }
+        if (submit) submit.textContent = isLevel ? "Add level" : "Add badge";
+    }
     syncBadgeTriggerUi();
 }
 
@@ -860,13 +865,7 @@ function closeAddLevelModal() {
     document.getElementById("addLevelForm")?.reset();
     const editKey = document.getElementById("nl-edit-key");
     if (editKey) editKey.value = "";
-    const typeField = document.getElementById("nlTypeField");
-    if (typeField) typeField.hidden = true;
-    const typeSelect = document.getElementById("nl-type");
-    if (typeSelect) {
-        typeSelect.value = "level";
-        typeSelect.disabled = true;
-    }
+    recognitionModalType = "level";
     resetLevelImageUi();
     resetBadgeImageUi();
     setLevelModalError("");
@@ -892,17 +891,12 @@ function openRecognitionModal(defaultType = "level") {
     document.getElementById("addLevelForm")?.reset();
     const editKey = document.getElementById("nl-edit-key");
     if (editKey) editKey.value = "";
-    // Type is fixed by the tab Add button — no shared type picker.
-    const typeField = document.getElementById("nlTypeField");
-    if (typeField) typeField.hidden = true;
+    recognitionModalType = isBadge ? "badge" : "level";
+    const typeSelect = document.getElementById("nl-type");
+    if (typeSelect) typeSelect.value = recognitionModalType;
     resetLevelImageUi();
     resetBadgeImageUi();
     setLevelModalError("");
-    const typeSelect = document.getElementById("nl-type");
-    if (typeSelect) {
-        typeSelect.value = isBadge ? "badge" : "level";
-        typeSelect.disabled = true;
-    }
     const minInput = document.getElementById("nl-min");
     if (minInput) minInput.value = "0";
     const rankInput = document.getElementById("nb-rank");
@@ -913,33 +907,16 @@ function openRecognitionModal(defaultType = "level") {
     if (categoryCount) categoryCount.value = "1";
     setBadgeTriggerValue("completed_missions", { close: true });
     syncRecognitionTypeUi();
-    const title = document.getElementById("addLevelModalTitle");
-    const sub = document.querySelector("#addLevelModal .level-modal__sub");
-    if (title) {
-        title.textContent = isBadge ? "Add special badge" : "Add volunteer level";
-    }
-    if (sub) {
-        sub.textContent = isBadge
-            ? "Create a special achievement badge."
-            : "Create a volunteer level based on accumulated points.";
-    }
     const submit = document.getElementById("addLevelSubmit");
-    if (submit) {
-        submit.disabled = false;
-        submit.textContent = isBadge ? "Add badge" : "Add level";
-    }
+    if (submit) submit.disabled = false;
     overlay.hidden = false;
     overlay.classList.add("is-open");
     if (isBadge) document.getElementById("nb-name")?.focus();
     else document.getElementById("nl-name")?.focus();
 }
 
-window.showAddLevel = function () {
+window.showAddRecognition = function () {
     openRecognitionModal("level");
-};
-
-window.showAddSpecialBadge = function () {
-    openRecognitionModal("badge");
 };
 
 window.openEditLevel = function (key) {
@@ -953,13 +930,7 @@ window.openEditLevel = function (key) {
 
     const editKey = document.getElementById("nl-edit-key");
     if (editKey) editKey.value = key;
-    const typeField = document.getElementById("nlTypeField");
-    if (typeField) typeField.hidden = true;
-    const typeSelect = document.getElementById("nl-type");
-    if (typeSelect) {
-        typeSelect.value = "level";
-        typeSelect.disabled = true;
-    }
+    recognitionModalType = "level";
 
     const name = row.querySelector(".level-name")?.textContent?.trim() || key;
     const description = row.querySelector(".level-sub")?.textContent?.trim() || "";
@@ -994,8 +965,6 @@ window.openEditLevel = function (key) {
     overlay.classList.add("is-open");
     document.getElementById("nl-name")?.focus();
 };
-
-window.closeAddLevelModal = closeAddLevelModal;
 
 function wireImageDropzone(dropzoneId, inputId, prefix) {
     const dropzone = document.getElementById(dropzoneId);
@@ -1057,7 +1026,13 @@ function wireAddLevelModal() {
             closeAddLevelModal();
         }
     });
-    document.getElementById("nl-type")?.addEventListener("change", syncRecognitionTypeUi);
+    document.getElementById("nl-type")?.addEventListener("change", () => {
+        recognitionModalType =
+            document.getElementById("nl-type")?.value === "badge" ? "badge" : "level";
+        syncRecognitionTypeUi();
+        if (recognitionModalType === "badge") document.getElementById("nb-name")?.focus();
+        else document.getElementById("nl-name")?.focus();
+    });
     const triggerBtn = document.getElementById("nbTriggerBtn");
     const triggerMenu = document.getElementById("nbTriggerMenu");
     triggerBtn?.addEventListener("click", (e) => {
@@ -1099,8 +1074,7 @@ async function uploadRecognitionImage(file, folder, tag) {
 }
 
 async function addRecognitionFromModal() {
-    const type = document.getElementById("nl-type")?.value || "level";
-    if (type === "badge") {
+    if (recognitionModalType === "badge") {
         await addSpecialBadgeFromModal();
         return;
     }
@@ -1369,10 +1343,6 @@ async function addSpecialBadgeFromModal() {
     closeAddLevelModal();
     persistConfig();
 }
-
-window.addLevel = function () {
-    void addRecognitionFromModal();
-};
 
 window.removeSpecialBadge = async function (k) {
     const confirmed = await adminConfirm("Are you sure you want to delete this badge?", {

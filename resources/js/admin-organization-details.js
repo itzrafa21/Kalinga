@@ -545,21 +545,6 @@ async function syncOrgUsernameRegistry(orgIdValue, previousUsername, nextUsernam
     await Promise.all(writes);
 }
 
-function detailRow(iconClass, label, valueHtml, { fullWidth = false } = {}) {
-    return `
-        <div class="org-detail-row${fullWidth ? " org-detail-row--full" : ""}">
-            <div class="org-detail-row__icon"><i class="fas ${iconClass}"></i></div>
-            <div class="org-detail-row__content">
-                <span class="org-detail-row__label">${escapeHtml(label)}</span>
-                <span class="org-detail-row__value">${valueHtml}</span>
-            </div>
-        </div>`;
-}
-
-function sectionLabel(title) {
-    return `<div class="org-section-label">${escapeHtml(title)}</div>`;
-}
-
 function websiteHtml(primary, extras) {
     const values = [];
     const add = (item) => {
@@ -726,10 +711,6 @@ function clickableImageHtml(src, title = "Image", viewUrl = "") {
         <button type="button" class="org-identity-logo org-doc-view org-doc-view--image" data-doc-url="${escapeHtml(openSrc)}" data-doc-name="${escapeHtml(label)}" data-view-name="${escapeHtml(label)}" title="View image">
           <img class="org-logo-preview" src="${escapeHtml(previewSrc)}" alt="${escapeHtml(label)}" loading="lazy">
         </button>`;
-}
-
-function isOfficeDoc(nameOrUrl = "") {
-    return /\.(docx?|xlsx?|pptx?)(?:$|\?)/i.test(String(nameOrUrl || ""));
 }
 
 function logoHtml(data) {
@@ -939,40 +920,6 @@ function normalizeOrgDocList(docItem) {
     }
     if (docItem && typeof docItem === "object") return [docItem];
     return [];
-}
-
-function documentListMetaHtml(docItem, docKey = "", extras = null) {
-    const key = String(docKey || "").trim();
-    const list = [
-        ...normalizeOrgDocList(docItem),
-        ...normalizeOrgDocList(extras),
-    ].filter((item, index, arr) => {
-        const signature = `${item.name || ""}|${item.url || ""}|${item.base64 || ""}|${item.size || ""}`;
-        return (
-            arr.findIndex((other) => {
-                const otherSig = `${other.name || ""}|${other.url || ""}|${other.base64 || ""}|${other.size || ""}`;
-                return otherSig === signature;
-            }) === index
-        );
-    });
-
-    if (!list.length) {
-        return documentMetaHtml(null, key);
-    }
-
-    if (list.length === 1) {
-        return documentMetaHtml(list[0], key);
-    }
-
-    const itemsHtml = list
-        .map((item, index) => {
-            // Only the first slot keeps replace/upload controls.
-            const itemKey = index === 0 ? key : "";
-            return `<div class="org-doc-meta-stack__item">${documentMetaHtml(item, itemKey)}</div>`;
-        })
-        .join("");
-
-    return `<div class="org-doc-meta-stack">${itemsHtml}</div>`;
 }
 
 function documentMetaHtml(docItem, docKey = "") {
@@ -1218,14 +1165,6 @@ function yesNo(value) {
     if (value === true) return "Yes";
     if (value === false) return "No";
     return "—";
-}
-
-function fieldsPanel(title, rowsHtml) {
-    return `
-        <h3 class="org-detail-panel__title">${escapeHtml(title)}</h3>
-        <div class="org-fields">
-            ${rowsHtml}
-        </div>`;
 }
 
 function reviewHistoryActionMeta(action) {

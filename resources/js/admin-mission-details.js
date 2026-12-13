@@ -65,19 +65,6 @@ function isMissionPendingReview(mission) {
     return label === "pending";
 }
 
-function isMissionVerified(mission) {
-    if (!mission) return false;
-    if (isMissionPendingReview(mission)) return false;
-    const status = String(mission.status || "").toLowerCase();
-    const workflow = String(mission.workflowStatus || "").toLowerCase();
-    if (workflow === "approved") return true;
-    if (["open", "ongoing", "approved", "completed", "published"].includes(status)) {
-        return true;
-    }
-    const label = resolveMissionDisplayStatus(mission).toLowerCase();
-    return ["open", "ongoing", "completed"].includes(label);
-}
-
 function canAdminEditMission(mission) {
     // Pending approval: review only (Approve/Reject). Edit after verification.
     if (!mission || isMissionPendingReview(mission)) return false;
@@ -274,25 +261,6 @@ function isAdminEmail(email) {
 function showText(value) {
     const text = String(value ?? "").trim();
     return text ? escapeHtml(text) : "—";
-}
-
-function detailRow(iconClass, label, valueHtml, { fullWidth = false } = {}) {
-    return `
-        <div class="org-detail-row${fullWidth ? " org-detail-row--full" : ""}">
-            <div class="org-detail-row__icon"><i class="fas ${iconClass}"></i></div>
-            <div class="org-detail-row__content">
-                <span class="org-detail-row__label">${escapeHtml(label)}</span>
-                <span class="org-detail-row__value">${valueHtml}</span>
-            </div>
-        </div>`;
-}
-
-function fieldsPanel(title, rowsHtml) {
-    return `
-        <h3 class="org-detail-panel__title">${escapeHtml(title)}</h3>
-        <div class="org-fields">
-            ${rowsHtml}
-        </div>`;
 }
 
 function formatMissionDateLabel(value) {

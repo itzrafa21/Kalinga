@@ -26,7 +26,6 @@ import {
     loadPlatformConfig,
     getMissionTypes,
     resolveVolunteerLevel,
-    computeMissionDurationHours,
 } from "./platform-config.js";
 import {
     computeGlobalVolunteerStats,
@@ -98,7 +97,6 @@ let allAdminDonationAccounts = [];
 /** @type {{ orgId: string, accountId: string } | null} */
 let currentDonationAccountCtx = null;
 let adminCampaignsPanel = "campaigns";
-const missionDurationHoursCache = new Map();
 let adminMissionsPageSize = 10;
 let adminMissionsCurrentPage = 1;
 let activityChart = null;
@@ -131,7 +129,6 @@ function checkAdminAuth() {
         if (user) { 
             // Check if user is admin
             if (user.email.includes('@admin.kalinga.com') || user.email.includes('admin@')) {
-                console.log("[SUCCESS] Admin authenticated:", user.email);
                 const email = user.email;
                 const topEmail = document.getElementById('adminEmail');
                 if (topEmail) topEmail.textContent = email;
@@ -563,7 +560,6 @@ async function refreshActivityChart() {
             }
         );
         updateActivityChart(buckets);
-        console.log("[SUCCESS] Activity analytics loaded:", buckets);
     } catch (err) {
         console.error("[ERROR] Activity analytics:", err);
     }
@@ -706,7 +702,6 @@ async function refreshMissionTypesChart() {
             }
         );
         initializeMissionTypesChart(chartData);
-        console.log("[SUCCESS] Mission type chart loaded from platform config");
     } catch (err) {
         console.error("[ERROR] loading mission type chart:", err);
     }
@@ -1142,7 +1137,6 @@ async function loadOrganizationsData({ force = false } = {}) {
         }
 
         renderOrganizationsTable(allAdminOrganizations);
-        console.log("[SUCCESS] Organizations loaded from Firebase");
     } catch (error) {
         console.error("Error loading organizations:", error);
         const tbody = document.getElementById("organizationsTableBody");
@@ -1258,30 +1252,6 @@ function seedAdminMissionDetailCaches(missions = allAdminMissions) {
             },
         });
     }
-}
-
-function formatAdminCreatedAt(value) {
-    if (!value) return "—";
-    let d = null;
-    if (typeof value?.toDate === "function") {
-        d = value.toDate();
-    } else if (typeof value?.seconds === "number") {
-        d = new Date(value.seconds * 1000);
-    } else if (typeof value?._seconds === "number") {
-        d = new Date(value._seconds * 1000);
-    } else if (typeof value === "number") {
-        d = new Date(value < 1e12 ? value * 1000 : value);
-    } else if (value instanceof Date) {
-        d = value;
-    } else {
-        d = new Date(value);
-    }
-    if (!d || Number.isNaN(d.getTime())) return "—";
-    return d.toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-    });
 }
 
 function renderOrganizationsTable(list) {
@@ -1738,7 +1708,6 @@ async function loadMissionsData({ force = false } = {}) {
         allAdminMissions = Array.isArray(missions) ? missions : [];
         renderAdminMissionsTable(allAdminMissions);
         seedAdminMissionDetailCaches(allAdminMissions);
-        console.log("[SUCCESS] Missions data loaded:", allAdminMissions.length);
     } catch (error) {
         console.error("Error loading missions data:", error);
         const tbody = document.getElementById("missionsTableBody");
@@ -1791,7 +1760,6 @@ async function loadDashboardData() {
             );
         }
     });
-    console.log("[SUCCESS] Dashboard data load finished");
 }
 
 function paintDashboardStats(stats) {
@@ -1884,7 +1852,6 @@ async function loadDashboardStats() {
         );
 
         paintDashboardStats(stats);
-        console.log("[SUCCESS] Dashboard stats loaded from Firebase:", stats);
     } catch (error) {
         console.error("[ERROR] Error loading dashboard stats:", error);
         setDashboardStatsError();
@@ -2163,44 +2130,6 @@ async function loadVolunteerUserEntries() {
     return entries;
 }
 
-async function getMissionDurationHoursCached(missionId) {
-    if (!missionId) return 0;
-    if (missionDurationHoursCache.has(missionId)) {
-        return missionDurationHoursCache.get(missionId);
-    }
-
-    let hours = 0;
-    try {
-        const snap = await getDoc(doc(db, "mission_submissions", missionId));
-        if (snap.exists()) {
-            const mission = snap.data();
-            hours =
-                Number(mission.durationHours) ||
-                computeMissionDurationHours(mission) ||
-                0;
-        }
-    } catch (err) {
-        console.warn("[WARN] Could not load mission hours for", missionId, err);
-    }
-
-    missionDurationHoursCache.set(missionId, hours);
-    return hours;
-}
-
-async function countApprovedApplications(userId) {
-    try {
-        const appsSnap = await getDocs(
-            collection(db, "users", userId, "applications")
-        );
-        return appsSnap.docs.filter((d) => {
-            const status = String(d.data().status || "").toLowerCase();
-            return status === "approved" || status === "accepted" || status === "completed";
-        }).length;
-    } catch {
-        return 0;
-    }
-}
-
 async function createVolunteerRow(userId, data, globalStats = null) {
     const name = normalizePersonName(
         data.name || data.displayName || data.fullName || "Volunteer"
@@ -2475,7 +2404,6 @@ async function loadVolunteersData({ force = false } = {}) {
             allAdminVolunteers = refinedRows;
             writeAdminCache(ADMIN_CACHE_KEYS.VOLUNTEERS, refinedRows);
             filterVolunteers();
-            console.log("[SUCCESS] Volunteers loaded:", allAdminVolunteers.length);
         } catch (error) {
             console.error("[ERROR] Error loading volunteers:", error);
             if (!hasCachedRows || cacheHoursBroken) {
@@ -2615,7 +2543,6 @@ function setupEventListeners() {
 
     if (orgSearch) {
         orgSearch.addEventListener("input", filterOrganizations);
-        console.log("[SUCCESS] Organization search listener added");
     }
     const orgFilter = document.getElementById("orgFilter");
     if (orgFilter) {
@@ -2627,7 +2554,6 @@ function setupEventListeners() {
         if (missionFilter) {
             missionFilter.addEventListener("change", filterMissions);
         }
-        console.log("[SUCCESS] Mission search listener added");
     }
     const campaignSearch = document.getElementById("campaignSearch");
     const campaignFilter = document.getElementById("campaignFilter");
@@ -2648,35 +2574,11 @@ function setupEventListeners() {
 
     if (volunteerSearch) {
         volunteerSearch.addEventListener('input', filterVolunteers);
-        console.log("[SUCCESS] Volunteer search listener added");
     }
     const volunteerFilter = document.getElementById("volunteerFilter");
     if (volunteerFilter) {
         volunteerFilter.addEventListener("change", filterVolunteers);
-        console.log("[SUCCESS] Volunteer filter listener added");
     }
-    
-    // Notification form
-    const notificationForm = document.getElementById('notificationForm');
-    if (notificationForm) {
-        notificationForm.addEventListener('submit', sendNotification);
-        console.log("[SUCCESS] Notification form listener added");
-    }
-    
-    // Settings forms
-    const badgeRulesForm = document.getElementById('badgeRulesForm');
-    const leaderboardForm = document.getElementById('leaderboardForm');
-    
-    if (badgeRulesForm) {
-        badgeRulesForm.addEventListener('submit', saveBadgeRules);
-        console.log("[SUCCESS] Badge rules form listener added");
-    }
-    if (leaderboardForm) {
-        leaderboardForm.addEventListener('submit', saveLeaderboardSettings);
-        console.log("[SUCCESS] Leaderboard form listener added");
-    }
-
-    console.log("[SUCCESS] All event listeners set up successfully");
 }
 
 function openMissionApproveSuccessModal() {
@@ -2956,59 +2858,6 @@ async function performMissionRejection(missionId, reason) {
 window.rejectMission = function (missionId) {
     openMissionRejectModal(missionId);
 };
-
-// Test function to debug button clicking
-window.testButton = async function(missionId) {
-    console.log("[SUCCESS] Test button clicked for mission:", missionId);
-    await adminAlert(`Test button works! Mission ID: ${missionId}`, {
-        title: "Test",
-    });
-};
-
-
-async function sendNotification(e) {
-    e.preventDefault();
-    
-    const type = document.getElementById('notificationType').value;
-    const title = document.getElementById('notificationTitle').value;
-    const message = document.getElementById('notificationMessage').value;
-    
-    await adminAlert(
-        `Notification sent!\nType: ${type}\nTitle: ${title}\nMessage: ${message}`,
-        { title: "Notification sent" }
-    );
-    
-    // Reset form
-    document.getElementById('notificationForm').reset();
-}
-
-async function saveBadgeRules(e) {
-    e.preventDefault();
-    
-    const badgeName = document.getElementById('badgeName').value;
-    const requiredMissions = document.getElementById('requiredMissions').value;
-    const requiredHours = document.getElementById('requiredHours').value;
-    
-    await adminAlert(
-        `Badge rule saved!\nBadge: ${badgeName}\nRequired Missions: ${requiredMissions}\nRequired Hours: ${requiredHours}`,
-        { title: "Badge rule saved" }
-    );
-    
-    // Reset form
-    document.getElementById('badgeRulesForm').reset();
-}
-
-async function saveLeaderboardSettings(e) {
-    e.preventDefault();
-    
-    const scoringSystem = document.getElementById('scoringSystem').value;
-    const updateFrequency = document.getElementById('updateFrequency').value;
-    
-    await adminAlert(
-        `Leaderboard settings saved!\nScoring: ${scoringSystem}\nUpdate: ${updateFrequency}`,
-        { title: "Settings saved" }
-    );
-}
 
 async function loadCampaignsData({ force = false } = {}) {
     try {
@@ -3943,85 +3792,7 @@ function getStatusBadgeClass(status) {
     }
 }
 
-
-// Add this function to sync mission statuses from organization data
-async function syncMissionStatuses() {
-    try {
-        console.log("[INFO] Syncing mission statuses from organization data...");
-        
-        // Get all organizations
-        const orgsSnapshot = await getDocs(collection(db, "organizations"));
-        let updatedCount = 0;
-        
-        for (const orgDoc of orgsSnapshot.docs) {
-            const orgId = orgDoc.id;
-            
-            // Check organization's history subcollection
-            const historyRef = collection(db, "organizations", orgId, "history");
-            const historySnapshot = await getDocs(historyRef);
-            
-            for (const historyDoc of historySnapshot.docs) {
-                const missionId = historyDoc.id;
-                const historyData = historyDoc.data();
-                
-                try {
-                    const orgMissionRef = doc(
-                        db,
-                        "organizations",
-                        orgId,
-                        "missions",
-                        missionId
-                    );
-                    const orgMissionDoc = await getDoc(orgMissionRef);
-                    
-                    if (orgMissionDoc.exists()) {
-                        const orgData = orgMissionDoc.data();
-                        if (orgData.status !== "Completed") {
-                            await updateDoc(orgMissionRef, {
-                                status: "Completed",
-                                completedAt: historyData.completedAt || historyData.movedToHistoryAt || new Date(),
-                                movedToHistoryAt: historyData.movedToHistoryAt || new Date()
-                            });
-                            console.log(`[SUCCESS] Synced mission ${missionId} to Completed status`);
-                            updatedCount++;
-                        }
-                    }
-
-                    const submissionRef = doc(db, "mission_submissions", missionId);
-                    const submissionDoc = await getDoc(submissionRef);
-                    if (submissionDoc.exists()) {
-                        const subData = submissionDoc.data();
-                        if (subData.status !== "Completed") {
-                            await updateDoc(submissionRef, {
-                                status: "Completed",
-                                completedAt: historyData.completedAt || historyData.movedToHistoryAt || new Date(),
-                                movedToHistoryAt: historyData.movedToHistoryAt || new Date()
-                            });
-                        }
-                    }
-                } catch (error) {
-                    console.error(`[ERROR] Error syncing mission ${missionId}:`, error);
-                }
-            }
-        }
-        
-        console.log(`[SUCCESS] Synced ${updatedCount} mission statuses`);
-        
-        // Reload missions data after sync
-        if (updatedCount > 0) {
-            invalidateAdminCache(ADMIN_CACHE_KEYS.MISSIONS);
-            clearAdminTabLoaded("missions");
-            await loadMissionsData({ force: true });
-        }
-        
-    } catch (error) {
-        console.error("[ERROR] Error syncing mission statuses:", error);
-    }
-}
-
-// Intentionally no second auth preload — tabs initialize once via showTab/loadTabData.
-// syncMissionStatuses is expensive (orgs × history × mission docs); run only on demand.
-
+// Tabs initialize once via showTab/loadTabData.
 window.addEventListener("pageshow", (event) => {
     if (!event.persisted) return;
     if (Array.isArray(readAdminCache(ADMIN_CACHE_KEYS.MISSIONS)?.payload)) return;

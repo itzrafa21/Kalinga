@@ -68,15 +68,6 @@ function clearLegacyVolunteerDetailCache() {
   }
 }
 
-function detailBodyReady(bodyId) {
-  const body = document.getElementById(bodyId);
-  if (!body || body.hidden) return false;
-  const html = body.innerHTML || "";
-  if (!html.trim()) return false;
-  if (html.toLowerCase().includes("loading volunteer")) return false;
-  return html.includes("vol-overview");
-}
-
 function persistVolunteerDetail(volunteer) {
   if (volunteerEditing) return;
   const body = document.getElementById("volunteerPageBody");

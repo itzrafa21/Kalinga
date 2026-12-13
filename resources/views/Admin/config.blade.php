@@ -101,9 +101,8 @@
       display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
       flex: 1; min-height: 0;
     }
-    .stack-layout {
-      display: flex; flex-direction: column; gap: 16px;
-      flex: 1; min-height: 0; overflow-y: auto;
+    .recognition-toolbar {
+      display: flex; justify-content: flex-end; margin-bottom: 12px; flex-shrink: 0;
     }
     @media (max-width: 960px) {
       .split-layout { grid-template-columns: 1fr; overflow-y: auto; }
@@ -641,6 +640,11 @@
 
       <!-- Recognition: levels | special badges -->
       <div class="tab-panel" id="tab-recognition">
+        <div class="recognition-toolbar">
+          <button type="button" class="btn btn-admin btn-sm" onclick="showAddRecognition()">
+            <i class="ti ti-plus" aria-hidden="true"></i> Add
+          </button>
+        </div>
         <div class="split-layout">
           <section class="section-panel" aria-labelledby="recognition-heading">
             <div class="section-head">
@@ -650,9 +654,6 @@
                 </div>
                 <p class="section-desc">Each level is a badge, ranked by total points</p>
               </div>
-              <button type="button" class="btn btn-admin btn-sm" onclick="showAddLevel()">
-                <i class="ti ti-plus" aria-hidden="true"></i> Add
-              </button>
             </div>
             <div class="section-body">
               <div id="level-list"></div>
@@ -667,13 +668,10 @@
                 </div>
                 <p class="section-desc">Achievement badges with custom requirements</p>
               </div>
-              <button type="button" class="btn btn-admin btn-sm" onclick="showAddSpecialBadge()">
-                <i class="ti ti-plus" aria-hidden="true"></i> Add
-              </button>
             </div>
             <div class="section-body">
               <div id="special-badge-list"></div>
-              <p class="info-hint" id="specialBadgeEmptyHint"><i class="ti ti-info-circle"></i> Use Add to create a Special Badge recognition.</p>
+              <p class="info-hint" id="specialBadgeEmptyHint"><i class="ti ti-info-circle"></i> Use Add to create a volunteer level or a special badge.</p>
             </div>
           </section>
         </div>
@@ -699,11 +697,11 @@
     <form id="addLevelForm" novalidate>
       <div class="level-modal__body">
         <input type="hidden" id="nl-edit-key" value="">
-        <label class="level-modal-field" id="nlTypeField" hidden>
+        <label class="level-modal-field" id="nlTypeField">
           <span class="level-modal-label">Recognition type <span class="req">*</span></span>
-          <select id="nl-type" name="recognitionType" disabled>
-            <option value="level" selected>Volunteer Level</option>
-            <option value="badge">Special Badge</option>
+          <select id="nl-type" name="recognitionType">
+            <option value="level" selected>Volunteer level</option>
+            <option value="badge">Special badge</option>
           </select>
         </label>
 
