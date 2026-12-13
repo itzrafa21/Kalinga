@@ -26,6 +26,7 @@ import { invalidateOrgCache, ORG_CACHE_KEYS, readOrgCache, writeOrgCache } from 
 import { orgConfirm } from "./org-dialog.js";
 
 let orgId = null;
+let actorName = "Organization";
 let members = [];
 let accessMemberId = null;
 
@@ -114,17 +115,22 @@ function appendLocalUserLog(entry) {
     }
 }
 
-async function recordUserLog(userLabel, actionText) {
+function personLabel(member, fallback = "a user") {
+    return String(member?.name || member?.username || fallback).trim() || fallback;
+}
+
+async function recordUserLog(actionText) {
     if (!orgId) return;
     const nowIso = new Date().toISOString();
-    const user = String(userLabel || "Organization user").trim();
+    const user = String(actorName || "Organization").trim() || "Organization";
     const action = String(actionText || "").trim();
     if (!action) return;
 
-    appendLocalUserLog({ user, action, createdAt: nowIso });
+    appendLocalUserLog({ user, action, createdAt: nowIso, actorUid: orgId });
     try {
         await addDoc(collection(db, "organizations", orgId, "user_logs"), {
             user,
+            actorUid: orgId,
             action,
             createdAt: serverTimestamp(),
         });
@@ -376,8 +382,7 @@ function wireUi() {
             const rights = readAccessRightsFromForm();
             await updateOrgTeamAccessRights(orgId, accessMemberId, rights);
             await recordUserLog(
-                member?.name || member?.username || "User",
-                "Updated access rights"
+                `Updated access rights for ${personLabel(member)}`
             );
             // Drop any cached session for that member so their next load uses fresh rights.
             if (accessMemberId) clearOrgSessionCache(accessMemberId);
@@ -434,8 +439,9 @@ function wireUi() {
                 accessRights: accessRightsForRole(),
             });
             await recordUserLog(
-                name || username || "User",
-                `Created user account${username ? ` (@${username.trim()})` : ""}`
+                `Created user account for ${name || username || "a user"}${
+                    username ? ` (@${username.trim()})` : ""
+                }`
             );
             closeAddModal();
             clearUsersCache();
@@ -483,8 +489,9 @@ function wireUi() {
         try {
             await setOrgTeamMemberStatus(orgId, memberId, nextStatus);
             await recordUserLog(
-                member.name || member.username || "User",
-                nextStatus === "disabled" ? "Disabled user access" : "Enabled user access"
+                nextStatus === "disabled"
+                    ? `Disabled access for ${personLabel(member)}`
+                    : `Enabled access for ${personLabel(member)}`
             );
             clearUsersCache();
             await refreshUsers({ force: true });
@@ -521,6 +528,13 @@ onAuthStateChanged(auth, async (user) => {
     }
 
     orgId = user.uid;
+    const orgData = ownOrg.data() || {};
+    actorName =
+        (orgData.name && String(orgData.name).trim()) ||
+        (orgData.orgName && String(orgData.orgName).trim()) ||
+        user.displayName ||
+        user.email ||
+        "Organization";
     wireUi();
     await refreshUsers();
 });

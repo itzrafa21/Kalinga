@@ -378,5 +378,18 @@ service cloud.firestore {
         allow create, update, delete: if signedIn() && request.auth.uid == orgId;
       }
     }
+
+    // Organization user-management audit log. Owner writes; entries are not edited.
+    match /organizations/{orgId}/user_logs/{logId} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == orgId);
+      allow create: if signedIn()
+        && request.auth.uid == orgId
+        && request.resource.data.user is string
+        && request.resource.data.user.size() > 0
+        && request.resource.data.action is string
+        && request.resource.data.action.size() > 0
+        && request.resource.data.actorUid == request.auth.uid;
+      allow update, delete: if false;
+    }
   }
 }

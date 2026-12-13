@@ -107,7 +107,7 @@
   <main class="org-main-content main-content">
     <a class="page-back" href="/organization/users"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</a>
     <div class="logs-toolbar">
-      <p>Recent user account and access activity for this organization.</p>
+      <p>Actions made by the organization account: users added, access rights changed, and accounts enabled or disabled.</p>
       <div class="logs-toolbar-actions">
         <input
           type="search"

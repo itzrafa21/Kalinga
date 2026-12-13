@@ -33,8 +33,12 @@
     text-decoration: none;
     color: inherit;
   }
+  .org-sidebar-footer {
+    margin-top: auto;
+    padding-top: 12px;
+  }
   .org-sidebar-welcome {
-    margin: 12px 0 0;
+    margin: 0 8px 8px;
     font-size: 0.85rem;
     font-weight: 500;
     line-height: 1.35;
@@ -98,7 +102,7 @@
     display: flex;
     align-items: center;
     gap: 9px;
-    margin-top: auto;
+    margin-top: 0;
     margin-bottom: 4px;
     padding: 9px 11px;
     border: none;

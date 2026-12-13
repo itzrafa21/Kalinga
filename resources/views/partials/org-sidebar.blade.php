@@ -26,9 +26,28 @@
     <a href="/organization/dashboard" class="org-sidebar-logo-link" aria-label="Kalinga — dashboard">
       @include('partials.sidebar-logo-mark')
     </a>
-    <p class="org-sidebar-welcome page-welcome">
-      Welcome, <span id="orgNameWelcome">Organization</span>!
-    </p>
+  </div>
+
+  <nav class="org-sidebar-nav sidebar-nav">
+    <div class="org-sidebar-section sidebar-section">Main</div>
+    <a href="/organization/dashboard" class="{{ $isActive('dashboard') }}" data-access-module="missions"><i class="bi bi-grid-1x2"></i> Mission Management</a>
+    <a href="/missions/history" class="{{ $isActive('history') }}" data-access-module="history"><i class="bi bi-journal-text"></i> History of Missions</a>
+    <a href="/organization/volunteers" class="{{ $isActive('volunteers') }}" data-access-module="volunteers"><i class="bi bi-people"></i> Volunteers</a>
+    <a href="/donation" class="{{ $isActive('donation') }}" data-access-module="donations"><i class="bi bi-gift"></i> Donation Campaigns</a>
+
+    <div class="org-sidebar-section sidebar-section">Account</div>
+    <a href="/organization/profile" class="{{ $isActive('profile') }}" data-access-module="account"><i class="bi bi-person"></i> Account Profile</a>
+    <a href="/organization/compliance" class="{{ $isActive('compliance') }}" data-access-module="compliance"><i class="bi bi-shield-exclamation"></i> Compliance Notices</a>
+    <a href="/organization/users" class="{{ $isActive('users') }}" id="orgNavUsers" data-owner-only="users"><i class="bi bi-person-gear"></i> Users</a>
+
+    <div class="org-sidebar-footer">
+      <p class="org-sidebar-welcome page-welcome">
+        Welcome, <span id="orgNameWelcome">Organization</span>!
+      </p>
+      <button type="button" id="logoutBtn" class="org-sidebar-logout-link sidebar-logout-link">
+        <i class="bi bi-box-arrow-right"></i> Logout
+      </button>
+    </div>
     <script>
       (function () {
         try {
@@ -44,23 +63,6 @@
         } catch (e) {}
       })();
     </script>
-  </div>
-
-  <nav class="org-sidebar-nav sidebar-nav">
-    <div class="org-sidebar-section sidebar-section">Main</div>
-    <a href="/organization/dashboard" class="{{ $isActive('dashboard') }}" data-access-module="missions"><i class="bi bi-grid-1x2"></i> Mission Management</a>
-    <a href="/missions/history" class="{{ $isActive('history') }}" data-access-module="history"><i class="bi bi-journal-text"></i> History of Missions</a>
-    <a href="/organization/volunteers" class="{{ $isActive('volunteers') }}" data-access-module="volunteers"><i class="bi bi-people"></i> Volunteers</a>
-    <a href="/donation" class="{{ $isActive('donation') }}" data-access-module="donations"><i class="bi bi-gift"></i> Donation Campaigns</a>
-
-    <div class="org-sidebar-section sidebar-section">Account</div>
-    <a href="/organization/profile" class="{{ $isActive('profile') }}" data-access-module="account"><i class="bi bi-person"></i> Account Profile</a>
-    <a href="/organization/compliance" class="{{ $isActive('compliance') }}" data-access-module="compliance"><i class="bi bi-shield-exclamation"></i> Compliance Notices</a>
-    <a href="/organization/users" class="{{ $isActive('users') }}" id="orgNavUsers" data-owner-only="users"><i class="bi bi-person-gear"></i> Users</a>
-
-    <button type="button" id="logoutBtn" class="org-sidebar-logout-link sidebar-logout-link">
-      <i class="bi bi-box-arrow-right"></i> Logout
-    </button>
   </nav>
 </aside>
 
