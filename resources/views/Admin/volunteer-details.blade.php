@@ -325,28 +325,68 @@
       color: #94a3b8;
       line-height: 1.4;
     }
-    .vol-stats-row {
+    .vol-top-row {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 0.85rem;
+      grid-template-columns: minmax(0, 1.55fr) minmax(220px, 280px);
+      gap: 1rem;
+      align-items: stretch;
     }
     .vol-stat-card {
-      padding: 1rem 1.1rem;
+      position: relative;
+      padding: 1.25rem 3.25rem 1.25rem 1.35rem;
       display: flex;
       flex-direction: column;
-      gap: 0.35rem;
+      justify-content: flex-start;
+      min-width: 0;
+      min-height: 140px;
+    }
+    .vol-stat-card__icon {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 2px solid rgba(56, 107, 87, 0.35);
+      background: rgba(56, 107, 87, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15rem;
+      color: #386b57;
+    }
+    .vol-stat-card__title {
+      margin: 0;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: #374151;
+    }
+    .vol-stat-metrics {
+      display: flex;
+      gap: 2.25rem;
+      align-items: flex-end;
+      justify-content: center;
+      text-align: center;
+      flex: 1;
+      margin-top: 0.75rem;
+    }
+    .vol-stat-metric {
       min-width: 0;
     }
-    .vol-stat-card__label {
-      color: #64748b;
-      font-size: 13px;
-      font-weight: 500;
-    }
     .vol-stat-card__value {
-      color: #166534;
-      font-size: 28px;
+      color: #111827;
+      font-size: 2.25rem;
       font-weight: 700;
-      line-height: 1.15;
+      line-height: 1.1;
+      margin: 0;
+    }
+    .vol-stat-metric-label {
+      margin: 0.2rem 0 0;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #64748b;
     }
     .vol-tabs {
       display: flex;
@@ -569,18 +609,15 @@
         grid-template-columns: 1fr;
       }
     }
-    @media (max-width: 900px) {
-      .vol-stats-row {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+    @media (max-width: 960px) {
+      .vol-top-row {
+        grid-template-columns: 1fr;
       }
       .vol-overview {
         padding: 1rem;
       }
     }
     @media (max-width: 640px) {
-      .vol-stats-row {
-        grid-template-columns: 1fr;
-      }
       .vol-hero-card {
         align-items: flex-start;
       }

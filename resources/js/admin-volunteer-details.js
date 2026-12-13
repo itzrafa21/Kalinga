@@ -178,12 +178,22 @@ function volProfileField(label, valueHtml) {
     </div>`;
 }
 
-function volStatCard(label, valueHtml) {
+function volStatsCard(missionsJoined, hoursLabel) {
   return `
-    <div class="vol-stat-card">
-      <span class="vol-stat-card__label">${escapeHtml(label)}</span>
-      <div class="vol-stat-card__value">${valueHtml}</div>
-    </div>`;
+    <aside class="vol-stat-card" aria-label="Volunteer stats">
+      <span class="vol-stat-card__icon" aria-hidden="true"><i class="bi bi-bar-chart"></i></span>
+      <p class="vol-stat-card__title">Volunteer stats</p>
+      <div class="vol-stat-metrics">
+        <div class="vol-stat-metric">
+          <p class="vol-stat-card__value">${escapeHtml(String(missionsJoined))}</p>
+          <p class="vol-stat-metric-label">Missions</p>
+        </div>
+        <div class="vol-stat-metric">
+          <p class="vol-stat-card__value">${escapeHtml(hoursLabel)}</p>
+          <p class="vol-stat-metric-label">Hours</p>
+        </div>
+      </div>
+    </aside>`;
 }
 
 function parseVolunteerDate(value) {
@@ -228,6 +238,13 @@ function activityPointsHtml(item) {
   return escapeHtml(String(points));
 }
 
+function truncateActivityDescription(text, maxLen = 120) {
+  const s = String(text ?? "").trim();
+  if (!s) return "—";
+  if (s.length <= maxLen) return s;
+  return `${s.slice(0, maxLen)}…`;
+}
+
 function activityRowsHtml(filter = volunteerActivityFilter) {
   if (volunteerActivityLoading && !volunteerActivityItems.length) {
     return `<tr><td colspan="5" class="vol-activity-empty">Loading activity…</td></tr>`;
@@ -241,16 +258,24 @@ function activityRowsHtml(filter = volunteerActivityFilter) {
     return `<tr><td colspan="5" class="vol-activity-empty">No activity yet</td></tr>`;
   }
   return rows
-    .map(
-      (item) => `
+    .map((item) => {
+      const fullDesc = String(item.description || "").trim();
+      const desc =
+        item.kind === "donation"
+          ? fullDesc ||
+            (item.amount > 0
+              ? `Donation · ₱${Number(item.amount).toLocaleString()}`
+              : "Donation")
+          : truncateActivityDescription(fullDesc, 120);
+      return `
       <tr data-activity-kind="${escapeHtml(item.kind)}">
         <td class="text-nowrap">${escapeHtml(formatActivityDate(item.date))}</td>
-        <td>${escapeHtml(item.orgName || "—")}</td>
         <td>${escapeHtml(item.title || item.name || "—")}</td>
+        <td ${fullDesc ? `title="${escapeHtml(fullDesc)}"` : ""}>${escapeHtml(desc)}</td>
         <td class="text-nowrap vol-activity-num">${activityHoursHtml(item)}</td>
         <td class="text-nowrap vol-activity-num">${activityPointsHtml(item)}</td>
-      </tr>`
-    )
+      </tr>`;
+    })
     .join("");
 }
 
@@ -483,8 +508,9 @@ async function buildMissionActivityItems(userId) {
     const orgId = data.orgId || data.organizationId || "";
     let missionName = data.missionName || data.name || data.title || "";
     let hours = hoursFromActivityRecord(data);
+    let description = data.description || data.missionDescription || "";
     let mission = null;
-    if (!missionName || hours <= 0) {
+    if (!missionName || hours <= 0 || !description) {
       mission = await resolveActivityMissionDoc(missionId, orgId);
       if (mission) {
         missionName =
@@ -494,6 +520,7 @@ async function buildMissionActivityItems(userId) {
           mission.title ||
           "";
         if (hours <= 0) hours = hoursFromActivityRecord(data, mission);
+        if (!description) description = mission.description || "";
       }
     }
     const date = data.awardedAt || data.createdAt || data.updatedAt || null;
@@ -511,6 +538,7 @@ async function buildMissionActivityItems(userId) {
       orgName: orgName || "—",
       title: missionName || "Mission",
       name: missionName || "Mission",
+      description,
       date,
       hours,
       points: Number(data.points) || 0,
@@ -534,6 +562,8 @@ async function buildMissionActivityItems(userId) {
     let missionName =
       data.missionName || data.mission_name || data.name || data.title || "";
     let hours = hoursFromActivityRecord(data);
+    let description = data.description || data.missionDescription || "";
+    let mission = null;
     const date =
       data.completedAt ||
       data.attendedAt ||
@@ -542,8 +572,8 @@ async function buildMissionActivityItems(userId) {
       data.createdAt ||
       null;
 
-    if (!missionName || hours <= 0) {
-      const mission = await resolveActivityMissionDoc(missionId, orgId);
+    if (!missionName || hours <= 0 || !description) {
+      mission = await resolveActivityMissionDoc(missionId, orgId);
       if (mission) {
         missionName =
           missionName ||
@@ -552,6 +582,7 @@ async function buildMissionActivityItems(userId) {
           mission.title ||
           "";
         if (hours <= 0) hours = hoursFromActivityRecord(data, mission);
+        if (!description) description = mission.description || "";
       }
     }
 
@@ -568,6 +599,9 @@ async function buildMissionActivityItems(userId) {
       if ((!existing.orgName || existing.orgName === "—") && orgName) {
         existing.orgName = orgName;
       }
+      if (!existing.description && description) {
+        existing.description = description;
+      }
       if (!(existing.hours > 0) && hours > 0) existing.hours = hours;
       if (!existing.date && date) {
         existing.date = date;
@@ -582,9 +616,10 @@ async function buildMissionActivityItems(userId) {
       orgName: orgName || "—",
       title: missionName || "Mission",
       name: missionName || "Mission",
+      description,
       date,
       hours,
-      points: 0,
+      points: Number(data.points) || 0,
       sortMs: toActivityMs(date),
       fromLedger: false,
     });
@@ -666,6 +701,10 @@ async function loadVolunteerActivity(userId) {
       orgName: orgName || "—",
       title,
       name: title,
+      description:
+        amountPesos > 0
+          ? `Donation · ₱${amountPesos.toLocaleString()}`
+          : "Donation",
       date: data.paidAt || data.donatedAt || data.createdAt || data.updatedAt || null,
       amount: amountPesos,
       sortMs: toActivityMs(
@@ -965,8 +1004,6 @@ function editSource() {
 
 function renderVolunteer(volunteer) {
   const status = deriveVolunteerStatus(volunteer);
-  const hoursLabel =
-    volunteer.hoursVolunteered > 0 ? `${volunteer.hoursVolunteered}h` : "0h";
   const source = editSource();
   const levelMeta = resolveVolunteerLevel({
     totalPoints: volunteer.totalPoints,
@@ -1028,8 +1065,8 @@ function renderVolunteer(volunteer) {
         <thead>
           <tr>
             <th>Date</th>
-            <th>Organization</th>
             <th>Title</th>
+            <th>Description</th>
             <th class="vol-activity-num">Hours</th>
             <th class="vol-activity-num">Points</th>
           </tr>
@@ -1073,23 +1110,23 @@ function renderVolunteer(volunteer) {
 
   return `
     <div class="vol-overview">
-      <section class="vol-hero-card">
-        <span class="vol-status-badge ${statusBadgeClass(status)}">${escapeHtml(status)}</span>
-        ${avatarHtml}
-        <div class="vol-hero-copy">
-          <div class="vol-hero-name">${nameText}</div>
-          <div class="vol-hero-pills">
-            <span class="vol-level-badge">Level: ${escapeHtml(levelName)}</span>
+      <div class="vol-top-row">
+        <section class="vol-hero-card">
+          <span class="vol-status-badge ${statusBadgeClass(status)}">${escapeHtml(status)}</span>
+          ${avatarHtml}
+          <div class="vol-hero-copy">
+            <div class="vol-hero-name">${nameText}</div>
+            <div class="vol-hero-pills">
+              <span class="vol-level-badge">Level: ${escapeHtml(levelName)}</span>
+            </div>
+            ${badgeIcons}
           </div>
-          ${badgeIcons}
-        </div>
-      </section>
+        </section>
 
-      <div class="vol-stats-row">
-        ${volStatCard("Missions joined", escapeHtml(String(volunteer.missionsJoined)))}
-        ${volStatCard("Hours volunteered", escapeHtml(hoursLabel))}
-        ${volStatCard("Total points", escapeHtml(String(volunteer.totalPoints)))}
-        ${volStatCard("Badges", escapeHtml(String(volunteer.badgeCount || 0)))}
+        ${volStatsCard(
+          volunteer.missionsJoined,
+          volunteer.hoursVolunteered > 0 ? String(volunteer.hoursVolunteered) : "0"
+        )}
       </div>
 
       <div class="vol-tabs" role="tablist" aria-label="Volunteer sections">

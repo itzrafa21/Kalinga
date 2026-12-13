@@ -486,7 +486,7 @@
           </colgroup>
           <thead>
             <tr>
-              <th class="col-created th-sortable" id="historyCreatedSortHeader" aria-sort="ascending">
+              <th class="col-created th-sortable" id="historyCreatedSortHeader" aria-sort="descending">
                 <button type="button" class="th-sort-btn">
                   Created At <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i>
                 </button>

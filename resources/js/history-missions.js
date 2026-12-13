@@ -5,7 +5,8 @@ import {
     getDocs,
     doc,
     getDoc,
-    deleteDoc,
+    query,
+    where,
 } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import {
@@ -44,9 +45,9 @@ let historyStats = { totalCompleted: 0, thisMonth: 0, totalVolunteers: 0 };
 /** Same as mission page: show full list by default; period filter is optional. */
 let activeHistoryPeriod = "all";
 /** @type {'created'|'date'} */
-let historySortField = "date";
+let historySortField = "created";
 /** @type {'asc'|'desc'} */
-let historyCreatedSortDir = "asc";
+let historyCreatedSortDir = "desc";
 /** @type {'asc'|'desc'} */
 let historyDateSortDir = "asc";
 
@@ -150,17 +151,12 @@ function bootHistoryPage() {
 
         void populateSidebarUser(actor);
 
-        const needsCreatedAt = historyItemsNeedCreatedAt(
-            cached?.payload?.items || historyItems
-        );
-
-        // Reuse a ready table. Load again only when it is missing or Created At is absent.
-        if (!ready || needsCreatedAt) {
-            void loadHistoryMissions(actor, {
-                refresh: true,
-                silent: Boolean(cached?.payload),
-            });
-        }
+        // Always refresh from Firestore so newly completed / moved missions appear
+        // even when a ready cache is already painted.
+        void loadHistoryMissions(actor, {
+            refresh: true,
+            silent: Boolean(cached?.payload) || ready,
+        });
     });
 }
 
@@ -698,44 +694,29 @@ function processHistoryMissionLocal(docSnap, userId) {
     return item;
 }
 
-/** Non-blocking cleanup: drop history rows with no live org mission and no submission. */
-async function cleanupOrphanHistoryEntries(userId, missionIds = []) {
-    if (!userId || !missionIds.length) return 0;
-    const checks = await Promise.all(
-        missionIds.map(async (missionId) => {
-            try {
-                const orgSnap = await getDoc(
-                    doc(db, "organizations", userId, "missions", missionId)
-                );
-                if (orgSnap.exists()) return { missionId, exists: true };
-                const subSnap = await getDoc(doc(db, "mission_submissions", missionId));
-                return { missionId, exists: subSnap.exists() };
-            } catch (err) {
-                console.warn("[WARN] history orphan check:", missionId, err);
-                return { missionId, exists: true };
-            }
-        })
-    );
+/**
+ * Previously deleted history docs when live mission + submission were both gone.
+ * That removed valid historical missions after submissions were cleaned up.
+ * Keep as a no-op so History never drops rows automatically.
+ */
+async function cleanupOrphanHistoryEntries(_userId, _missionIds = []) {
+    return 0;
+}
 
-    let removed = 0;
-    await Promise.all(
-        checks
-            .filter((item) => !item.exists)
-            .map(async ({ missionId }) => {
-                try {
-                    await deleteDoc(
-                        doc(db, "organizations", userId, "history", missionId)
-                    );
-                    removed += 1;
-                } catch (deleteError) {
-                    console.error(
-                        `[ERROR] Error removing mission ${missionId} from history:`,
-                        deleteError
-                    );
-                }
-            })
-    );
-    return removed;
+function asHistoryDocSnap(id, data = {}) {
+    return {
+        id,
+        data: () => data || {},
+    };
+}
+
+function missionBelongsToOrg(data = {}, orgId = "") {
+    const oid = String(orgId || "").trim();
+    if (!oid) return true;
+    const candidate = String(
+        data.orgId || data.organizationId || data.organizationUID || ""
+    ).trim();
+    return !candidate || candidate === oid;
 }
 
 async function refineHistoryVolunteerCounts(items = []) {
@@ -1092,30 +1073,104 @@ async function loadHistoryMissions(user, { silent = false, refresh = true } = {}
     }
 
     try {
-        const historyRef = collection(db, "organizations", user.uid, "history");
-        const historySnapshot = await getDocs(historyRef);
+        const orgId = user.uid;
+        const byId = new Map();
+        const upsert = (id, data, { fromHistory = false } = {}) => {
+            if (!id) return;
+            const prev = byId.get(id) || {};
+            byId.set(id, {
+                ...prev,
+                ...data,
+                orgId: data.orgId || data.organizationId || prev.orgId || orgId,
+                __fromHistory: fromHistory || prev.__fromHistory === true,
+            });
+        };
 
-        if (historySnapshot.empty) {
+        // Include ALL missions for this org from every store — any status,
+        // any schedule year (past or upcoming), not only completed/this-year.
+        const [
+            historyResult,
+            liveResult,
+            submissionsByOrgId,
+            submissionsByOrganizationId,
+        ] = await Promise.allSettled([
+            getDocs(collection(db, "organizations", orgId, "history")),
+            getDocs(collection(db, "organizations", orgId, "missions")),
+            getDocs(
+                query(
+                    collection(db, "mission_submissions"),
+                    where("orgId", "==", orgId)
+                )
+            ),
+            getDocs(
+                query(
+                    collection(db, "mission_submissions"),
+                    where("organizationId", "==", orgId)
+                )
+            ),
+        ]);
+
+        const ingestSubmissionSnap = (result, label) => {
+            if (result.status !== "fulfilled") {
+                console.warn(`[WARN] history ${label}:`, result.reason);
+                return;
+            }
+            result.value.docs.forEach((d) => {
+                const data = d.data() || {};
+                if (!missionBelongsToOrg(data, orgId)) return;
+                upsert(d.id, data);
+            });
+        };
+
+        ingestSubmissionSnap(submissionsByOrgId, "mission_submissions.orgId");
+        ingestSubmissionSnap(
+            submissionsByOrganizationId,
+            "mission_submissions.organizationId"
+        );
+
+        if (liveResult.status === "fulfilled") {
+            liveResult.value.docs.forEach((d) => {
+                const data = d.data() || {};
+                if (!missionBelongsToOrg(data, orgId)) return;
+                upsert(d.id, data);
+            });
+        } else {
+            console.warn("[WARN] history live missions:", liveResult.reason);
+        }
+
+        if (historyResult.status === "fulfilled") {
+            historyResult.value.docs.forEach((d) =>
+                upsert(d.id, d.data() || {}, { fromHistory: true })
+            );
+        } else {
+            console.warn("[WARN] history collection:", historyResult.reason);
+        }
+
+        // Default period filter to All so year/month filters don't hide rows.
+        activeHistoryPeriod = "all";
+        syncHistoryPeriodSelect();
+
+        if (byId.size === 0) {
             setHistoryItems([], {
                 totalCompleted: 0,
                 thisMonth: 0,
                 totalVolunteers: 0,
             });
-            console.log("[INFO] No missions in history collection");
+            console.log("[INFO] No missions found for history union");
             return;
         }
 
         console.log(
-            `[INFO] Found ${historySnapshot.docs.length} missions in history collection`
+            `[INFO] History union: ${byId.size} missions (history + live + submissions, all years)`
         );
 
-        let validResults = historySnapshot.docs.map((docSnap) =>
-            processHistoryMissionLocal(docSnap, user.uid)
+        let validResults = Array.from(byId.entries()).map(([id, data]) =>
+            processHistoryMissionLocal(asHistoryDocSnap(id, data), orgId)
         );
         validResults = await enrichHistoryCreatedAt(validResults);
 
         validResults.sort(
-            (a, b) => (b.completedOnMs || 0) - (a.completedOnMs || 0)
+            (a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0)
         );
 
         const validMissionsCount = validResults.length;
