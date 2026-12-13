@@ -31,7 +31,8 @@ export function missionDetailCacheKey(missionId) {
 
 /** Per-volunteer details page cache key (scoped under org uid). */
 export function volunteerDetailCacheKey(userId) {
-    return `volunteer-detail-${userId}`;
+    // v2: activity includes full org join discovery (apps + roster + ledger)
+    return `volunteer-detail-v2-${userId}`;
 }
 
 /** Per-campaign details page cache key (scoped under org uid). */

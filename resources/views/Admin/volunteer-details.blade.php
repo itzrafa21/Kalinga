@@ -546,6 +546,15 @@
     .vol-activity-table thead th:last-child {
       border-radius: 0 11px 0 0;
     }
+    .vol-activity-title-link {
+      color: #166534;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .vol-activity-title-link:hover {
+      color: #15803d;
+      text-decoration: underline;
+    }
     .vol-activity-table tbody td {
       font-weight: 400;
       color: #374151;

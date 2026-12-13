@@ -32,6 +32,10 @@ import {
 } from "./admin-data-cache.js";
 import { openDocumentForView } from "./cloudinary-upload.js";
 import { setAdminLastUpdated } from "./admin-detail-meta.js";
+import {
+  compareDateMs,
+  wireDateSortHeader,
+} from "./table-date-sort.js";
 
 const volunteerId = document.body.dataset.volunteerId || "";
 
@@ -123,6 +127,8 @@ let currentVolunteerRaw = null;
 let volunteerGlobal = null;
 /** @type {Array<Record<string, any>>} */
 let volunteerActivityItems = [];
+/** @type {'asc'|'desc'} */
+let activityDateSortDir = "desc";
 let volunteerActivityFilter = "all";
 let volunteerActivityLoading = false;
 /** @type {Record<string, any>|null} */
@@ -245,32 +251,55 @@ function truncateActivityDescription(text, maxLen = 120) {
   return `${s.slice(0, maxLen)}…`;
 }
 
+function activityDetailHref(item = {}) {
+  const kind = String(item.kind || "");
+  if (kind === "donation") {
+    const campaignId = String(item.campaignId || "").trim();
+    if (!campaignId) return "";
+    return `/admin/campaigns/${encodeURIComponent(campaignId)}`;
+  }
+  if (kind === "mission") {
+    const missionId = String(item.id || "").trim();
+    if (!missionId) return "";
+    const orgId = String(item.orgId || "").trim();
+    return `/admin/missions/${encodeURIComponent(missionId)}${
+      orgId ? `?orgId=${encodeURIComponent(orgId)}` : ""
+    }`;
+  }
+  return "";
+}
+
+function activityTitleHtml(item = {}) {
+  const label = item.title || item.name || "—";
+  const href = activityDetailHref(item);
+  if (!href) return escapeHtml(label);
+  return `<a class="vol-activity-title-link" href="${escapeHtml(href)}">${escapeHtml(label)}</a>`;
+}
+
 function activityRowsHtml(filter = volunteerActivityFilter) {
   if (volunteerActivityLoading && !volunteerActivityItems.length) {
     return `<tr><td colspan="5" class="vol-activity-empty">Loading activity…</td></tr>`;
   }
-  const rows = volunteerActivityItems.filter((item) => {
-    if (filter === "missions") return item.kind === "mission";
-    if (filter === "donations") return item.kind === "donation";
-    return true;
-  });
+  const rows = volunteerActivityItems
+    .filter((item) => {
+      if (filter === "missions") return item.kind === "mission";
+      if (filter === "donations") return item.kind === "donation";
+      return true;
+    })
+    .sort((a, b) =>
+      compareDateMs(a.sortMs || 0, b.sortMs || 0, activityDateSortDir)
+    );
   if (!rows.length) {
     return `<tr><td colspan="5" class="vol-activity-empty">No activity yet</td></tr>`;
   }
   return rows
     .map((item) => {
       const fullDesc = String(item.description || "").trim();
-      const desc =
-        item.kind === "donation"
-          ? fullDesc ||
-            (item.amount > 0
-              ? `Donation · ₱${Number(item.amount).toLocaleString()}`
-              : "Donation")
-          : truncateActivityDescription(fullDesc, 120);
+      const desc = truncateActivityDescription(fullDesc, 120);
       return `
       <tr data-activity-kind="${escapeHtml(item.kind)}">
         <td class="text-nowrap">${escapeHtml(formatActivityDate(item.date))}</td>
-        <td>${escapeHtml(item.title || item.name || "—")}</td>
+        <td>${activityTitleHtml(item)}</td>
         <td ${fullDesc ? `title="${escapeHtml(fullDesc)}"` : ""}>${escapeHtml(desc)}</td>
         <td class="text-nowrap vol-activity-num">${activityHoursHtml(item)}</td>
         <td class="text-nowrap vol-activity-num">${activityPointsHtml(item)}</td>
@@ -294,6 +323,22 @@ function wireVolunteerDetailUi(root) {
         btn.getAttribute("data-vol-avatar-name") || "Volunteer photo"
       ).trim();
       openDocumentForView(url, name);
+    });
+  }
+
+  const dateSortHeader = root.querySelector("#volActivityDateSortHeader");
+  if (dateSortHeader) {
+    dateSortHeader.dataset.sortWired = "";
+    wireDateSortHeader(dateSortHeader, {
+      getDir: () => activityDateSortDir,
+      setDir: (dir) => {
+        activityDateSortDir = dir === "asc" ? "asc" : "desc";
+      },
+      onSort: () => {
+        root.querySelectorAll("[data-vol-activity-body]").forEach((tbody) => {
+          tbody.innerHTML = activityRowsHtml(volunteerActivityFilter);
+        });
+      },
     });
   }
 
@@ -535,6 +580,7 @@ async function buildMissionActivityItems(userId) {
     byMissionId.set(missionId, {
       kind: "mission",
       id: missionId,
+      orgId: orgId || "",
       orgName: orgName || "—",
       title: missionName || "Mission",
       name: missionName || "Mission",
@@ -599,6 +645,7 @@ async function buildMissionActivityItems(userId) {
       if ((!existing.orgName || existing.orgName === "—") && orgName) {
         existing.orgName = orgName;
       }
+      if (!existing.orgId && orgId) existing.orgId = orgId;
       if (!existing.description && description) {
         existing.description = description;
       }
@@ -613,6 +660,7 @@ async function buildMissionActivityItems(userId) {
     byMissionId.set(missionId, {
       kind: "mission",
       id: missionId,
+      orgId: orgId || "",
       orgName: orgName || "—",
       title: missionName || "Mission",
       name: missionName || "Mission",
@@ -652,7 +700,7 @@ async function loadVolunteerActivity(userId) {
 
   const resolveCampaignMeta = async (campaignId) => {
     const id = String(campaignId || "").trim();
-    if (!id) return { orgName: "", title: "" };
+    if (!id) return { orgName: "", title: "", description: "" };
     if (campaignTitleCache.has(id)) return campaignTitleCache.get(id);
     try {
       const snap = await getDoc(doc(db, "donation_campaigns", id));
@@ -660,11 +708,16 @@ async function loadVolunteerActivity(userId) {
       const meta = {
         orgName: data.orgName || data.organizationName || "",
         title: data.title || data.campaignTitle || data.name || "",
+        description:
+          data.description ||
+          data.campaignDescription ||
+          data.details ||
+          "",
       };
       campaignTitleCache.set(id, meta);
       return meta;
     } catch {
-      const empty = { orgName: "", title: "" };
+      const empty = { orgName: "", title: "", description: "" };
       campaignTitleCache.set(id, empty);
       return empty;
     }
@@ -688,23 +741,23 @@ async function loadVolunteerActivity(userId) {
       data.campaignId || data.campaign_id || campaignIdFromPath(path) || "";
     let orgName = data.orgName || data.organizationName || "";
     let title = data.campaignTitle || data.campaignName || data.title || "";
-    if ((!orgName || !title) && campaignId) {
+    let description = data.campaignDescription || "";
+    if (campaignId) {
       const meta = await resolveCampaignMeta(campaignId);
       orgName = orgName || meta.orgName || "";
       title = title || meta.title || "";
+      description = meta.description || description || "";
     }
     if (!title) title = "Campaign";
     const prev = donationById.get(id);
     const next = {
       kind: "donation",
       id,
+      campaignId: campaignId || "",
       orgName: orgName || "—",
       title,
       name: title,
-      description:
-        amountPesos > 0
-          ? `Donation · ₱${amountPesos.toLocaleString()}`
-          : "Donation",
+      description: description || "—",
       date: data.paidAt || data.donatedAt || data.createdAt || data.updatedAt || null,
       amount: amountPesos,
       sortMs: toActivityMs(
@@ -1064,7 +1117,11 @@ function renderVolunteer(volunteer) {
       <table class="vol-activity-table">
         <thead>
           <tr>
-            <th>Date</th>
+            <th class="th-sortable" id="volActivityDateSortHeader" aria-sort="descending">
+              <button type="button" class="th-sort-btn">
+                Date <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i>
+              </button>
+            </th>
             <th>Title</th>
             <th>Description</th>
             <th class="vol-activity-num">Hours</th>

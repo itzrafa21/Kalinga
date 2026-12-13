@@ -123,9 +123,11 @@ export function applicationBelongsToOrg(
         ((refPath.startsWith("missions/") &&
             refPath.includes("/applications/")) ||
             (refPath.startsWith("organizations/") &&
-                refPath.includes("/missions/") &&
+                (refPath.includes("/missions/") ||
+                    refPath.includes("/history/")) &&
                 refPath.includes("/applications/"))) &&
-        orgMissionById.has(missionId)
+        (orgMissionById.has(missionId) ||
+            refPath.startsWith(`organizations/${orgId}/`))
     ) {
         return true;
     }

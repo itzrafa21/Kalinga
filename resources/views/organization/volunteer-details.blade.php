@@ -443,6 +443,15 @@
     }
     .vol-activity-table thead th:first-child { border-radius: 11px 0 0 0; }
     .vol-activity-table thead th:last-child { border-radius: 0 11px 0 0; }
+    .vol-activity-title-link {
+      color: #166534;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .vol-activity-title-link:hover {
+      color: #15803d;
+      text-decoration: underline;
+    }
     .vol-activity-table tbody td {
       font-weight: 400;
       color: #374151;
@@ -585,15 +594,20 @@
             <table class="vol-activity-table">
               <thead>
                 <tr>
-                  <th>Date</th>
+                  <th class="th-sortable" id="volActivityDateSortHeader" aria-sort="descending">
+                    <button type="button" class="th-sort-btn">
+                      Date <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i>
+                    </button>
+                  </th>
                   <th>Title</th>
                   <th>Description</th>
+                  <th class="vol-activity-num">Amount</th>
                   <th class="vol-activity-num">Hours</th>
                   <th class="vol-activity-num">Points</th>
                 </tr>
               </thead>
               <tbody id="volActivityTableBody" data-vol-activity-body>
-                <tr><td colspan="5" class="vol-activity-empty">No activity yet</td></tr>
+                <tr><td colspan="6" class="vol-activity-empty">No activity yet</td></tr>
               </tbody>
             </table>
           </div>

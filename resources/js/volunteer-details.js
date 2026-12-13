@@ -28,6 +28,7 @@ import {
 import {
     computeMissionDurationHours,
     loadPlatformConfig,
+    resolveMissionPoints,
     resolveUnlockedBadges,
     resolveVolunteerLevel,
 } from "./platform-config.js";
@@ -50,6 +51,7 @@ import {
 import {
     parseSortableDateMs,
     compareDateMs,
+    wireDateSortHeader,
 } from "./table-date-sort.js";
 
 let applicantUserId = null;
@@ -70,6 +72,8 @@ let volunteerStats = {
 const missionHoursCache = new Map();
 let volunteerDetailTab = "overview";
 let volunteerActivityFilter = "all";
+/** @type {'asc'|'desc'} */
+let activityDateSortDir = "desc";
 let volunteerActivityItems = [];
 let volunteerActivityLoading = false;
 let cachedOrgDisplayName = "";
@@ -118,12 +122,30 @@ function isApprovedStatus(status) {
 }
 
 function isParticipationStatus(status) {
-    const s = (status || "").toLowerCase();
+    const s = String(status || "").trim().toLowerCase();
+    if (!s) return false;
     return (
         s === "approved" ||
         s === "accepted" ||
-        s === "completed"
+        s === "completed" ||
+        s === "attended" ||
+        s === "joined" ||
+        s === "active" ||
+        s === "present"
     );
+}
+
+function applicationMatchesUser(data = {}, docId = "", userId = "") {
+    const uid = String(userId || "").trim();
+    if (!uid) return false;
+    const candidates = [
+        data.userId,
+        data.volunteerId,
+        data.applicantId,
+        data.uid,
+        docId,
+    ];
+    return candidates.some((v) => String(v || "").trim() === uid);
 }
 
 function isMissionDataCompleted(mission) {
@@ -347,14 +369,18 @@ async function mergeLedgerCompletedMissions(orgId, userId) {
             const missionId = ledgerDoc.id;
             const ledgerOrgId = data.orgId || "";
 
-            if (ledgerOrgId && ledgerOrgId !== orgId) continue;
+            const matchesOrg =
+                !ledgerOrgId ||
+                ledgerOrgId === orgId ||
+                String(data.organizationId || "") === orgId;
+            if (!matchesOrg) continue;
 
             let mission = orgMissionById.get(missionId);
             if (!mission) {
                 mission = await fetchMissionDoc(orgId, missionId);
                 if (mission) orgMissionById.set(missionId, mission);
             }
-            if (!mission || !missionBelongsToOrg(mission, orgId)) continue;
+            if (mission && !missionBelongsToOrg(mission, orgId)) continue;
 
             const existing = byMission.get(missionId);
             const record = {
@@ -371,8 +397,9 @@ async function mergeLedgerCompletedMissions(orgId, userId) {
                 missionId,
                 missionName:
                     existing?.missionName ||
-                    mission.missionName ||
-                    mission.name ||
+                    data.missionName ||
+                    mission?.missionName ||
+                    mission?.name ||
                     "Mission",
                 points: Number(data.points) || Number(existing?.points) || 0,
                 durationHours:
@@ -527,12 +554,29 @@ async function mergeGlobalCompletedMissionsForTable(userId, orgId) {
     applicantApplications = Array.from(byMission.values());
 }
 
+function applicationBelongsToCoordinatorOrg(app, orgId = coordinatorOrgId) {
+    const oid = String(orgId || "").trim();
+    if (!oid) return true;
+    const appOrg = String(app?.orgId || app?.organizationId || "").trim();
+    if (appOrg && appOrg === oid) return true;
+    const missionId = String(app?.missionId || "").trim();
+    if (missionId && orgMissionById.has(missionId)) {
+        const mission = orgMissionById.get(missionId) || {};
+        return missionBelongsToOrg(mission, oid) || historyMissionIds.has(missionId);
+    }
+    if (missionId && historyMissionIds.has(missionId)) return true;
+    return !appOrg;
+}
+
+/** Missions this volunteer joined for the current org (approved / accepted / completed). */
 function getAttendedMissions() {
+    const orgId = String(coordinatorOrgId || "").trim();
     return applicantApplications
         .filter((a) => {
             if (!isParticipationStatus(a.status)) return false;
-            if (a.fromPointsLedger || a.fromGlobalTable) return true;
-            return isMissionCompleted(a.missionId);
+            if (!applicationBelongsToCoordinatorOrg(a, orgId)) return false;
+            // Activity shows joined missions for this org — not only completed ones.
+            return true;
         })
         .map((a) => {
             const mission = orgMissionById.get(a.missionId) || {};
@@ -544,8 +588,14 @@ function getAttendedMissions() {
                     mission.name ||
                     "Mission",
                 missionDate: formatMissionDate(mission),
-                missionDescription: mission.description || "",
-                sortDate: mission.date || mission.endDate || "",
+                missionDescription: mission.description || a.missionDescription || "",
+                sortDate:
+                    mission.date ||
+                    mission.endDate ||
+                    a.approvedAt ||
+                    a.completedAt ||
+                    a.appliedAt ||
+                    "",
             };
         })
         .sort((a, b) =>
@@ -643,10 +693,17 @@ async function buildOrgMissionMap(orgId) {
         if (inHistory) historyMissionIds.add(id);
     };
 
-    const [orgMissionsResult, historyResult] = await Promise.allSettled([
-        getDocs(collection(db, "organizations", orgId, "missions")),
-        getDocs(collection(db, "organizations", orgId, "history")),
-    ]);
+    const [orgMissionsResult, historyResult, submissionsResult] =
+        await Promise.allSettled([
+            getDocs(collection(db, "organizations", orgId, "missions")),
+            getDocs(collection(db, "organizations", orgId, "history")),
+            getDocs(
+                query(
+                    collection(db, "mission_submissions"),
+                    where("orgId", "==", orgId)
+                )
+            ),
+        ]);
 
     if (orgMissionsResult.status === "fulfilled") {
         orgMissionsResult.value.docs.forEach((missionDoc) => {
@@ -664,6 +721,23 @@ async function buildOrgMissionMap(orgId) {
         console.warn("[WARN] organizations/history:", historyResult.reason);
     }
 
+    // Include submission-only missions so join lookups still find orphan apps/rosters.
+    if (submissionsResult.status === "fulfilled") {
+        submissionsResult.value.docs.forEach((missionDoc) => {
+            if (map.has(missionDoc.id)) return;
+            const data = missionDoc.data() || {};
+            addMission(missionDoc.id, {
+                ...data,
+                orgId: data.orgId || data.organizationId || orgId,
+            });
+        });
+    } else {
+        console.warn(
+            "[WARN] mission_submissions for org map:",
+            submissionsResult.reason
+        );
+    }
+
     return map;
 }
 
@@ -679,7 +753,7 @@ function buildApplicationRecord(
     return {
         orgId: orgId || data.orgId || data.organizationId || mission?.orgId || "",
         id: docSnap.id,
-        userApplicationId: data.userApplicationId || "",
+        userApplicationId: data.userApplicationId || docSnap.id || "",
         storage,
         userId: data.userId || userId,
         name: data.displayName || data.name || "",
@@ -688,74 +762,248 @@ function buildApplicationRecord(
         occupation: data.occupation || "",
         status: data.status || "pending",
         missionId,
-        missionName: data.missionName || mission?.missionName || mission?.name || "Mission",
+        missionName:
+            data.missionName || mission?.missionName || mission?.name || "Mission",
+        points:
+            Number(data.points ?? data.missionPoints ?? data.missionPointsAwarded) ||
+            0,
+        durationHours:
+            Number(
+                data.durationHours ??
+                    data.missionDurationHours ??
+                    data.hours ??
+                    data.totalHours
+            ) || 0,
+        approvedAt: data.approvedAt || data.acceptedAt || null,
+        completedAt: data.completedAt || data.attendedAt || null,
+        appliedAt: data.appliedAt || data.createdAt || null,
+        missionDescription: data.missionDescription || mission?.description || "",
     };
+}
+
+function mergeJoinedMissionRecord(byMission, missionId, record) {
+    if (!missionId || !record) return;
+    const existing = byMission.get(missionId);
+    if (!existing) {
+        byMission.set(missionId, record);
+        return;
+    }
+    const existingJoined = isParticipationStatus(existing.status);
+    const incomingJoined = isParticipationStatus(record.status);
+    if (incomingJoined && !existingJoined) {
+        byMission.set(missionId, record);
+        return;
+    }
+    byMission.set(missionId, {
+        ...existing,
+        ...record,
+        status: incomingJoined ? record.status : existing.status,
+        points: Number(record.points) || Number(existing.points) || 0,
+        durationHours:
+            Number(record.durationHours) || Number(existing.durationHours) || 0,
+        missionName:
+            (record.missionName && record.missionName !== "Mission"
+                ? record.missionName
+                : existing.missionName) || "Mission",
+        fromPointsLedger:
+            Boolean(existing.fromPointsLedger) || Boolean(record.fromPointsLedger),
+    });
+}
+
+async function ensureOrgMissionInMap(orgId, missionId) {
+    if (!missionId) return null;
+    if (orgMissionById.has(missionId)) return orgMissionById.get(missionId);
+    const fetched = await fetchMissionDoc(orgId, missionId);
+    if (fetched && missionBelongsToOrg(fetched, orgId)) {
+        orgMissionById.set(missionId, fetched);
+        return fetched;
+    }
+    return null;
+}
+
+async function ingestApplicationDoc(byMission, docSnap, orgId, userId, storageHint = "") {
+    const data = docSnap.data() || {};
+    const path = String(docSnap.ref?.path || "");
+    const underUserApps = Boolean(
+        userId && path.startsWith(`users/${userId}/applications/`)
+    );
+    if (
+        !underUserApps &&
+        !applicationMatchesUser(data, docSnap.id, userId)
+    ) {
+        return;
+    }
+    // Missing status on roster/app copies is treated as approved/joined.
+    const status = data.status || "approved";
+    if (!isParticipationStatus(status)) return;
+
+    let missionId = inferMissionIdForOrg(
+        data,
+        orgMissionById,
+        path,
+        orgId
+    );
+    if (!missionId) {
+        missionId = resolveMissionIdFromApplication(data, path);
+    }
+    if (!missionId && path) {
+        // organizations/{org}/missions|history/{missionId}/applications/{id}
+        const parts = path.split("/");
+        const mIdx = parts.findIndex(
+            (p) => p === "missions" || p === "history"
+        );
+        if (mIdx >= 0 && parts[mIdx + 1]) missionId = parts[mIdx + 1];
+    }
+    if (!missionId && data.missionId) missionId = String(data.missionId).trim();
+    if (!missionId) return;
+
+    await ensureOrgMissionInMap(orgId, missionId);
+
+    const underThisOrgPath = Boolean(
+        orgId && path.startsWith(`organizations/${orgId}/`)
+    );
+    const belongs =
+        underThisOrgPath ||
+        applicationBelongsToOrg(
+            data,
+            missionId,
+            orgMissionById,
+            orgId,
+            path
+        ) ||
+        orgMissionById.has(missionId) ||
+        historyMissionIds.has(missionId) ||
+        String(data.orgId || data.organizationId || "") === String(orgId);
+    if (!belongs) return;
+
+    let storage = storageHint || STORAGE_MISSIONS_SUB;
+    if (path.startsWith("users/")) storage = STORAGE_USERS_SUB;
+    else if (path.startsWith("applications/")) storage = STORAGE_USERS_SUB;
+
+    const mission = orgMissionById.get(missionId);
+    mergeJoinedMissionRecord(
+        byMission,
+        missionId,
+        buildApplicationRecord(
+            docSnap,
+            {
+                ...data,
+                status,
+                userApplicationId: data.userApplicationId || docSnap.id,
+            },
+            missionId,
+            mission,
+            storage,
+            userId,
+            orgId
+        )
+    );
+}
+
+/** Load all apps under a mission applications col; filter to this user client-side. */
+async function loadMissionApplicationsForUser(orgId, missionId, userId, sub = "missions") {
+    try {
+        const snap = await getDocs(
+            collection(db, "organizations", orgId, sub, missionId, "applications")
+        );
+        return snap.docs.filter((d) =>
+            applicationMatchesUser(d.data() || {}, d.id, userId)
+        );
+    } catch (err) {
+        console.warn(
+            "[WARN] mission applications scan:",
+            orgId,
+            sub,
+            missionId,
+            err
+        );
+        return [];
+    }
 }
 
 async function loadApplicantApplications(orgId, userId) {
     const byMission = new Map();
 
-    const mergeApp = (missionId, record) => {
-        if (!missionId || !orgMissionById.has(missionId)) return;
-        const existing = byMission.get(missionId);
-        if (!existing) {
-            byMission.set(missionId, record);
-            return;
-        }
-        const existingApproved = isApprovedStatus(existing.status);
-        const incomingApproved = isApprovedStatus(record.status);
-        if (incomingApproved && !existingApproved) {
-            byMission.set(missionId, record);
-            return;
-        }
-        if (
-            incomingApproved === existingApproved &&
-            record.storage === STORAGE_MISSIONS_SUB
-        ) {
-            byMission.set(missionId, record);
-        }
-    };
-
+    // A) users/{userId}/applications
     try {
         const userAppsSnap = await getDocs(
             collection(db, "users", userId, "applications")
         );
         for (const docSnap of userAppsSnap.docs) {
-            const data = docSnap.data();
-            const missionId = inferMissionIdForOrg(
-                data,
-                orgMissionById,
-                docSnap.ref.path,
-                orgId
-            );
-            if (
-                !missionId ||
-                !applicationBelongsToOrg(
-                    data,
-                    missionId,
-                    orgMissionById,
-                    orgId,
-                    docSnap.ref.path
-                )
-            ) {
-                continue;
-            }
-            const mission = orgMissionById.get(missionId);
-            mergeApp(
-                missionId,
-                buildApplicationRecord(
-                    docSnap,
-                    { ...data, userApplicationId: docSnap.id },
-                    missionId,
-                    mission,
-                    STORAGE_USERS_SUB,
-                    userId,
-                    orgId
-                )
+            await ingestApplicationDoc(
+                byMission,
+                docSnap,
+                orgId,
+                userId,
+                STORAGE_USERS_SUB
             );
         }
     } catch (err) {
         console.warn("[WARN] users applications:", err);
+    }
+
+    // B) collectionGroup(applications) for this user (org mission apps, legacy)
+    try {
+        const cgSnap = await getDocs(
+            query(
+                collectionGroup(db, "applications"),
+                where("userId", "==", userId)
+            )
+        );
+        for (const docSnap of cgSnap.docs) {
+            await ingestApplicationDoc(
+                byMission,
+                docSnap,
+                orgId,
+                userId,
+                STORAGE_MISSIONS_SUB
+            );
+        }
+    } catch (err) {
+        console.warn("[WARN] collectionGroup applications:", err);
+    }
+
+    // C) Per-mission org applications — full scan + client filter (same as
+    // volunteers list). Catches missing userId indexes / volunteerId fields.
+    const missionIds = [...orgMissionById.keys()];
+    await Promise.all(
+        missionIds.map(async (missionId) => {
+            for (const sub of ["missions", "history"]) {
+                const docs = await loadMissionApplicationsForUser(
+                    orgId,
+                    missionId,
+                    userId,
+                    sub
+                );
+                for (const docSnap of docs) {
+                    await ingestApplicationDoc(
+                        byMission,
+                        docSnap,
+                        orgId,
+                        userId,
+                        STORAGE_MISSIONS_SUB
+                    );
+                }
+            }
+        })
+    );
+
+    // D) Legacy root applications/{id}
+    try {
+        const rootSnap = await getDocs(
+            query(collection(db, "applications"), where("userId", "==", userId))
+        );
+        for (const docSnap of rootSnap.docs) {
+            await ingestApplicationDoc(
+                byMission,
+                docSnap,
+                orgId,
+                userId,
+                STORAGE_USERS_SUB
+            );
+        }
+    } catch (err) {
+        console.warn("[WARN] root applications:", err);
     }
 
     return Array.from(byMission.values());
@@ -768,89 +1016,102 @@ async function mergeApplicantFromOrgRosters(orgId, userId) {
         byMission.set(app.missionId, app);
     }
 
-    const missionIdsToCheck = [...orgMissionById.keys()].filter((missionId) =>
-        isMissionCompleted(missionId)
-    );
+    // Check live + history missions for this org — volunteer may be on roster
+    // even when the mission is still open.
+    const missionIdsToCheck = [...orgMissionById.keys()];
 
     await Promise.all(
         missionIdsToCheck.map(async (missionId) => {
             const mission = orgMissionById.get(missionId);
             try {
-                const rosterRef = doc(
-                    db,
-                    "organizations",
-                    orgId,
-                    "missions",
-                    missionId,
-                    "volunteers",
-                    userId
-                );
-                const rosterSnap = await getDoc(rosterRef);
-                let rosterData = rosterSnap.exists() ? rosterSnap.data() : null;
+                let rosterData = null;
+                const rosterPaths = [
+                    ["missions", missionId, "volunteers", userId],
+                    ["history", missionId, "volunteers", userId],
+                ];
+                for (const parts of rosterPaths) {
+                    try {
+                        const rosterSnap = await getDoc(
+                            doc(db, "organizations", orgId, ...parts)
+                        );
+                        if (rosterSnap.exists()) {
+                            rosterData = rosterSnap.data();
+                            break;
+                        }
+                    } catch {
+                        /* try next */
+                    }
+                }
 
                 if (!rosterData) {
-                    const rosterQuery = await getDocs(
-                        query(
-                            collection(
-                                db,
-                                "organizations",
-                                orgId,
-                                "missions",
-                                missionId,
-                                "volunteers"
-                            ),
-                            where("userId", "==", userId)
-                        )
-                    );
-                    if (!rosterQuery.empty) {
-                        rosterData = rosterQuery.docs[0].data();
+                    for (const sub of ["missions", "history"]) {
+                        try {
+                            const rosterQuery = await getDocs(
+                                query(
+                                    collection(
+                                        db,
+                                        "organizations",
+                                        orgId,
+                                        sub,
+                                        missionId,
+                                        "volunteers"
+                                    ),
+                                    where("userId", "==", userId)
+                                )
+                            );
+                            if (!rosterQuery.empty) {
+                                rosterData = rosterQuery.docs[0].data();
+                                break;
+                            }
+                        } catch {
+                            /* try next */
+                        }
                     }
                 }
 
                 if (!rosterData) return;
 
-                const rosterStatus = (rosterData.status || "approved").toLowerCase();
-                if (!isApprovedStatus(rosterStatus)) return;
+                const rosterStatus = rosterData.status || "approved";
+                if (!isParticipationStatus(rosterStatus)) return;
 
-                const existing = byMission.get(missionId);
-                const record = {
+                mergeJoinedMissionRecord(byMission, missionId, {
                     orgId,
-                    id: existing?.id || rosterData.applicationId || "",
-                    userApplicationId:
-                        existing?.userApplicationId ||
-                        rosterData.userApplicationId ||
-                        "",
-                    storage: existing?.storage || STORAGE_MISSIONS_SUB,
+                    id: rosterData.applicationId || missionId,
+                    userApplicationId: rosterData.userApplicationId || "",
+                    storage: STORAGE_MISSIONS_SUB,
                     userId,
-                    name:
-                        existing?.name ||
-                        rosterData.displayName ||
-                        rosterData.name ||
-                        "",
-                    email: existing?.email || rosterData.email || "",
+                    name: rosterData.displayName || rosterData.name || "",
+                    email: rosterData.email || "",
                     phone:
-                        existing?.phone ||
                         rosterData.mobileNumber ||
                         rosterData.phone ||
+                        rosterData.mobile ||
                         "",
-                    occupation: existing?.occupation || rosterData.occupation || "",
-                    status: "approved",
+                    occupation: rosterData.occupation || "",
+                    status: rosterStatus,
                     missionId,
                     missionName:
                         rosterData.missionName ||
-                        existing?.missionName ||
-                        mission.missionName ||
-                        mission.name ||
+                        mission?.missionName ||
+                        mission?.name ||
                         "Mission",
-                };
-
-                if (
-                    !existing ||
-                    !isApprovedStatus(existing.status) ||
-                    record.storage === STORAGE_MISSIONS_SUB
-                ) {
-                    byMission.set(missionId, record);
-                }
+                    points:
+                        Number(
+                            rosterData.points ??
+                                rosterData.missionPoints ??
+                                rosterData.missionPointsAwarded
+                        ) || 0,
+                    durationHours:
+                        Number(
+                            rosterData.durationHours ??
+                                rosterData.hours ??
+                                rosterData.totalHours
+                        ) || 0,
+                    approvedAt: rosterData.approvedAt || null,
+                    completedAt: rosterData.completedAt || null,
+                    appliedAt: rosterData.appliedAt || rosterData.createdAt || null,
+                    missionDescription: mission?.description || "",
+                });
             } catch (err) {
                 console.warn(
                     "[WARN] roster",
@@ -929,6 +1190,13 @@ function setProfileField(id, value) {
     if (el) el.textContent = value;
 }
 
+function activityAmountHtml(item) {
+    if (item.kind !== "donation") return "—";
+    const amount = Number(item.amount) || 0;
+    if (!(amount > 0)) return "—";
+    return escapeHtml(`₱${amount.toLocaleString()}`);
+}
+
 function activityHoursHtml(item) {
     if (item.kind === "donation") return "—";
     const hours = Number(item.hours) || 0;
@@ -941,33 +1209,54 @@ function activityPointsHtml(item) {
     return escapeHtml(String(points));
 }
 
+function activityDetailHref(item = {}) {
+    const kind = String(item.kind || "");
+    if (kind === "donation") {
+        const campaignId = String(item.campaignId || "").trim();
+        if (!campaignId) return "";
+        return `/donation/campaigns/${encodeURIComponent(campaignId)}`;
+    }
+    if (kind === "mission") {
+        const missionId = String(item.id || "").trim();
+        if (!missionId) return "";
+        return `/missions/details?id=${encodeURIComponent(missionId)}`;
+    }
+    return "";
+}
+
+function activityTitleHtml(item = {}) {
+    const label = item.title || item.name || "—";
+    const href = activityDetailHref(item);
+    if (!href) return escapeHtml(label);
+    return `<a class="vol-activity-title-link" href="${escapeHtml(href)}">${escapeHtml(label)}</a>`;
+}
+
 function activityRowsHtml(filter = volunteerActivityFilter) {
     if (volunteerActivityLoading && !volunteerActivityItems.length) {
-        return `<tr><td colspan="5" class="vol-activity-empty">Loading activity…</td></tr>`;
+        return `<tr><td colspan="6" class="vol-activity-empty">Loading activity…</td></tr>`;
     }
-    const rows = volunteerActivityItems.filter((item) => {
-        if (filter === "missions") return item.kind === "mission";
-        if (filter === "donations") return item.kind === "donation";
-        return true;
-    });
+    const rows = volunteerActivityItems
+        .filter((item) => {
+            if (filter === "missions") return item.kind === "mission";
+            if (filter === "donations") return item.kind === "donation";
+            return true;
+        })
+        .sort((a, b) =>
+            compareDateMs(a.sortMs || 0, b.sortMs || 0, activityDateSortDir)
+        );
     if (!rows.length) {
-        return `<tr><td colspan="5" class="vol-activity-empty">No activity yet</td></tr>`;
+        return `<tr><td colspan="6" class="vol-activity-empty">No activity yet</td></tr>`;
     }
     return rows
         .map((item) => {
             const fullDesc = String(item.description || "").trim();
-            const desc =
-                item.kind === "donation"
-                    ? fullDesc ||
-                      (item.amount > 0
-                          ? `Donation · ₱${Number(item.amount).toLocaleString()}`
-                          : "Donation")
-                    : truncateDescription(fullDesc, 120);
+            const desc = truncateDescription(fullDesc, 120);
             return `
       <tr data-activity-kind="${escapeHtml(item.kind)}">
         <td class="text-nowrap">${escapeHtml(formatActivityDate(item.date))}</td>
-        <td>${escapeHtml(item.title || item.name || "—")}</td>
+        <td>${activityTitleHtml(item)}</td>
         <td ${fullDesc ? `title="${escapeHtml(fullDesc)}"` : ""}>${escapeHtml(desc)}</td>
+        <td class="text-nowrap vol-activity-num">${activityAmountHtml(item)}</td>
         <td class="text-nowrap vol-activity-num">${activityHoursHtml(item)}</td>
         <td class="text-nowrap vol-activity-num">${activityPointsHtml(item)}</td>
       </tr>`;
@@ -985,6 +1274,14 @@ function wireVolunteerDetailUi() {
     const root = document.getElementById("detailContent");
     if (!root || volunteerDetailUiWired) return;
     volunteerDetailUiWired = true;
+
+    wireDateSortHeader(document.getElementById("volActivityDateSortHeader"), {
+        getDir: () => activityDateSortDir,
+        setDir: (dir) => {
+            activityDateSortDir = dir === "asc" ? "asc" : "desc";
+        },
+        onSort: () => renderActivityTable(),
+    });
 
     root.querySelectorAll("[data-vol-activity-filter]").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -1144,9 +1441,10 @@ async function resolveOrgDisplayName(orgId) {
     return cachedOrgDisplayName;
 }
 
-async function loadPointsLedgerByMission(userId) {
+async function loadPointsLedgerByMission(userId, orgId = "") {
     const byMission = new Map();
     if (!userId) return byMission;
+    const oid = String(orgId || coordinatorOrgId || "").trim();
     try {
         const ledgerSnap = await getDocs(
             collection(db, "users", userId, "pointsLedger")
@@ -1155,17 +1453,29 @@ async function loadPointsLedgerByMission(userId) {
             const data = ledgerDoc.data() || {};
             const missionId = ledgerDoc.id;
             if (!missionId) return;
+            const ledgerOrg = String(
+                data.orgId || data.organizationId || ""
+            ).trim();
+            if (oid && ledgerOrg && ledgerOrg !== oid) return;
+            // If ledger has no orgId, keep only when mission is in this org map/history.
+            if (oid && !ledgerOrg) {
+                const inOrgMap = orgMissionById.has(missionId);
+                const inHistory = historyMissionIds.has(missionId);
+                if (!inOrgMap && !inHistory) return;
+            }
             byMission.set(missionId, {
                 points: Number(data.points) || 0,
-                hours: Number(
-                    data.durationHours ??
-                        data.missionDurationHours ??
-                        data.hours ??
-                        data.totalHours
-                ) || 0,
+                hours:
+                    Number(
+                        data.durationHours ??
+                            data.missionDurationHours ??
+                            data.hours ??
+                            data.totalHours
+                    ) || 0,
                 missionName: data.missionName || data.name || data.title || "",
-                awardedAt: data.awardedAt || data.createdAt || data.updatedAt || null,
-                orgId: data.orgId || data.organizationId || "",
+                awardedAt:
+                    data.awardedAt || data.createdAt || data.updatedAt || null,
+                orgId: ledgerOrg || oid,
             });
         });
     } catch (err) {
@@ -1175,58 +1485,101 @@ async function loadPointsLedgerByMission(userId) {
 }
 
 async function buildMissionActivityFromAttended() {
+    await loadPlatformConfig();
+    const orgId = String(coordinatorOrgId || "").trim();
     const attended = getAttendedMissions();
-    const ledgerByMission = await loadPointsLedgerByMission(applicantUserId);
+    const ledgerByMission = await loadPointsLedgerByMission(
+        applicantUserId,
+        orgId
+    );
+
+    // Also surface ledger-only org missions the volunteer earned points on.
+    for (const [missionId, ledger] of ledgerByMission.entries()) {
+        if (attended.some((row) => row.missionId === missionId)) continue;
+        if (!orgMissionById.has(missionId)) {
+            const fetched = await fetchMissionDoc(orgId, missionId);
+            if (fetched) orgMissionById.set(missionId, fetched);
+        }
+        const mission = orgMissionById.get(missionId) || {};
+        attended.push({
+            missionId,
+            orgId: orgId || ledger.orgId,
+            status: "approved",
+            fromPointsLedger: true,
+            points: ledger.points,
+            durationHours: ledger.hours,
+            missionName:
+                ledger.missionName ||
+                mission.missionName ||
+                mission.name ||
+                "Mission",
+            missionDescription: mission.description || "",
+            sortDate:
+                ledger.awardedAt || mission.date || mission.endDate || "",
+            missionDate: formatMissionDate(mission),
+        });
+    }
+
     const items = [];
     for (const row of attended) {
         const missionId = row.missionId;
+        if (!missionId) continue;
+        if (!orgMissionById.has(missionId)) {
+            const fetched = await fetchMissionDoc(
+                orgId || row.orgId || "",
+                missionId
+            );
+            if (fetched) orgMissionById.set(missionId, fetched);
+        }
         const mission = orgMissionById.get(missionId) || {};
         const ledger = ledgerByMission.get(missionId) || null;
+
         let hours =
-            Number(row.durationHours) ||
             Number(ledger?.hours) ||
+            Number(row.durationHours) ||
+            hoursFromApplicationOrMission(row, mission) ||
             0;
         if (!(hours > 0)) {
             try {
                 hours = await resolveMissionDurationHours(
                     missionId,
-                    coordinatorOrgId || row.orgId || ledger?.orgId || ""
+                    orgId || row.orgId || ledger?.orgId || ""
                 );
             } catch {
                 hours = computeMissionDurationHours(mission) || 0;
             }
         }
-        if (!(hours > 0)) {
-            hours = hoursFromApplicationOrMission(row, mission) || 0;
-        }
-        const points =
+        hours = Math.round((Number(hours) || 0) * 10) / 10;
+
+        let points =
             Number(ledger?.points) ||
             Number(row.points) ||
             0;
+        if (!(points > 0)) {
+            points = Number(resolveMissionPoints(mission)) || 0;
+        }
+
         const description =
-            mission.description ||
-            row.missionDescription ||
-            "";
+            mission.description || row.missionDescription || "";
         const date =
             ledger?.awardedAt ||
             row.sortDate ||
             row.missionDate ||
+            mission.date ||
+            mission.endDate ||
             null;
+        const title =
+            row.missionName ||
+            ledger?.missionName ||
+            mission.missionName ||
+            mission.name ||
+            "Mission";
+
         items.push({
             kind: "mission",
             id: missionId,
-            title:
-                row.missionName ||
-                ledger?.missionName ||
-                mission.missionName ||
-                mission.name ||
-                "Mission",
-            name:
-                row.missionName ||
-                ledger?.missionName ||
-                mission.missionName ||
-                mission.name ||
-                "Mission",
+            title,
+            name: title,
             description,
             date,
             hours,
@@ -1252,7 +1605,7 @@ async function loadVolunteerDonationActivity(userId) {
 
     const resolveCampaignMeta = async (campaignId) => {
         const id = String(campaignId || "").trim();
-        if (!id) return { orgName: "", title: "", orgId: "" };
+        if (!id) return { orgName: "", title: "", orgId: "", description: "" };
         if (campaignTitleCache.has(id)) return campaignTitleCache.get(id);
         try {
             const snap = await getDoc(doc(db, "donation_campaigns", id));
@@ -1261,11 +1614,21 @@ async function loadVolunteerDonationActivity(userId) {
                 orgName: data.orgName || data.organizationName || "",
                 title: data.title || data.campaignTitle || data.name || "",
                 orgId: data.orgId || data.organizationId || "",
+                description:
+                    data.description ||
+                    data.campaignDescription ||
+                    data.details ||
+                    "",
             };
             campaignTitleCache.set(id, meta);
             return meta;
         } catch {
-            const empty = { orgName: "", title: "", orgId: "" };
+            const empty = {
+                orgName: "",
+                title: "",
+                orgId: "",
+                description: "",
+            };
             campaignTitleCache.set(id, empty);
             return empty;
         }
@@ -1287,11 +1650,13 @@ async function loadVolunteerDonationActivity(userId) {
         let orgName = data.orgName || data.organizationName || "";
         let title = data.campaignTitle || data.campaignName || data.title || "";
         let orgId = data.orgId || data.organizationId || "";
-        if ((!orgName || !title || !orgId) && campaignId) {
+        let description = data.campaignDescription || "";
+        if (campaignId) {
             const meta = await resolveCampaignMeta(campaignId);
             orgName = orgName || meta.orgName || "";
             title = title || meta.title || "";
             orgId = orgId || meta.orgId || "";
+            description = meta.description || description || "";
         }
 
         // Org portal: only show donations tied to this organization when possible.
@@ -1315,13 +1680,11 @@ async function loadVolunteerDonationActivity(userId) {
         const next = {
             kind: "donation",
             id,
+            campaignId: campaignId || "",
             orgName: orgName || (await resolveOrgDisplayName(coordinatorOrgId)),
             title,
             name: title,
-            description:
-                amount > 0
-                    ? `Donation · ₱${amount.toLocaleString()}`
-                    : "Donation",
+            description: description || "—",
             date,
             amount,
             sortMs: parseSortableDateMs(date) || 0,
@@ -1395,6 +1758,21 @@ async function refreshVolunteerActivity() {
         volunteerActivityItems = await buildMissionActivityFromAttended();
     }
     volunteerActivityLoading = false;
+
+    // Stats card = this org's joined missions / hours (matches activity).
+    const orgMissions = volunteerActivityItems.filter(
+        (item) => item.kind === "mission"
+    );
+    const orgHours = orgMissions.reduce(
+        (sum, item) => sum + (Number(item.hours) || 0),
+        0
+    );
+    volunteerStats = {
+        ...volunteerStats,
+        missionsCompleted: orgMissions.length,
+        totalHours: Math.round(orgHours * 10) / 10,
+    };
+    renderVolunteerStats();
     renderActivityTable();
 }
 
@@ -1664,12 +2042,13 @@ async function refreshVolunteerDetails(
         renderProfile(profile);
         showDetailContent();
 
-        // 2) Mission map from session cache when possible (avoids full org scan).
-        if (!restoreOrgMissionMapFromCache(user.uid)) {
-            orgMissionById = await buildOrgMissionMap(user.uid);
-        }
+        // 2) Always rebuild org mission map so history/live joins are complete.
+        //    Paint from cache first only for faster first paint, then replace.
+        restoreOrgMissionMapFromCache(user.uid);
+        orgMissionById = await buildOrgMissionMap(user.uid);
 
-        // 3) Org-scoped applications + roster/ledger + stats in parallel.
+        // 3) Org-scoped applications (user apps + collectionGroup + per-mission
+        //    org apps + root) + roster/ledger + stats.
         applicantApplications = await loadApplicantApplications(
             user.uid,
             applicantUserId
@@ -1697,15 +2076,8 @@ async function refreshVolunteerDetails(
         showDetailContent();
         saveVolunteerDetailCache(user.uid, applicantUserId);
 
-        // 4) Heavier cross-org table enrichment after first paint.
-        void mergeGlobalCompletedMissionsForTable(applicantUserId, user.uid)
-            .then(() => {
-                renderAttendedMissionsTable();
-                saveVolunteerDetailCache(user.uid, applicantUserId);
-            })
-            .catch((err) => {
-                console.warn("[WARN] global missions merge:", err);
-            });
+        // Keep activity scoped to this organization (joined missions + hours/points).
+        // Do not merge other orgs' missions into the org volunteer details activity.
     } catch (err) {
         console.error("[ERROR] refreshVolunteerDetails:", err);
         if (!hasCache) {
@@ -1742,10 +2114,10 @@ function bootVolunteerDetailsPage() {
         const cached = orgId && userId
             ? readOrgCache(orgId, volunteerDetailCacheKey(userId))
             : null;
-        const ready = isReadyVolunteerDetailCache(cached?.payload);
-
+        // Always force a network refresh so activity joins are not stuck on a
+        // stale cache that under-counted missions.
         void refreshVolunteerDetails(actor, {
-            refresh: !ready,
+            refresh: true,
             background: false,
         });
     });
