@@ -29,11 +29,12 @@ import {
   readAdminCache,
   writeAdminCache,
 } from "./admin-data-cache.js";
+import { openDocumentForView } from "./cloudinary-upload.js";
 import { setAdminLastUpdated } from "./admin-detail-meta.js";
 
 const volunteerId = document.body.dataset.volunteerId || "";
 
-const VOLUNTEER_DETAIL_CACHE_VERSION = "v4";
+const VOLUNTEER_DETAIL_CACHE_VERSION = "v5";
 let volunteerDetailTab = "overview";
 
 function volunteerDetailKey() {
@@ -46,6 +47,7 @@ function clearLegacyVolunteerDetailCache() {
     `volunteer-detail:${volunteerId}`,
     `volunteer-detail-v2:${volunteerId}`,
     `volunteer-detail-v3:${volunteerId}`,
+    `volunteer-detail-v4:${volunteerId}`,
   ];
   try {
     legacyKeys.forEach((legacy) => {
@@ -62,7 +64,8 @@ function activityTableSchemaOk(html = "") {
   if (/hours\s*\/\s*amount/i.test(text) && !/<\s*th[^>]*>\s*points\s*<\s*\/\s*th>/i.test(text)) {
     return false;
   }
-  if (!/vol-split/i.test(text) || !/vol-hero-icons/i.test(text)) return false;
+  if (!/vol-profile-card/i.test(text) || !/vol-hero-icons/i.test(text)) return false;
+  if (/data-vol-panel="overview"[\s\S]*vol-activity-card/i.test(text)) return false;
   return /<\s*th[^>]*>\s*points\s*<\s*\/\s*th>/i.test(text);
 }
 
@@ -175,8 +178,8 @@ function volStatCard(label, valueHtml) {
     </div>`;
 }
 
-function formatActivityDate(value) {
-  if (!value) return "—";
+function parseVolunteerDate(value) {
+  if (!value) return null;
   let d = null;
   if (typeof value?.toDate === "function") {
     try {
@@ -186,10 +189,18 @@ function formatActivityDate(value) {
     }
   } else if (typeof value?.seconds === "number") {
     d = new Date(value.seconds * 1000);
+  } else if (typeof value?._seconds === "number") {
+    d = new Date(value._seconds * 1000);
   } else {
-    d = new Date(value);
+    d = value instanceof Date ? value : new Date(value);
   }
-  if (!d || Number.isNaN(d.getTime())) return "—";
+  if (!d || Number.isNaN(d.getTime())) return null;
+  return d;
+}
+
+function formatActivityDate(value) {
+  const d = parseVolunteerDate(value);
+  if (!d) return "—";
   return d.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
@@ -255,6 +266,23 @@ function activityRowsHtml(filter = volunteerActivityFilter) {
 }
 
 function wireVolunteerDetailUi(root) {
+  if (!root) return;
+
+  if (root.dataset.volAvatarWired !== "1") {
+    root.dataset.volAvatarWired = "1";
+    root.addEventListener("click", (event) => {
+      const btn = event.target.closest(".vol-hero-avatar--view[data-vol-avatar-url]");
+      if (!btn || !root.contains(btn)) return;
+      const url = String(btn.getAttribute("data-vol-avatar-url") || "").trim();
+      if (!url) return;
+      event.preventDefault();
+      const name = String(
+        btn.getAttribute("data-vol-avatar-name") || "Volunteer photo"
+      ).trim();
+      openDocumentForView(url, name);
+    });
+  }
+
   const filterButtons = Array.from(
     root.querySelectorAll("[data-vol-activity-filter]")
   );
@@ -718,6 +746,34 @@ function setStatus(message, isError = false) {
   status.classList.toggle("is-error", isError);
 }
 
+function normalizeVolunteerPhoto(data = {}) {
+  const candidates = [
+    data.photoUrl,
+    data.photoURL,
+    data.profilePictureURL,
+    data.profilePictureUrl,
+    data.avatarURL,
+    data.avatarUrl,
+    data.profilePictureBase64,
+  ];
+  for (const value of candidates) {
+    let raw = String(value ?? "").trim();
+    if (!raw) continue;
+    if (raw.startsWith("//")) raw = `https:${raw}`;
+    else if (/cloudinary\.com/i.test(raw) && !/^https?:\/\//i.test(raw)) {
+      raw = `https://${raw.replace(/^\/+/, "")}`;
+    }
+    if (
+      /^https?:\/\//i.test(raw) ||
+      /^data:image\//i.test(raw) ||
+      raw.startsWith("blob:")
+    ) {
+      return raw;
+    }
+  }
+  return "";
+}
+
 function buildVolunteerFromDoc(userId, data, global = null) {
   const name = data.name || data.displayName || data.fullName || "Volunteer";
   const email = data.email || "—";
@@ -755,6 +811,7 @@ function buildVolunteerFromDoc(userId, data, global = null) {
     id: userId,
     name,
     email,
+    photoUrl: normalizeVolunteerPhoto(data),
     missionsJoined,
     hoursVolunteered,
     level: levelMeta.name || "—",
@@ -764,9 +821,86 @@ function buildVolunteerFromDoc(userId, data, global = null) {
     totalPoints,
     disabled: data.disabled === true,
     accountStatus: String(data.status || data.accountStatus || "").toLowerCase(),
-    phone: data.phone || data.contactNumber || data.mobile || "",
+    phone:
+      data.mobileNumber ||
+      data.phone ||
+      data.contactNumber ||
+      data.mobile ||
+      "",
     address: data.address || data.completeAddress || "",
+    birthdate: data.birthdate || data.birthDate || data.dateOfBirth || "",
+    gender: data.gender || "",
+    occupation: data.occupation || "",
+    skillsInterests: normalizeSkillsInterests(data.skillsInterests),
+    createdAt: data.createdAt || data.registeredAt || data.joinedAt || null,
+    registeredAt: data.registeredAt || null,
+    joinedAt: data.joinedAt || null,
+    updatedAt: data.updatedAt || null,
   };
+}
+
+function normalizeSkillsInterests(value) {
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => String(item ?? "").trim())
+      .filter(Boolean)
+      .join(", ");
+  }
+  return String(value ?? "").trim();
+}
+
+function formatBirthdateDisplay(value) {
+  if (!value) return "";
+  const raw = String(value).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    return formatActivityDate(raw);
+  }
+  const formatted = formatActivityDate(value);
+  return formatted === "—" ? raw : formatted;
+}
+
+function formatGenderLabel(value) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+  return raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
+}
+
+function formatAddressLabel(value) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+  return raw
+    .split("\n")
+    .map((line) => {
+      const text = String(line || "").trim();
+      if (!text) return "";
+      return text
+        .toLowerCase()
+        .replace(/(^|[\s,./#-])([a-z])/g, (_, lead, ch) => `${lead}${ch.toUpperCase()}`);
+    })
+    .filter(Boolean)
+    .join("\n");
+}
+
+function toBirthdateInputValue(value) {
+  if (!value) return "";
+  if (typeof value?.toDate === "function") {
+    try {
+      const d = value.toDate();
+      if (d && !Number.isNaN(d.getTime())) {
+        return d.toISOString().slice(0, 10);
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  if (typeof value?.seconds === "number") {
+    return new Date(value.seconds * 1000).toISOString().slice(0, 10);
+  }
+  const raw = String(value).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
+  const d = parseVolunteerDate(raw);
+  if (!d) return raw;
+  return d.toISOString().slice(0, 10);
 }
 
 function editSource() {
@@ -774,8 +908,19 @@ function editSource() {
   return {
     name: raw.name || raw.displayName || raw.fullName || "",
     email: raw.email || "",
-    phone: raw.phone || raw.contactNumber || raw.mobile || "",
+    phone:
+      raw.mobileNumber ||
+      raw.phone ||
+      raw.contactNumber ||
+      raw.mobile ||
+      "",
     address: raw.address || raw.completeAddress || "",
+    birthdate: toBirthdateInputValue(
+      raw.birthdate || raw.birthDate || raw.dateOfBirth || ""
+    ),
+    gender: String(raw.gender || "").trim(),
+    occupation: String(raw.occupation || "").trim(),
+    skillsInterests: normalizeSkillsInterests(raw.skillsInterests),
   };
 }
 
@@ -799,11 +944,32 @@ function renderVolunteer(volunteer) {
   const addressDisplay = volunteerEditing
     ? editControl("address", source.address, { multiline: true })
     : volunteer.address
-      ? showText(volunteer.address)
+      ? showText(formatAddressLabel(volunteer.address))
       : "Not provided";
-  const nameDisplay = volunteerEditing
+  const birthdateDisplay = volunteerEditing
+    ? editControl("birthdate", source.birthdate, { type: "date" })
+    : volunteer.birthdate
+      ? escapeHtml(formatBirthdateDisplay(volunteer.birthdate))
+      : "Not provided";
+  const genderDisplay = volunteerEditing
+    ? editControl("gender", source.gender)
+    : volunteer.gender
+      ? showText(formatGenderLabel(volunteer.gender))
+      : "Not provided";
+  const occupationDisplay = volunteerEditing
+    ? editControl("occupation", source.occupation)
+    : volunteer.occupation
+      ? showText(volunteer.occupation)
+      : "Not provided";
+  const skillsDisplay = volunteerEditing
+    ? editControl("skillsInterests", source.skillsInterests, { multiline: true })
+    : volunteer.skillsInterests
+      ? showText(volunteer.skillsInterests)
+      : "Not provided";
+  const nameText = escapeHtml(volunteer.name || "Volunteer");
+  const nameFieldDisplay = volunteerEditing
     ? editControl("name", source.name)
-    : escapeHtml(volunteer.name || "Volunteer");
+    : nameText;
 
   const filterBtn = (key, label) => {
     const active = volunteerActivityFilter === key;
@@ -838,23 +1004,44 @@ function renderVolunteer(volunteer) {
 
   const profileCard = `
     <section class="vol-profile-card">
-      <h3 class="vol-section-title">Profile</h3>
+      <h3 class="vol-section-title">Volunteer information</h3>
       <div class="vol-profile-grid">
+        ${volProfileField("Full name", nameFieldDisplay)}
         ${volProfileField("Email", emailDisplay)}
         ${volProfileField("Phone", phoneDisplay)}
         ${volProfileField("Address", addressDisplay)}
-        ${volProfileField("User ID", showText(volunteer.id))}
+        ${volProfileField("Birthdate", birthdateDisplay)}
+        ${volProfileField("Gender", genderDisplay)}
+        ${volProfileField("Occupation", occupationDisplay)}
+        ${volProfileField("Skills / Interests", skillsDisplay)}
       </div>
     </section>`;
+
+  const initials = escapeHtml(volInitials(volunteer.name));
+  const photoUrl = String(volunteer.photoUrl || "").trim();
+  const photoLabel = `${volunteer.name || "Volunteer"} photo`;
+  const avatarHtml = photoUrl
+    ? `<button
+        type="button"
+        class="vol-hero-avatar has-photo vol-hero-avatar--view"
+        data-vol-avatar-url="${escapeHtml(photoUrl)}"
+        data-vol-avatar-name="${escapeHtml(photoLabel)}"
+        title="View photo"
+        aria-label="View volunteer photo"
+      >
+        <img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(photoLabel)}" class="vol-hero-avatar__img" loading="lazy" onerror="this.style.display='none';if(this.parentElement){this.parentElement.classList.remove('has-photo');this.parentElement.classList.remove('vol-hero-avatar--view');this.parentElement.removeAttribute('data-vol-avatar-url');}">
+        <span class="vol-hero-avatar__initials" aria-hidden="true">${initials}</span>
+      </button>`
+    : `<div class="vol-hero-avatar" aria-hidden="true"><span class="vol-hero-avatar__initials">${initials}</span></div>`;
 
   return `
     <div class="vol-overview">
       <section class="vol-hero-card">
-        <div class="vol-hero-avatar" aria-hidden="true">${escapeHtml(volInitials(volunteer.name))}</div>
+        <span class="vol-status-badge ${statusBadgeClass(status)}">${escapeHtml(status)}</span>
+        ${avatarHtml}
         <div class="vol-hero-copy">
-          <div class="vol-hero-name">${nameDisplay}</div>
+          <div class="vol-hero-name">${nameText}</div>
           <div class="vol-hero-pills">
-            <span class="vol-status-badge ${statusBadgeClass(status)}">${escapeHtml(status)}</span>
             <span class="vol-level-badge">Level: ${escapeHtml(levelName)}</span>
           </div>
           ${badgeIcons}
@@ -869,20 +1056,12 @@ function renderVolunteer(volunteer) {
       </div>
 
       <div class="vol-tabs" role="tablist" aria-label="Volunteer sections">
-        <button type="button" class="vol-tab${volunteerDetailTab === "overview" ? " active" : ""}" data-vol-tab="overview" role="tab" aria-selected="${volunteerDetailTab === "overview" ? "true" : "false"}">Overview</button>
+        <button type="button" class="vol-tab${volunteerDetailTab === "overview" ? " active" : ""}" data-vol-tab="overview" role="tab" aria-selected="${volunteerDetailTab === "overview" ? "true" : "false"}">Profile Information</button>
         <button type="button" class="vol-tab${volunteerDetailTab === "activity" ? " active" : ""}" data-vol-tab="activity" role="tab" aria-selected="${volunteerDetailTab === "activity" ? "true" : "false"}">Activity</button>
       </div>
 
       <div class="vol-tab-panel" data-vol-panel="overview" ${volunteerDetailTab === "overview" ? "" : "hidden"}>
-        <div class="vol-split">
-          <section class="vol-activity-card">
-            <div class="vol-activity-head">
-              <h3 class="vol-section-title">Activity history</h3>
-            </div>
-            ${activityTable("volActivityTableBody")}
-          </section>
-          ${profileCard}
-        </div>
+        ${profileCard}
       </div>
 
       <div class="vol-tab-panel" data-vol-panel="activity" ${volunteerDetailTab === "activity" ? "" : "hidden"}>
@@ -945,16 +1124,25 @@ async function saveVolunteerEdits() {
   }
   const phone = readEditValue("phone");
   const address = readEditValue("address");
+  const birthdate = readEditValue("birthdate");
+  const gender = readEditValue("gender");
+  const occupation = readEditValue("occupation");
+  const skillsInterests = readEditValue("skillsInterests");
   const payload = {
     name,
     displayName: name,
     fullName: name,
     email,
     phone,
+    mobileNumber: phone,
     contactNumber: phone,
     mobile: phone,
     address,
     completeAddress: address,
+    birthdate,
+    gender,
+    occupation,
+    skillsInterests,
     updatedAt: new Date().toISOString(),
   };
 

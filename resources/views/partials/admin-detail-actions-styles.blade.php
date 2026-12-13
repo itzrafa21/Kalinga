@@ -9,7 +9,7 @@
     justify-content: flex-end;
     align-items: center;
     flex-shrink: 0;
-    background: #fff;
+    background: transparent;
   }
   body.admin-app .org-page__footer[hidden] {
     display: none !important;

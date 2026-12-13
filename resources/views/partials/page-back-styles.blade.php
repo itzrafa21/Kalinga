@@ -35,7 +35,7 @@
     justify-content: flex-end;
     flex-shrink: 0;
     padding: 1rem 1.5rem 0;
-    background: #fff;
+    background: #f5f6f8;
   }
   .org-detail-toolbar {
     display: flex;

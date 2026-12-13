@@ -201,10 +201,14 @@ html[data-theme="dark"] body.admin-app .card-header,
 html[data-theme="dark"] body.admin-app .section-head,
 html[data-theme="dark"] body.admin-app .category-head,
 html[data-theme="dark"] body.admin-app .numbers-block,
-html[data-theme="dark"] body.admin-app .org-page__footer,
 html[data-theme="dark"] body.admin-app .org-details-modal__footer,
 html[data-theme="dark"] body.admin-app .org-details-modal__header {
   background: #1e293b !important;
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+html[data-theme="dark"] body.admin-app .org-page__footer {
+  background: transparent !important;
   border-color: #334155 !important;
   color: #e2e8f0 !important;
 }
@@ -584,7 +588,7 @@ html[data-theme="dark"] body.admin-app .page-back:hover {
   color: #e2e8f0 !important;
 }
 html[data-theme="dark"] body.admin-app .page-back-slot {
-  background: transparent !important;
+  background: #0f172a !important;
 }
 html[data-theme="dark"] body.admin-app .org-action--reject {
   background: transparent !important;

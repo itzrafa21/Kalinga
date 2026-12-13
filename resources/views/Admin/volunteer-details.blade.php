@@ -65,7 +65,7 @@
       background: #fff;
     }
     .org-page {
-      background: #fff;
+      background: #f5f6f8;
       border: none;
       border-radius: 0;
       overflow: hidden;
@@ -122,23 +122,72 @@
       box-shadow: 0 1px 4px rgba(56, 107, 87, 0.05);
     }
     .vol-hero-card {
+      position: relative;
       display: flex;
       align-items: flex-start;
       gap: 1rem;
       padding: 1.25rem 1.35rem;
     }
+    .vol-hero-card > .vol-status-badge {
+      position: absolute;
+      top: 1rem;
+      right: 1.1rem;
+      z-index: 2;
+    }
     .vol-hero-avatar {
-      width: 72px;
-      height: 72px;
-      border-radius: 50%;
-      background: #e8f5ee;
+      position: relative;
+      width: 112px;
+      height: 112px;
+      padding: 0.4rem;
+      border-radius: 14px;
+      border: 2px solid #16a34a;
+      background: #fff;
       color: #166534;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 26px;
+      font-size: 34px;
       font-weight: 700;
       flex-shrink: 0;
+      overflow: hidden;
+      box-sizing: border-box;
+      line-height: 0;
+    }
+    button.vol-hero-avatar {
+      cursor: pointer;
+      font: inherit;
+      font-size: 34px;
+      font-weight: 700;
+      color: #166534;
+      padding: 0.4rem;
+    }
+    button.vol-hero-avatar:hover {
+      box-shadow: 0 0 0 2px rgba(22, 101, 52, 0.2);
+    }
+    .vol-hero-avatar__img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      border-radius: 10px;
+      background: #e8f5ee;
+      position: relative;
+      z-index: 1;
+    }
+    .vol-hero-avatar__initials {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      background: #e8f5ee;
+      border-radius: 10px;
+      margin: 0.4rem;
+    }
+    .vol-hero-avatar.has-photo .vol-hero-avatar__initials {
+      visibility: hidden;
     }
     .vol-hero-copy {
       min-width: 0;
@@ -146,6 +195,7 @@
       display: flex;
       flex-direction: column;
       gap: 0.5rem;
+      padding-right: 7.5rem;
     }
     .vol-hero-name {
       color: #0f172a;
@@ -200,7 +250,8 @@
     .vol-badge-tip {
       position: absolute;
       left: 50%;
-      bottom: calc(100% + 10px);
+      top: calc(100% + 10px);
+      bottom: auto;
       transform: translateX(-50%);
       width: 220px;
       padding: 0.85rem 0.9rem;
@@ -218,11 +269,13 @@
     .vol-badge-tip::after {
       content: "";
       position: absolute;
-      top: 100%;
+      bottom: 100%;
+      top: auto;
       left: 50%;
       transform: translateX(-50%);
       border: 7px solid transparent;
-      border-top-color: #1f2937;
+      border-bottom-color: #1f2937;
+      border-top-color: transparent;
     }
     .vol-badge-icon:hover .vol-badge-tip,
     .vol-badge-icon:focus-within .vol-badge-tip {
@@ -331,9 +384,22 @@
     }
     .vol-profile-grid {
       display: grid;
-      grid-template-columns: 1fr;
-      gap: 0.95rem;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.95rem 1.25rem;
       margin-top: 0.95rem;
+    }
+    .vol-profile-field:nth-child(4),
+    .vol-profile-field:nth-child(8) {
+      grid-column: 1 / -1;
+    }
+    @media (max-width: 720px) {
+      .vol-profile-grid {
+        grid-template-columns: 1fr;
+      }
+      .vol-profile-field:nth-child(4),
+      .vol-profile-field:nth-child(8) {
+        grid-column: auto;
+      }
     }
     .vol-profile-field {
       display: flex;
@@ -349,9 +415,12 @@
     .vol-profile-field__value {
       color: #0f172a;
       font-size: 14px;
-      font-weight: 700;
+      font-weight: 500;
       line-height: 1.4;
       word-break: break-word;
+    }
+    .vol-profile-field__value .org-edit-input {
+      font-weight: 500;
     }
     .vol-activity-head {
       display: flex;
@@ -480,7 +549,7 @@
       padding: 0.25rem 0.75rem;
       border-radius: 999px;
       font-size: 12px;
-      font-weight: 700;
+      font-weight: 600;
       background: #dbeafe;
       color: #1d4ed8;
     }
@@ -503,6 +572,10 @@
       }
       .vol-hero-card {
         align-items: flex-start;
+      }
+      .vol-hero-copy {
+        padding-right: 0;
+        padding-top: 0.15rem;
       }
       .vol-badge-tip {
         left: 0;
@@ -609,7 +682,8 @@
           // Drop stale markup (old layout without hero icons / split overview).
           if (
             html.toLowerCase().indexOf("vol-hero-icons") === -1 ||
-            html.toLowerCase().indexOf("vol-split") === -1 ||
+            html.toLowerCase().indexOf("vol-profile-card") === -1 ||
+            html.toLowerCase().indexOf("volunteer information") === -1 ||
             !/<\s*th[^>]*>\s*points\s*<\s*\/\s*th>/i.test(html)
           ) {
             return;
