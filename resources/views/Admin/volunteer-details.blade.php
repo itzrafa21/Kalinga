@@ -245,7 +245,14 @@
       width: 100%;
       height: 100%;
       border-radius: 50%;
-      display: block;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+    }
+    .vol-badge-icon__fallback i {
+      font-size: 18px;
+      line-height: 1;
     }
     .vol-badge-tip {
       position: absolute;

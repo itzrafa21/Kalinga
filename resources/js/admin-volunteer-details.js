@@ -318,12 +318,15 @@ function wireVolunteerActivityFilters(root) {
 function renderBadgeIcon(badge) {
   const isSpecial = badge.type === "special";
   const color = badge.color || (isSpecial ? "#8b5cf6" : "#94a3b8");
+  const iconClass = isSpecial ? "ti ti-award" : "ti ti-medal";
+  const fallback = `<span class="vol-badge-icon__fallback" style="background:${escapeHtml(color)}"><i class="${iconClass}" aria-hidden="true"></i></span>`;
+  const tipFallback = `<span class="vol-badge-icon__fallback" style="background:${escapeHtml(color)};width:100%;height:100%;"><i class="${iconClass}" aria-hidden="true"></i></span>`;
   const media = badge.imageUrl
     ? `<img src="${escapeHtml(badge.imageUrl)}" alt="">`
-    : `<span class="vol-badge-icon__fallback" style="background:${escapeHtml(color)}"></span>`;
+    : fallback;
   const tipMedia = badge.imageUrl
     ? `<img src="${escapeHtml(badge.imageUrl)}" alt="">`
-    : `<span class="vol-badge-icon__fallback" style="background:${escapeHtml(color)};width:100%;height:100%;"></span>`;
+    : tipFallback;
   const kind = isSpecial
     ? `Special badge${badge.rarity ? ` · ${escapeHtml(String(badge.rarity))}` : ""}`
     : "Volunteer level";

@@ -153,8 +153,29 @@
       border: 1px solid var(--color-border); border-radius: 6px;
       font-size: 13px; font-weight: 600; font-family: inherit;
       color: var(--color-text-secondary); text-align: center; outline: none;
+      background: #fff;
     }
-    .pts-in:focus, .range-in:focus { border-color: var(--color-accent); }
+    .pts-in[readonly], .range-in[readonly],
+    .pts-in:disabled, .range-in:disabled {
+      background: #f8fafc;
+      color: var(--color-text-secondary);
+      border-color: #e2e8f0;
+      cursor: default;
+      box-shadow: none;
+      -moz-appearance: textfield;
+      opacity: 1;
+    }
+    .pts-in[readonly]::-webkit-outer-spin-button,
+    .pts-in[readonly]::-webkit-inner-spin-button,
+    .range-in[readonly]::-webkit-outer-spin-button,
+    .range-in[readonly]::-webkit-inner-spin-button,
+    .pts-in:disabled::-webkit-outer-spin-button,
+    .pts-in:disabled::-webkit-inner-spin-button,
+    .range-in:disabled::-webkit-outer-spin-button,
+    .range-in:disabled::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
     .pts-unit, .range-sep {
       font-size: 12px; font-weight: 600; color: var(--color-muted);
     }
@@ -251,11 +272,24 @@
       font-size: 12px; border: 1px solid var(--color-border); border-radius: 6px;
     }
 
-    .level-info { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+    .level-info { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
     .level-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
     .level-thumb {
-      width: 32px; height: 32px; border-radius: 8px; object-fit: cover;
-      flex-shrink: 0; border: 1px solid #e5e7eb; background: #f8fafc;
+      width: 36px; height: 36px; border-radius: 50%; object-fit: cover;
+      flex-shrink: 0; border: 2px solid #fff;
+      box-shadow: 0 0 0 1px #d8e8df, 0 1px 4px rgba(15, 23, 42, 0.08);
+      background: #f8fafc;
+    }
+    .level-icon {
+      width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      border: 2px solid #fff;
+      box-shadow: 0 0 0 1px #d8e8df, 0 1px 4px rgba(15, 23, 42, 0.08);
+      color: #fff;
+    }
+    .level-icon i { font-size: 17px; line-height: 1; }
+    .level-icon--special {
+      box-shadow: 0 0 0 1px #c4b5fd, 0 1px 4px rgba(109, 40, 217, 0.12);
     }
     .range-row { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
     .badge-icon {
@@ -279,7 +313,7 @@
     .level-modal-overlay.is-open { display: flex; }
     .level-modal-overlay[hidden] { display: none !important; }
     .level-modal {
-      width: min(100%, 460px); max-height: min(92vh, 760px);
+      width: min(100%, 580px); max-height: min(92vh, 760px);
       background: #fff; border-radius: 16px;
       padding: 1.25rem 1.3rem 1.15rem; box-shadow: 0 18px 48px rgba(15, 23, 42, 0.22);
       display: flex; flex-direction: column; overflow: hidden;
@@ -575,21 +609,26 @@
                 </div>
                 <p class="section-desc">Duration and volunteer hours</p>
               </div>
-              <span id="pts-saved" class="saved-flash"><i class="ti ti-check"></i> Saved</span>
+              <div class="section-head-actions" style="display:flex;align-items:center;gap:8px;">
+                <span id="pts-saved" class="saved-flash"><i class="ti ti-check"></i> Saved</span>
+                <button type="button" class="btn btn-edit btn-sm" id="editMultipliersBtn" aria-label="Edit duration multipliers">
+                  <i class="ti ti-pencil" style="font-size:12px"></i> Edit
+                </button>
+              </div>
             </div>
             <div class="section-body">
               <div class="block-label">Duration multipliers</div>
               <div class="mult-row">
                 <div><div class="mult-label">Short shift</div><div class="mult-sub">1 – 3 hours</div></div>
-                <div class="mult-right"><span class="pts-unit">×</span><input type="number" class="pts-in mult-in" min="1" step="0.5" onchange="flashSaved()" aria-label="Short shift multiplier" /></div>
+                <div class="mult-right"><span class="pts-unit">×</span><input type="number" class="pts-in mult-in" min="1" step="0.5" readonly tabindex="-1" aria-label="Short shift multiplier" /></div>
               </div>
               <div class="mult-row">
                 <div><div class="mult-label">Half day</div><div class="mult-sub">4 – 6 hours</div></div>
-                <div class="mult-right"><span class="pts-unit">×</span><input type="number" class="pts-in mult-in" min="1" step="0.5" onchange="flashSaved()" aria-label="Half day multiplier" /></div>
+                <div class="mult-right"><span class="pts-unit">×</span><input type="number" class="pts-in mult-in" min="1" step="0.5" readonly tabindex="-1" aria-label="Half day multiplier" /></div>
               </div>
               <div class="mult-row">
                 <div><div class="mult-label">Full day</div><div class="mult-sub">7+ hours</div></div>
-                <div class="mult-right"><span class="pts-unit">×</span><input type="number" class="pts-in mult-in" min="1" step="0.5" onchange="flashSaved()" aria-label="Full day multiplier" /></div>
+                <div class="mult-right"><span class="pts-unit">×</span><input type="number" class="pts-in mult-in" min="1" step="0.5" readonly tabindex="-1" aria-label="Full day multiplier" /></div>
               </div>
 
               <div class="calc-box">
@@ -609,9 +648,9 @@
         </div>
       </div>
 
-      <!-- Recognition: levels are badges -->
+      <!-- Recognition: levels | special badges -->
       <div class="tab-panel" id="tab-recognition">
-        <div class="stack-layout">
+        <div class="split-layout">
           <section class="section-panel" aria-labelledby="recognition-heading">
             <div class="section-head">
               <div>
@@ -629,14 +668,17 @@
               <p class="info-hint"><i class="ti ti-info-circle"></i> Ranges should not overlap. Reaching a level awards that badge automatically.</p>
             </div>
           </section>
-          <section class="section-panel" aria-labelledby="special-badges-heading" style="margin-top:1rem;">
+          <section class="section-panel" aria-labelledby="special-badges-heading">
             <div class="section-head">
               <div>
                 <div class="section-title" id="special-badges-heading">
                   <i class="ti ti-medal" aria-hidden="true"></i> Special badges
                 </div>
-                <p class="section-desc">Achievement badges with custom triggers</p>
+                <p class="section-desc">Achievement badges with custom requirements</p>
               </div>
+              <button type="button" class="btn btn-g btn-sm" onclick="showAddSpecialBadge()">
+                <i class="ti ti-plus" style="font-size:12px"></i> Add
+              </button>
             </div>
             <div class="section-body">
               <div id="special-badge-list"></div>
@@ -665,7 +707,8 @@
     <p class="level-modal__sub">Create a volunteer level or special achievement badge.</p>
     <form id="addLevelForm" novalidate>
       <div class="level-modal__body">
-        <label class="level-modal-field">
+        <input type="hidden" id="nl-edit-key" value="">
+        <label class="level-modal-field" id="nlTypeField">
           <span class="level-modal-label">Recognition type <span class="req">*</span></span>
           <select id="nl-type" name="recognitionType">
             <option value="level" selected>Volunteer Level</option>
@@ -719,7 +762,7 @@
             <textarea id="nb-desc" name="badgeDescription" rows="3" placeholder="Enter a short description"></textarea>
           </label>
           <div class="level-modal-field">
-            <span class="level-modal-label">Trigger / Requirement type <span class="req">*</span></span>
+            <span class="level-modal-label">Requirement type <span class="req">*</span></span>
             <div class="recog-select" id="nbTriggerSelect">
               <button type="button" class="recog-select__btn" id="nbTriggerBtn" aria-haspopup="listbox" aria-expanded="false">
                 <span id="nbTriggerLabel">Completed missions</span>
@@ -805,10 +848,8 @@
             <label class="level-modal-field">
               <span class="level-modal-label">Leaderboard period</span>
               <select id="nb-period" name="leaderboardPeriod">
-                <option value="weekly">Weekly</option>
-                <option value="monthly" selected>Monthly</option>
+                <option value="quarterly" selected>Quarterly</option>
                 <option value="yearly">Yearly</option>
-                <option value="all_time">All time</option>
               </select>
             </label>
             <label class="level-modal-field">
@@ -817,16 +858,6 @@
             </label>
           </div>
 
-          <label class="level-modal-field">
-            <span class="level-modal-label">Badge rarity</span>
-            <select id="nb-rarity" name="rarity">
-              <option value="common">Common</option>
-              <option value="uncommon">Uncommon</option>
-              <option value="rare">Rare</option>
-              <option value="epic" selected>Epic</option>
-              <option value="legendary">Legendary</option>
-            </select>
-          </label>
           <div class="level-modal-award" id="nbAwardingMethod" aria-label="Awarding method">
             <i class="ti ti-bolt" aria-hidden="true" id="nbAwardingIcon"></i>
             <span id="nbAwardingText">Automatic awarding</span>
@@ -895,6 +926,44 @@
       <div class="level-modal-actions">
         <button type="button" class="btn-cancel-recognition" id="missionTypeCancel">Cancel</button>
         <button type="submit" class="btn-add-recognition" id="missionTypeSubmit">Add type</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div
+  id="multipliersModal"
+  class="level-modal-overlay"
+  hidden
+  aria-modal="true"
+  role="dialog"
+  aria-labelledby="multipliersModalTitle"
+>
+  <div class="level-modal" role="document">
+    <div class="level-modal__header">
+      <h2 id="multipliersModalTitle">Edit duration multipliers</h2>
+      <button type="button" class="level-modal__close" id="multipliersCloseX" aria-label="Close">&times;</button>
+    </div>
+    <p class="level-modal__sub">Adjust how shift length multiplies base mission points.</p>
+    <form id="multipliersForm" novalidate>
+      <div class="level-modal__body">
+        <label class="level-modal-field">
+          <span class="level-modal-label">Short shift (1 – 3 hours) <span class="req">*</span></span>
+          <input type="number" id="dm-short" min="1" step="0.5" required>
+        </label>
+        <label class="level-modal-field">
+          <span class="level-modal-label">Half day (4 – 6 hours) <span class="req">*</span></span>
+          <input type="number" id="dm-half" min="1" step="0.5" required>
+        </label>
+        <label class="level-modal-field">
+          <span class="level-modal-label">Full day (7+ hours) <span class="req">*</span></span>
+          <input type="number" id="dm-full" min="1" step="0.5" required>
+        </label>
+        <p class="level-modal-error" id="dmError" role="alert"></p>
+      </div>
+      <div class="level-modal-actions">
+        <button type="button" class="btn-cancel-recognition" id="multipliersCancel">Cancel</button>
+        <button type="submit" class="btn-add-recognition" id="multipliersSubmit">Save changes</button>
       </div>
     </form>
   </div>
