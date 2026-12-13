@@ -210,17 +210,6 @@ const ORG_TYPE_OPTIONS = [
 
 const ORG_SCOPE_OPTIONS = ["Local", "Provincial", "Regional", "National"];
 
-const GOV_ID_TYPE_OPTIONS = [
-    "Philippine National ID (PhilID)",
-    "Passport",
-    "Driver's License",
-    "UMID",
-    "PRC ID",
-    "Voter's Certification",
-    "Postal ID",
-    "ePhilID",
-];
-
 const ORG_DOC_FIELDS = [
     { key: "logo", label: "Organization Logo", publicId: "avatar", imageOnly: true },
     { key: "govIdFront", label: "ID Front Side", publicId: "gov-id-front" },
@@ -493,7 +482,6 @@ function overlayPendingOrgEdits() {
                 position: readEditValue("repPosition"),
                 email: readEditValue("repEmail"),
                 contactNumber: readEditValue("repContactNumber"),
-                govIdType: readEditValue("repGovIdType"),
             };
         })(),
     };
@@ -1541,8 +1529,6 @@ function representativePanelHtml(rep, docs) {
     const position = String(rep.position || "").trim();
     const email = String(rep.email || "").trim();
     const contact = String(rep.contactNumber || "").trim();
-    const govIdType = String(rep.govIdType || "").trim();
-    const idTitle = govIdType || "Government-issued ID";
 
     const nameHtml = orgEditing
         ? `<div class="org-rep-name-edit">
@@ -1559,11 +1545,6 @@ function representativePanelHtml(rep, docs) {
     const contactHtml = orgEditing
         ? editControl("repContactNumber", contact, { type: "tel" })
         : escapeHtml(contact || "—");
-    const govIdHtml = orgEditing
-        ? editSelect("repGovIdType", govIdType, GOV_ID_TYPE_OPTIONS, {
-              placeholder: "Select ID type",
-          })
-        : escapeHtml(govIdType || "—");
 
     return `
         <div class="org-rep-layout">
@@ -1573,7 +1554,6 @@ function representativePanelHtml(rep, docs) {
                     <div class="org-rep-role">${roleHtml}</div>
                     ${repFieldHtml("Email address", emailHtml)}
                     ${repFieldHtml("Contact number", contactHtml)}
-                    ${repFieldHtml("Government-issued ID", govIdHtml)}
                 </aside>
                 <section class="org-rep-card org-rep-card--auth">
                     <h3 class="org-rep-id-title">Proof of Authorization</h3>
@@ -1581,7 +1561,7 @@ function representativePanelHtml(rep, docs) {
                 </section>
             </div>
             <section class="org-rep-card org-rep-card--id">
-                <h3 class="org-rep-id-title">${escapeHtml(idTitle)}</h3>
+                <h3 class="org-rep-id-title">Government-issued ID</h3>
                 <div class="org-rep-id-sides">
                     ${repIdSideHtml(docs.govIdFront, "govIdFront", "ID front side image")}
                     ${repIdSideHtml(docs.govIdBack, "govIdBack", "ID back side image")}
@@ -2300,7 +2280,6 @@ async function saveOrganizationEdits() {
     const orgType = readEditValue("orgType");
     const orgScope = readEditValue("orgScope");
     const yearEstablished = readEditValue("yearEstablished");
-    const govIdType = readEditValue("repGovIdType");
     const username = sanitizeUsername(readEditValue("username"));
     const previousUsername = sanitizeUsername(currentOrgData?.username);
     const inactivityMonthsRaw = Number(readEditValue("inactivityDeactivateMonths"));
@@ -2320,10 +2299,6 @@ async function saveOrganizationEdits() {
     }
     if (!yearEstablished) {
         await adminAlert("Enter the year established.", { title: "Missing year" });
-        return;
-    }
-    if (!govIdType) {
-        await adminAlert("Select a government-issued ID type.", { title: "Missing ID type" });
         return;
     }
     if (!username) {
@@ -2369,7 +2344,6 @@ async function saveOrganizationEdits() {
                 position: readEditValue("repPosition"),
                 email: readEditValue("repEmail"),
                 contactNumber: readEditValue("repContactNumber"),
-                govIdType,
             };
         })(),
         updatedAt: serverTimestamp(),

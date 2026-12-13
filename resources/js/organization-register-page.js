@@ -544,8 +544,6 @@ function getFieldFormatError(id) {
         return "Enter a valid contact number (digits, spaces, +, -, or parentheses).";
       }
       return null;
-    case "repGovIdType":
-      return value ? null : "Select a government-issued ID type.";
     case "repGovIdFront":
       return el.files?.length ? null : "Upload the front side of the ID.";
     case "repGovIdBack":
@@ -612,7 +610,6 @@ function stepFieldIds(step) {
       "repPosition",
       "repEmail",
       "repContactNumber",
-      "repGovIdType",
       "repGovIdFront",
       "repGovIdBack",
       "repAuthorization",
@@ -1147,7 +1144,6 @@ document.addEventListener("DOMContentLoaded", () => {
             position: readValue("repPosition"),
             email: readValue("repEmail"),
             contactNumber: readValue("repContactNumber"),
-            govIdType: readValue("repGovIdType"),
           };
         })(),
         documents: {

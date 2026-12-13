@@ -781,19 +781,6 @@
             <label class="form-label" for="repContactNumber">Contact Number</label>
             <input type="tel" id="repContactNumber" class="form-control" placeholder="Mobile or telephone number">
 
-            <label class="form-label" for="repGovIdType">Government-issued ID Type</label>
-            <select id="repGovIdType" class="form-select">
-              <option value="" disabled selected>Select ID type</option>
-              <option value="Philippine National ID (PhilID)">Philippine National ID (PhilID)</option>
-              <option value="Passport">Passport</option>
-              <option value="Driver's License">Driver's License</option>
-              <option value="UMID">UMID</option>
-              <option value="PRC ID">PRC ID</option>
-              <option value="Voter's Certification">Voter's Certification</option>
-              <option value="Postal ID">Postal ID</option>
-              <option value="ePhilID">ePhilID</option>
-            </select>
-
             <div class="file-box">
               <label class="form-label" for="repGovIdFront">Upload Front Side</label>
               <input type="file" id="repGovIdFront" class="form-control" accept="image/*,.pdf">
