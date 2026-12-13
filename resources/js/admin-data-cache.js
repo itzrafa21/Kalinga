@@ -8,7 +8,7 @@ export const ADMIN_FRESH_MS = 5 * 60 * 1000;
 export const ADMIN_CACHE_KEYS = {
     DASHBOARD_STATS: "dashboard-stats-v3",
     ORGANIZATIONS: "organizations",
-    MISSIONS: "missions",
+    MISSIONS: "missions-v2",
     VOLUNTEERS: "volunteers-v4",
     CAMPAIGNS: "campaigns",
     DONATION_ACCOUNTS: "donation-accounts-v2",

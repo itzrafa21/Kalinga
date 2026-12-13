@@ -1601,9 +1601,8 @@ function shouldShowSubmissionInAdminList(mission) {
     const status = (mission.status || "").toLowerCase();
     const workflow = (mission.workflowStatus || "").toLowerCase();
 
-    if (status === "closed" || workflow === "closed") return false;
-
-    // Hide pending submissions whose schedule already ended
+    // Keep expired pending drafts out of the list; show all other statuses
+    // (including completed / closed / history) for any year.
     if (status === "pending" || workflow === "submitted" || workflow === "pending") {
         const end = parseAdminMissionEnd(mission);
         if (end && !Number.isNaN(end.getTime()) && new Date() > end) {
@@ -1613,60 +1612,127 @@ function shouldShowSubmissionInAdminList(mission) {
     return true;
 }
 
+async function fetchAllAdminMissionsUnion() {
+    const byId = new Map();
+    const upsert = (id, data = {}) => {
+        if (!id) return;
+        const prev = byId.get(id) || {};
+        const orgId =
+            data.orgId ||
+            data.organizationId ||
+            prev.orgId ||
+            prev.organizationId ||
+            "";
+        byId.set(id, {
+            ...prev,
+            ...data,
+            id,
+            orgId,
+            organizationId: data.organizationId || prev.organizationId || orgId,
+        });
+    };
+
+    const [subsResult, orgsResult] = await Promise.allSettled([
+        getDocs(collection(db, "mission_submissions")),
+        getDocs(collection(db, "organizations")),
+    ]);
+
+    if (subsResult.status === "fulfilled") {
+        subsResult.value.docs.forEach((d) => upsert(d.id, d.data() || {}));
+    } else {
+        console.warn("[WARN] admin mission_submissions:", subsResult.reason);
+    }
+
+    if (orgsResult.status === "fulfilled") {
+        await Promise.all(
+            orgsResult.value.docs.map(async (orgDoc) => {
+                const orgId = orgDoc.id;
+                const [liveResult, historyResult] = await Promise.allSettled([
+                    getDocs(collection(db, "organizations", orgId, "missions")),
+                    getDocs(collection(db, "organizations", orgId, "history")),
+                ]);
+                if (liveResult.status === "fulfilled") {
+                    liveResult.value.docs.forEach((d) => {
+                        const data = d.data() || {};
+                        upsert(d.id, {
+                            ...data,
+                            orgId: data.orgId || data.organizationId || orgId,
+                        });
+                    });
+                } else {
+                    console.warn(
+                        "[WARN] admin org live missions:",
+                        orgId,
+                        liveResult.reason
+                    );
+                }
+                if (historyResult.status === "fulfilled") {
+                    historyResult.value.docs.forEach((d) => {
+                        const data = d.data() || {};
+                        upsert(d.id, {
+                            ...data,
+                            orgId: data.orgId || data.organizationId || orgId,
+                            inHistory: true,
+                        });
+                    });
+                } else {
+                    console.warn(
+                        "[WARN] admin org history missions:",
+                        orgId,
+                        historyResult.reason
+                    );
+                }
+            })
+        );
+    } else {
+        console.warn("[WARN] admin organizations list:", orgsResult.reason);
+    }
+
+    const rawMissions = Array.from(byId.values()).filter(
+        shouldShowSubmissionInAdminList
+    );
+    const orgNameMap = await buildOrganizationNameMap(
+        rawMissions.map((m) => m.orgId || m.organizationId)
+    );
+    const enriched = rawMissions.map((mission) => {
+        const oid = mission.orgId || mission.organizationId || "";
+        const liveName = oid ? orgNameMap.get(oid) : "";
+        return {
+            ...mission,
+            displayOrgName: liveName || mission.orgName || "Unknown",
+        };
+    });
+    enriched.sort((a, b) =>
+        compareCreatedAtDesc(
+            a.createdAt || a.submittedAt || a.approvedAt,
+            b.createdAt || b.submittedAt || b.approvedAt,
+            "desc"
+        )
+    );
+    return enriched;
+}
+
 async function loadMissionsData({ force = false } = {}) {
     try {
         console.log("[INFO] Loading missions data from Firebase...");
 
         if (
             !force &&
-            Array.isArray(readAdminCache(ADMIN_CACHE_KEYS.MISSIONS)?.payload)
+            Array.isArray(readAdminCache(ADMIN_CACHE_KEYS.MISSIONS)?.payload) &&
+            isAdminCacheFresh(ADMIN_CACHE_KEYS.MISSIONS)
         ) {
             allAdminMissions = readAdminCache(ADMIN_CACHE_KEYS.MISSIONS).payload;
             seedAdminMissionDetailCaches(allAdminMissions);
             renderAdminMissionsTable(allAdminMissions);
+            // Still refresh in background so newly moved/history missions appear.
+            void loadMissionsData({ force: true });
             return;
         }
 
         const missions = await adminCachedFetch(
             ADMIN_CACHE_KEYS.MISSIONS,
-            async () => {
-                const missionsQuery = query(
-                    collection(db, "mission_submissions"),
-                    orderBy("submittedAt", "desc"),
-                    limit(100)
-                );
-                const missionsSnapshot = await getDocs(missionsQuery);
-                if (missionsSnapshot.empty) return [];
-
-                const rawMissions = missionsSnapshot.docs.map((docSnap) => ({
-                    id: docSnap.id,
-                    ...docSnap.data(),
-                }));
-                const visibleMissions = rawMissions.filter(
-                    shouldShowSubmissionInAdminList
-                );
-                const orgNameMap = await buildOrganizationNameMap(
-                    visibleMissions.map((m) => m.orgId)
-                );
-                const enriched = visibleMissions.map((mission) => {
-                    const liveName = mission.orgId
-                        ? orgNameMap.get(mission.orgId)
-                        : "";
-                    return {
-                        ...mission,
-                        displayOrgName:
-                            liveName || mission.orgName || "Unknown",
-                    };
-                });
-                enriched.sort((a, b) =>
-                    compareCreatedAtDesc(
-                        a.createdAt || a.submittedAt,
-                        b.createdAt || b.submittedAt
-                    )
-                );
-                return enriched;
-            },
-            { force, maxAgeMs: ADMIN_FRESH_MS }
+            fetchAllAdminMissionsUnion,
+            { force: true, maxAgeMs: ADMIN_FRESH_MS }
         );
 
         allAdminMissions = Array.isArray(missions) ? missions : [];
@@ -1678,7 +1744,7 @@ async function loadMissionsData({ force = false } = {}) {
         const tbody = document.getElementById("missionsTableBody");
         if (tbody) {
             tbody.innerHTML =
-                '<tr><td colspan="7" class="text-center text-danger">Error loading missions data</td></tr>';
+                '<tr><td colspan="8" class="text-center text-danger">Error loading missions data</td></tr>';
         }
     }
 }
