@@ -19,6 +19,24 @@ import {
 
 const missionHoursCache = new Map();
 
+/** Capitalize the first letter of each word in a person name. */
+export function normalizePersonName(name) {
+    const raw = String(name ?? "")
+        .trim()
+        .replace(/\s+/g, " ");
+    if (!raw) return "";
+    if (raw === "N/A" || raw === "—" || raw === "-") return raw;
+    if (/^User\s+/i.test(raw)) return raw;
+    return raw
+        .split(/(\s+|-)/)
+        .map((part) => {
+            if (!part || part === "-" || /^\s+$/.test(part)) return part;
+            const lower = part.toLowerCase();
+            return lower.charAt(0).toUpperCase() + lower.slice(1);
+        })
+        .join("");
+}
+
 function isParticipationStatus(status) {
     const s = (status || "").toLowerCase();
     return (

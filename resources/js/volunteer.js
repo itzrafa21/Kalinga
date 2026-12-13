@@ -32,7 +32,10 @@ import {
     isLoadingTableHtml,
     tableHtmlForCache,
 } from "./org-data-cache.js";
-import { computeOrgVolunteersTotalHours } from "./volunteer-stats.js";
+import {
+    computeOrgVolunteersTotalHours,
+    normalizePersonName,
+} from "./volunteer-stats.js";
 
 const userProfileCache = new Map();
 let cachedOrgMissionById = null;
@@ -45,7 +48,7 @@ async function fetchUserFieldsForVolunteer(userId) {
         if (!snap.exists()) return {};
         const u = snap.data();
         return {
-            name: u.name || u.displayName || "",
+            name: normalizePersonName(u.name || u.displayName || ""),
             email: u.email || "",
             phone: u.phone || u.mobileNumber || u.mobile || "",
             occupation: u.occupation || "",
@@ -101,7 +104,8 @@ async function enrichVolunteersFromProfiles(volunteers, { force = false } = {}) 
         if (!v.userId) continue;
         const p = getCachedUserProfile(v.userId);
         // Prefer live users/{id} profile over stale application snapshots.
-        if (p.name) v.name = p.name;
+        if (p.name) v.name = normalizePersonName(p.name);
+        else if (v.name && v.name !== "N/A") v.name = normalizePersonName(v.name);
         if (p.email) v.email = p.email;
         if (p.phone) v.phone = p.phone;
         if (p.occupation) v.occupation = p.occupation;
@@ -583,23 +587,13 @@ async function loadSidebarUser(user) {
     }
 }
 function applyCachedVolunteersPayload(payload) {
-    allVolunteers = payload.allVolunteers || [];
+    allVolunteers = (payload.allVolunteers || []).map((v) => ({
+        ...v,
+        name: normalizePersonName(v?.name) || v?.name || "N/A",
+    }));
     allApplicants = groupVolunteersByApplicant(allVolunteers);
-
-    const cachedHtml = payload.tableHtml || "";
-    const savedRowsReady = cachedHtml && !isLoadingTableHtml(cachedHtml);
-    const alreadyShowing =
-        volunteerTable &&
-        savedRowsReady &&
-        !isLoadingTableHtml(volunteerTable.innerHTML);
-    if (alreadyShowing) {
-        applyVolunteerPagination();
-    } else if (volunteerTable && savedRowsReady) {
-        volunteerTable.innerHTML = cachedHtml;
-        applyVolunteerPagination();
-    } else {
-        applyVolunteerFilters();
-    }
+    // Always rebuild rows so name casing stays normalized (skip stale cached HTML).
+    applyVolunteerFilters();
 
     if (payload.stats) {
         const totalEl = document.getElementById("totalVolunteers");
@@ -754,7 +748,9 @@ function pushVolunteerFromApplication(
         orgId: mission?.orgId || mission?.organizationId || application.orgId || "",
         id: docSnap.id,
         storage,
-        name: name || (userId ? `User ${userId.slice(0, 8)}…` : "N/A"),
+        name:
+            normalizePersonName(name) ||
+            (userId ? `User ${userId.slice(0, 8)}…` : "N/A"),
         email: email || "N/A",
         phone: phone || "N/A",
         occupation: occupation || "N/A",
@@ -795,7 +791,9 @@ function pushVolunteerFromRoster(docSnap, data, missionId, mission, orgId) {
         id: appId || docSnap.id,
         userApplicationId: data.userApplicationId || data.applicationId || appId,
         storage: STORAGE_ORG_ROSTER,
-        name: name || (userId ? `User ${userId.slice(0, 8)}…` : "N/A"),
+        name:
+            normalizePersonName(name) ||
+            (userId ? `User ${userId.slice(0, 8)}…` : "N/A"),
         email: email || "N/A",
         phone: phone || "N/A",
         occupation: occupation || "N/A",
@@ -953,7 +951,9 @@ async function saveVolunteersCache(orgId) {
         const key = volunteerDetailCacheKey(userId);
         const existing = readOrgCache(orgId, key)?.payload || {};
         const profile = {
-            name: a.name || existing.profile?.name || "Volunteer",
+            name: normalizePersonName(
+                a.name || existing.profile?.name || "Volunteer"
+            ),
             email: a.email || existing.profile?.email || "",
             phone: a.phone || existing.profile?.phone || "",
             occupation: existing.profile?.occupation || "",
@@ -1323,7 +1323,7 @@ function displayVolunteers(applicants) {
             : "#";
 
         row.innerHTML = `
-            <td class="col-name"><span class="volunteer-name">${escapeHtml(a.name || "N/A")}</span></td>
+            <td class="col-name"><span class="volunteer-name">${escapeHtml(normalizePersonName(a.name) || "N/A")}</span></td>
             <td class="col-email">${escapeHtml(a.email || "N/A")}</td>
             <td class="col-phone">${escapeHtml(a.phone || "N/A")}</td>
             <td class="col-actions">

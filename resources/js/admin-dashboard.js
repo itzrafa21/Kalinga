@@ -32,6 +32,7 @@ import {
     computeGlobalVolunteerStats,
     readStoredProfileStats,
     buildGlobalVolunteerStatsIndex,
+    normalizePersonName,
 } from "./volunteer-stats.js";
 import { resolveMissionIdFromApplication } from "./application-storage.js";
 import {
@@ -2135,7 +2136,9 @@ async function countApprovedApplications(userId) {
 }
 
 async function createVolunteerRow(userId, data, globalStats = null) {
-    const name = data.name || data.displayName || data.fullName || "Volunteer";
+    const name = normalizePersonName(
+        data.name || data.displayName || data.fullName || "Volunteer"
+    );
     const email = data.email || "—";
     const totalPoints = Number(data.totalPoints) || 0;
 
@@ -2279,10 +2282,11 @@ function renderVolunteersTable(volunteers) {
 
             // Volunteer levels column is commented out.
             // <td><span class="badge" style="${getVolunteerLevelBadgeStyle(volunteer.level, volunteer.totalPoints, volunteer.levelColor)}">${escapeHtml(volunteer.level)}</span></td>
+            const name = normalizePersonName(volunteer.name) || volunteer.name || "Volunteer";
             return `
         <tr data-volunteer-id="${escapeHtml(volunteer.id)}" data-status="${escapeHtml(statusString(status))}">
             <td class="text-nowrap">${renderAdminCreatedAtCell(volunteer.createdAt || volunteer.registeredAt || volunteer.joinedAt)}</td>
-            <td>${escapeHtml(volunteer.name)}</td>
+            <td>${escapeHtml(name)}</td>
             <td>${escapeHtml(volunteer.email)}</td>
             <td class="text-center">${volunteer.missionsJoined}</td>
             <td class="text-center">${hoursLabel}</td>
@@ -2317,7 +2321,10 @@ async function loadVolunteersData({ force = false } = {}) {
     const cacheFresh = hasCachedRows && isAdminCacheFresh(ADMIN_CACHE_KEYS.VOLUNTEERS);
 
     if (!force && hasCachedRows) {
-        allAdminVolunteers = cached.payload;
+        allAdminVolunteers = (cached.payload || []).map((v) => ({
+            ...v,
+            name: normalizePersonName(v?.name) || v?.name || "Volunteer",
+        }));
         const paintedCells = document.querySelector("#volunteersTableBody tr")?.children.length || 0;
         const headerCells = document.querySelectorAll("#volunteers-tab thead th").length;
         if (!adminTableAlreadyPainted("volunteersTableBody") || paintedCells > headerCells) {

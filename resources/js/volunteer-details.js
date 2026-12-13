@@ -27,6 +27,7 @@ import {
     computeGlobalVolunteerStats,
     readStoredProfileStats,
     collectOrgIdHints,
+    normalizePersonName,
 } from "./volunteer-stats.js";
 import {
     readOrgCache,
@@ -789,11 +790,12 @@ function renderProfile(profile) {
     if (!nameEl || !emailEl || !phoneEl) return;
 
     const first = applicantApplications[0];
-    const profileName =
+    const profileName = normalizePersonName(
         profile?.name ||
-        first?.name ||
-        nameEl.dataset?.fallback ||
-        "Volunteer";
+            first?.name ||
+            nameEl.dataset?.fallback ||
+            "Volunteer"
+    );
     const email = profile?.email || first?.email || "";
     const phone = profile?.phone || first?.phone || "";
     const occupation =
@@ -947,7 +949,7 @@ async function loadApplicantProfile(userId) {
         const photoUrl = normalizephotoUrl(u.photoUrl);
 
         return {
-            name: u.name || u.displayName || "Volunteer",
+            name: normalizePersonName(u.name || u.displayName || "Volunteer"),
             email: u.email || "",
             phone: u.phone || u.mobileNumber || u.mobile || "",
             occupation: u.occupation || "",

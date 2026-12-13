@@ -21,6 +21,7 @@ import {
 import {
   computeGlobalVolunteerStats,
   readStoredProfileStats,
+  normalizePersonName,
 } from "./volunteer-stats.js";
 import { resolveMissionIdFromApplication } from "./application-storage.js";
 import {
@@ -810,7 +811,9 @@ function normalizeVolunteerPhoto(data = {}) {
 }
 
 function buildVolunteerFromDoc(userId, data, global = null) {
-  const name = data.name || data.displayName || data.fullName || "Volunteer";
+  const name = normalizePersonName(
+    data.name || data.displayName || data.fullName || "Volunteer"
+  );
   const email = data.email || "—";
   const totalPoints = Number(data.totalPoints) || 0;
   const stored = readStoredProfileStats(data);
@@ -940,7 +943,9 @@ function toBirthdateInputValue(value) {
 function editSource() {
   const raw = currentVolunteerRaw || {};
   return {
-    name: raw.name || raw.displayName || raw.fullName || "",
+    name: normalizePersonName(
+      raw.name || raw.displayName || raw.fullName || ""
+    ),
     email: raw.email || "",
     phone:
       raw.mobileNumber ||
@@ -1143,7 +1148,7 @@ function paintVolunteer(volunteer) {
 }
 
 async function saveVolunteerEdits() {
-  const name = readEditValue("name");
+  const name = normalizePersonName(readEditValue("name"));
   if (!name) {
     await adminAlert("Volunteer name is required.", { title: "Missing name" });
     return;
