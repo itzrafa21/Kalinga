@@ -46,6 +46,7 @@ import {
  * @property {string} orgName
  * @property {string} orgId
  * @property {string} reporterName
+ * @property {Array<{name: string, url: string, format?: string}>} evidence
  */
 
 /**
@@ -163,6 +164,10 @@ document.addEventListener("DOMContentLoaded", () => {
             closeSubmodal("reportEnforceModal");
             return;
         }
+        if (isSubmodalOpen("reportReplyModal")) {
+            closeSubmodal("reportReplyModal");
+            return;
+        }
         if (isSubmodalOpen("reportWarningModal")) {
             closeSubmodal("reportWarningModal");
             return;
@@ -175,7 +180,11 @@ document.addEventListener("DOMContentLoaded", () => {
         closeReportDetailModal();
     });
 
-    document.getElementById("reportModalWarningBtn")?.addEventListener("click", () => openWarningModal());
+    document.getElementById("reportModalWarningBtn")?.addEventListener("click", () => {
+        const mode = document.getElementById("reportModalWarningBtn")?.dataset.mode;
+        if (mode === "reply") openReplyModal();
+        else openWarningModal();
+    });
 
     document.getElementById("reportModalAcceptBtn")?.addEventListener("click", async () => {
         if (!activeReportId) return;
@@ -186,19 +195,19 @@ document.addEventListener("DOMContentLoaded", () => {
         openEnforceModal("deactivate");
     });
 
-    document.querySelectorAll(".reports-status-pill").forEach((btn) => {
-        btn.addEventListener("click", () => {
-            const next = btn.getAttribute("data-status") || "";
-            void handleStatusPillClick(next);
-        });
-    });
-
     document.getElementById("reportWarningCancelBtn")?.addEventListener("click", () => {
         closeSubmodal("reportWarningModal");
     });
     document.getElementById("reportWarningSendBtn")?.addEventListener("click", () => sendWarning());
     document.getElementById("reportWarningModal")?.addEventListener("click", (e) => {
         if (e.target === e.currentTarget) closeSubmodal("reportWarningModal");
+    });
+    document.getElementById("reportReplyCancelBtn")?.addEventListener("click", () => {
+        closeSubmodal("reportReplyModal");
+    });
+    document.getElementById("reportReplySendBtn")?.addEventListener("click", () => sendReply());
+    document.getElementById("reportReplyModal")?.addEventListener("click", (e) => {
+        if (e.target === e.currentTarget) closeSubmodal("reportReplyModal");
     });
 
     document.getElementById("reportEnforceCancelBtn")?.addEventListener("click", () => {
@@ -298,14 +307,6 @@ function statusLabel(status) {
     }
 }
 
-/** @param {ReportStatusUi} status */
-function statusFirestoreValue(status) {
-    if (status === "pending") return "pending";
-    if (status === "under_review") return "under_review";
-    if (status === "resolved") return "resolved";
-    return "dismissed";
-}
-
 /** @param {unknown} value */
 function parseReportDate(value) {
     if (!value) return null;
@@ -350,6 +351,175 @@ function formatDateTime(value) {
         hour: "numeric",
         minute: "2-digit",
     });
+}
+
+const REPORT_EVIDENCE_KEYS = [
+    "evidence",
+    "attachments",
+    "files",
+    "images",
+    "imageUrls",
+    "evidenceUrls",
+    "screenshots",
+    "supportingEvidence",
+    "photos",
+    "media",
+    "proof",
+    "evidenceUrl",
+    "attachmentUrl",
+    "imageUrl",
+    "screenshotUrl",
+];
+
+/** @param {string} url */
+function fileNameFromUrl(url) {
+    const raw = String(url || "").trim();
+    if (!raw || raw.startsWith("data:")) return "";
+    try {
+        const base = decodeURIComponent(new URL(raw).pathname.split("/").pop() || "");
+        if (!base || base.length > 80) return "";
+        return base;
+    } catch {
+        return "";
+    }
+}
+
+/**
+ * @param {unknown} item
+ * @param {number} index
+ * @returns {{name: string, url: string, format?: string} | null}
+ */
+function evidenceFileFromUnknown(item, index) {
+    if (item == null) return null;
+    if (typeof item === "string") {
+        const url = item.trim();
+        if (!url) return null;
+        return {
+            name: fileNameFromUrl(url) || `Attachment ${index + 1}`,
+            url,
+        };
+    }
+    if (typeof item !== "object") return null;
+    const record = /** @type {Record<string, unknown>} */ (item);
+    const url = String(
+        record.url ||
+            record.downloadURL ||
+            record.downloadUrl ||
+            record.secure_url ||
+            record.src ||
+            ""
+    ).trim();
+    const name =
+        String(
+            record.name || record.fileName || record.filename || record.originalName || ""
+        ).trim() ||
+        (url ? fileNameFromUrl(url) : "") ||
+        `Attachment ${index + 1}`;
+    const format = String(record.format || record.type || record.contentType || "").trim();
+    if (!url && !name) return null;
+    return { name, url, format };
+}
+
+/**
+ * @param {unknown} item
+ * @param {number} index
+ * @param {Array<{name: string, url: string, format?: string}>} found
+ * @param {Set<string>} seen
+ */
+function addEvidenceFile(item, index, found, seen) {
+    const file = evidenceFileFromUnknown(item, index);
+    if (!file?.url) return;
+    const key = `${file.url}|${file.name}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    found.push(file);
+}
+
+/** @param {unknown} value @param {Array<{name: string, url: string, format?: string}>} found @param {Set<string>} seen */
+function pushEvidenceValue(value, found, seen) {
+    if (Array.isArray(value)) {
+        value.forEach((item, index) => addEvidenceFile(item, index, found, seen));
+        return;
+    }
+    if (typeof value === "string") {
+        addEvidenceFile(value, found.length, found, seen);
+        return;
+    }
+    if (!value || typeof value !== "object") return;
+    const record = /** @type {Record<string, unknown>} */ (value);
+    if (record.url || record.downloadURL || record.downloadUrl || record.secure_url) {
+        addEvidenceFile(record, found.length, found, seen);
+        return;
+    }
+    Object.values(record).forEach((item, index) => addEvidenceFile(item, index, found, seen));
+}
+
+/** @param {unknown} value */
+function looksLikeEvidenceList(value) {
+    if (!Array.isArray(value) || !value.length) return false;
+    return value.some((item) => {
+        if (typeof item === "string") return /^https?:\/\//i.test(item.trim());
+        if (!item || typeof item !== "object") return false;
+        const record = /** @type {Record<string, unknown>} */ (item);
+        return Boolean(
+            record.url || record.downloadURL || record.downloadUrl || record.secure_url
+        );
+    });
+}
+
+/**
+ * @param {Record<string, unknown>} data
+ * @returns {Array<{name: string, url: string, format?: string}>}
+ */
+function normalizeReportEvidence(data) {
+    /** @type {Array<{name: string, url: string, format?: string}>} */
+    const found = [];
+    const seen = new Set();
+    const source = data && typeof data === "object" ? data : {};
+    for (const key of REPORT_EVIDENCE_KEYS) {
+        if (source[key] != null) pushEvidenceValue(source[key], found, seen);
+    }
+    for (const [key, value] of Object.entries(source)) {
+        if (REPORT_EVIDENCE_KEYS.includes(key)) continue;
+        if (looksLikeEvidenceList(value)) pushEvidenceValue(value, found, seen);
+    }
+    return found;
+}
+
+/** @param {{name?: string, url?: string, format?: string}} file */
+function isImageEvidence(file) {
+    const format = String(file?.format || "").toLowerCase();
+    if (["jpg", "jpeg", "png", "webp", "gif", "image"].some((ext) => format.includes(ext))) {
+        return true;
+    }
+    const url = String(file?.url || "");
+    return /\.(jpe?g|png|webp|gif)(\?|#|$)/i.test(url) || /^data:image\//i.test(url);
+}
+
+/** @param {Array<{name?: string, url?: string, format?: string}>} files */
+function renderReportEvidence(files) {
+    const host = document.getElementById("reportModalEvidence");
+    if (!host) return;
+    const list = Array.isArray(files) ? files.filter((file) => file && (file.url || file.name)) : [];
+    if (!list.length) {
+        host.hidden = true;
+        host.innerHTML = "";
+        return;
+    }
+    host.hidden = false;
+    host.innerHTML = `<ul class="reports-history-evidence reports-evidence-list">${list
+        .map((file) => {
+            const name = escapeHtml(file.name || "Attachment");
+            const url = String(file.url || "").trim();
+            const thumb =
+                url && isImageEvidence(file)
+                    ? `<img class="reports-evidence-thumb" src="${escapeHtml(url)}" alt="">`
+                    : "";
+            if (!url) return `<li>${name}</li>`;
+            return `<li><button type="button" class="reports-history-doc-view" data-doc-url="${escapeHtml(url)}" data-doc-name="${name}">${thumb}<span>${name}</span></button></li>`;
+        })
+        .join("")}</ul>`;
+    wireReportEvidenceViews(host);
 }
 
 /** @param {ReportRow} row */
@@ -457,6 +627,7 @@ async function loadReports() {
                 kind: normalizeReportKind(targetTypeRaw),
                 reason: String(data.reason || "").trim() || "—",
                 details: String(data.details || "").trim(),
+                evidence: normalizeReportEvidence(data),
                 statusRaw,
                 status: normalizeReportStatus(statusRaw),
             };
@@ -723,14 +894,21 @@ async function loadNotices(reportId) {
     }
 }
 
+/** @param {ReportNotice} notice */
+function isNoticeAnswered(notice) {
+    const status = String(notice?.responseStatus || "").toLowerCase();
+    if (status === "responded" || status === "response_received") return true;
+    if (notice?.responseAt) return true;
+    if (String(notice?.responseMessage || "").trim()) return true;
+    return false;
+}
+
 function hasOrganizationResponse() {
-    return activeNotices.some((notice) => {
-        const status = String(notice.responseStatus || "").toLowerCase();
-        if (status === "responded" || status === "response_received") return true;
-        if (notice.responseAt) return true;
-        if (String(notice.responseMessage || "").trim()) return true;
-        return false;
-    });
+    return activeNotices.some((notice) => isNoticeAnswered(notice));
+}
+
+function hasOpenAwaitingNotice() {
+    return activeNotices.some((notice) => !isNoticeAnswered(notice));
 }
 
 /** @param {ReportStatusUi} status */
@@ -741,14 +919,6 @@ function syncStatusBadge(status) {
     badge.className = `badge admin-report-status admin-report-status--${status}`;
 }
 
-/** @param {ReportStatusUi} status */
-function syncStatusPills(status) {
-    document.querySelectorAll(".reports-status-pill").forEach((btn) => {
-        const key = btn.getAttribute("data-status") || "";
-        btn.classList.toggle("is-active", key === status);
-    });
-}
-
 /** @param {ReportRow} row */
 function syncReportActionMenu(row) {
     const noticeRow = document.getElementById("reportModalNoticeActionsRow");
@@ -757,62 +927,22 @@ function syncReportActionMenu(row) {
     const warningBtn = document.getElementById("reportModalWarningBtn");
     const actionable = row.status === "pending" || row.status === "under_review";
     const orgResponded = hasOrganizationResponse();
+    const waitingOnOrg = hasOpenAwaitingNotice();
+    const showWarning = actionable && !orgResponded && !waitingOnOrg;
+    const showReply = actionable && orgResponded && !waitingOnOrg;
 
-    if (noticeRow) noticeRow.hidden = !actionable;
-    if (warningBtn) warningBtn.hidden = orgResponded;
+    if (noticeRow) noticeRow.hidden = !(showWarning || showReply);
+    if (warningBtn) {
+        warningBtn.hidden = !(showWarning || showReply);
+        warningBtn.dataset.mode = showReply ? "reply" : "warning";
+        warningBtn.textContent = showReply ? "Reply" : "Issue Warning";
+        warningBtn.classList.toggle("is-warning", showWarning);
+        warningBtn.classList.toggle("is-review", showReply);
+    }
     if (decisionRow) decisionRow.hidden = !(actionable && orgResponded);
     if (actionsDropdown) actionsDropdown.hidden = !actionable;
     closeActionsDropdown();
     syncStatusBadge(row.status);
-    syncStatusPills(row.status);
-}
-
-/**
- * @param {string} nextStatusRaw
- */
-async function handleStatusPillClick(nextStatusRaw) {
-    const row = getActiveReport();
-    if (!row) return;
-    const next = normalizeReportStatus(nextStatusRaw);
-    if (next === row.status) return;
-
-    const label = statusLabel(next);
-    const ok = await adminConfirm(`Set this report status to ${label}?`, {
-        title: "Update status",
-        confirmLabel: "Update",
-    });
-    if (!ok) return;
-
-    try {
-        /** @type {Record<string, unknown>} */
-        const payload = {
-            status: statusFirestoreValue(next),
-            updatedAt: serverTimestamp(),
-        };
-        if (next === "under_review") {
-            payload.underReviewAt = serverTimestamp();
-            payload.reviewedBy = currentAdminUid || null;
-        }
-        if (next === "resolved") {
-            payload.reviewedAt = serverTimestamp();
-            payload.reviewedBy = currentAdminUid || null;
-            payload.decision = "resolved";
-        }
-        await updateDoc(doc(db, "reports", row.id), payload);
-        patchReportLocal(row.id, {
-            statusRaw: statusFirestoreValue(next),
-            status: next,
-        });
-        updateStats();
-        renderFilteredReports();
-        const updated = getActiveReport();
-        if (updated) {
-            syncReportActionMenu(updated);
-        }
-    } catch (error) {
-        console.error("[ERROR] Status update failed:", error);
-        await adminAlert("Could not update report status.", { title: "Update failed" });
-    }
 }
 
 function renderHistory() {
@@ -826,7 +956,11 @@ function renderHistory() {
     host.innerHTML = activeNotices
         .map((notice) => {
             const title =
-                notice.type === "warning" ? "Warning issued" : "Clarification requested";
+                notice.type === "warning"
+                    ? "Warning issued"
+                    : notice.type === "reply"
+                      ? "Admin reply"
+                      : "Clarification requested";
             const bodyParts = [];
             if (notice.type === "warning") {
                 if (notice.violationDetails) bodyParts.push(notice.violationDetails);
@@ -931,9 +1065,8 @@ async function openReportDetailModal(row) {
     setText("reportModalReason", row.reason || "—");
     setText("reportModalReportedAt", formatDateShort(row.createdAt));
     setText("reportModalDetails", row.details || "No description provided.");
-    setText("reportModalEvidence", "No attachments provided.");
+    renderReportEvidence(row.evidence);
     syncStatusBadge(row.status);
-    syncStatusPills(row.status);
 
     const openTargetBtn = document.getElementById("reportModalOpenTargetBtn");
     if (openTargetBtn) {
@@ -979,6 +1112,54 @@ function closeReportDetailModal() {
     overlay.setAttribute("hidden", "");
     activeReportId = "";
     activeNotices = [];
+}
+
+function openReplyModal() {
+    const row = getActiveReport();
+    if (!row) return;
+    const meta = document.getElementById("reportReplyMeta");
+    if (meta) meta.textContent = `Report: ${row.displayId} · Reply to organization`;
+    const message = document.getElementById("reportReplyMessage");
+    const days = document.getElementById("reportReplyDeadlineDays");
+    const err = document.getElementById("reportReplyError");
+    if (message) message.value = "";
+    if (days) days.value = "3";
+    if (err) err.textContent = "";
+    openSubmodal("reportReplyModal");
+}
+
+async function sendReply() {
+    const messageEl = document.getElementById("reportReplyMessage");
+    const daysEl = document.getElementById("reportReplyDeadlineDays");
+    const err = document.getElementById("reportReplyError");
+    const message = String(messageEl?.value || "").trim();
+    if (!message) {
+        if (err) err.textContent = "Reply is required.";
+        messageEl?.focus();
+        return;
+    }
+    if (err) err.textContent = "";
+
+    try {
+        await createNoticeAndSetUnderReview({
+            type: "reply",
+            message,
+            deadlineDays: Number(daysEl?.value || 3),
+            requestDocuments: false,
+        });
+        closeSubmodal("reportReplyModal");
+        updateStats();
+        renderFilteredReports();
+        const row = getActiveReport();
+        if (row) await openReportDetailModal(row);
+        await adminAlert("Reply sent. The organization can respond again.", {
+            title: "Reply sent",
+        });
+    } catch (error) {
+        console.error("[ERROR] Reply failed:", error);
+        if (err) err.textContent = "Could not send reply.";
+        await adminAlert("Could not send reply.", { title: "Send failed" });
+    }
 }
 
 function openWarningModal() {
@@ -1342,6 +1523,7 @@ async function enforceCampaign(row, action, findings) {
         rejectionReason: findings,
         reportEnforcement: action,
         reportId: row.id,
+        movedToHistoryAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
     };
     if (action === "remove") {
@@ -1350,6 +1532,7 @@ async function enforceCampaign(row, action, findings) {
     } else {
         payload.closedAt = serverTimestamp();
         payload.closedBy = currentAdminEmail || currentAdminUid || "";
+        payload.closedReason = findings;
     }
 
     await updateDoc(campaignRef, payload);

@@ -353,17 +353,21 @@ function applyDonationsPayload(payload) {
 }
 
 async function loadCampaigns({ force = false } = {}) {
-    if (!force) {
-        const cached = readOrgCache(orgId, ORG_CACHE_KEYS.DONATIONS);
-        if (cached?.payload) {
-            applyDonationsPayload(cached.payload);
-            return;
-        }
+    const cached = !force ? readOrgCache(orgId, ORG_CACHE_KEYS.DONATIONS) : null;
+    if (cached?.payload) {
+        applyDonationsPayload(cached.payload);
     }
 
-    const snap = await getDocs(
-        query(collection(db, "donation_campaigns"), where("orgId", "==", orgId))
-    );
+    let snap;
+    try {
+        snap = await getDocs(
+            query(collection(db, "donation_campaigns"), where("orgId", "==", orgId))
+        );
+    } catch (error) {
+        console.error("[ERROR] loadCampaigns:", error);
+        if (cached?.payload) return;
+        throw error;
+    }
     allCampaigns = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     allCampaigns.sort((a, b) =>
         String(b.updatedAt?.toDate?.() || b.updatedAt || "").localeCompare(

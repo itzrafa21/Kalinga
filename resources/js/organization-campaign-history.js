@@ -266,10 +266,10 @@ async function loadCampaignHistory() {
         return;
     }
     const cached = readOrgCache(orgId, ORG_CACHE_KEYS.CAMPAIGN_HISTORY);
-    if (Array.isArray(cached?.payload?.campaigns)) {
+    const hadCache = Array.isArray(cached?.payload?.campaigns);
+    if (hadCache) {
         historyCampaigns = cached.payload.campaigns;
         applySearch({ keepPage: historyBodyAlreadyPainted() });
-        return;
     }
     try {
         const snap = await getDocs(
@@ -291,6 +291,7 @@ async function loadCampaignHistory() {
         applySearch();
     } catch (err) {
         console.error("[ERROR] loadCampaignHistory:", err);
+        if (hadCache) return;
         if (tbody) {
             tbody.innerHTML = `
               <tr>

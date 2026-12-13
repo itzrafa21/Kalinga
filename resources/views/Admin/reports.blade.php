@@ -343,71 +343,6 @@
       white-space: pre-wrap;
       word-break: break-word;
     }
-    .reports-status-update {
-      margin-top: 1rem;
-      padding-top: 0.95rem;
-      border-top: 1px solid #eef2f7;
-    }
-    .reports-status-update__label {
-      display: block;
-      font-size: 12px;
-      font-weight: 650;
-      color: #64748b;
-      margin-bottom: 0.55rem;
-    }
-    .reports-status-pills {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 0.35rem;
-      padding: 0.3rem;
-      border-radius: 999px;
-      background: #f1f5f9;
-    }
-    .reports-status-pill {
-      border: none;
-      border-radius: 999px;
-      padding: 0.45rem 0.35rem;
-      font-family: inherit;
-      font-size: 11px;
-      font-weight: 700;
-      color: #64748b;
-      background: transparent;
-      cursor: pointer;
-      white-space: nowrap;
-      line-height: 1.2;
-    }
-    .reports-status-pill:hover { color: #0f172a; background: #fff; }
-    .reports-status-pill.is-active {
-      background: #fff;
-      color: #0f172a;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
-    }
-    .reports-status-pill.is-active[data-status="pending"] {
-      background: #fef3c7;
-      color: #92400e;
-      box-shadow: none;
-    }
-    .reports-status-pill.is-active[data-status="under_review"] {
-      background: #dbeafe;
-      color: #1e40af;
-      box-shadow: none;
-    }
-    .reports-status-pill.is-active[data-status="resolved"] {
-      background: #d1fae5;
-      color: #065f46;
-      box-shadow: none;
-    }
-    .reports-status-pill.is-active[data-status="dismissed"] {
-      background: #e5e7eb;
-      color: #374151;
-      box-shadow: none;
-    }
-    @media (max-width: 520px) {
-      .reports-status-pills {
-        grid-template-columns: 1fr 1fr;
-        border-radius: 14px;
-      }
-    }
     .reports-history-list {
       display: flex;
       flex-direction: column;
@@ -475,6 +410,34 @@
       text-align: left;
     }
     .reports-history-doc-view:hover { color: #14532d; }
+    #reportModalEvidence {
+      margin-top: 0.85rem;
+    }
+    #reportModalEvidence[hidden] {
+      display: none !important;
+    }
+    .reports-evidence-list {
+      list-style: none;
+      padding-left: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    .reports-evidence-list .reports-history-doc-view {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.3rem;
+      text-decoration: none;
+    }
+    .reports-evidence-thumb {
+      width: 88px;
+      height: 88px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+    }
     .reports-history-empty {
       font-size: 13px;
       color: #94a3b8;
@@ -873,24 +836,12 @@
     <div class="reports-modal-section">
       <h3 class="reports-modal-section-title">Report description</h3>
       <p class="reports-modal-section-body" id="reportModalDetails">—</p>
-    </div>
-    <div class="reports-modal-section">
-      <h3 class="reports-modal-section-title">Supporting evidence</h3>
-      <p class="reports-modal-section-body" id="reportModalEvidence">No attachments provided.</p>
+      <div id="reportModalEvidence" hidden></div>
     </div>
     <div class="reports-modal-section">
       <h3 class="reports-modal-section-title">Communication history</h3>
       <div class="reports-history-list" id="reportModalHistory">
         <p class="reports-history-empty">No notices sent yet.</p>
-      </div>
-    </div>
-
-    <div class="reports-status-update">
-      <span class="reports-status-update__label">Update status</span>
-      <div class="reports-status-pills" role="group" aria-label="Report status">
-        <button type="button" class="reports-status-pill" data-status="pending">Pending</button>
-        <button type="button" class="reports-status-pill" data-status="under_review">Under Review</button>
-        <button type="button" class="reports-status-pill" data-status="resolved">Resolved</button>
       </div>
     </div>
 
@@ -943,6 +894,26 @@
     <div class="reports-submodal-actions">
       <button type="button" class="btn-reports btn-reports-secondary" id="reportWarningCancelBtn">Cancel</button>
       <button type="button" class="btn-reports btn-reports-warning" id="reportWarningSendBtn">Send Warning</button>
+    </div>
+  </div>
+</div>
+
+<div class="reports-submodal-overlay" id="reportReplyModal" hidden>
+  <div class="reports-submodal" role="dialog" aria-modal="true" aria-labelledby="reportReplyTitle">
+    <h3 id="reportReplyTitle">Reply to organization</h3>
+    <p class="reports-submodal-meta" id="reportReplyMeta">Report: —</p>
+    <div class="reports-form-field">
+      <label for="reportReplyMessage">Reply *</label>
+      <textarea id="reportReplyMessage" placeholder="Write your follow-up to the organization…"></textarea>
+    </div>
+    <div class="reports-form-field">
+      <label for="reportReplyDeadlineDays">Response deadline (days)</label>
+      <input id="reportReplyDeadlineDays" type="number" min="1" max="30" value="3">
+    </div>
+    <p class="reports-form-error" id="reportReplyError" role="alert"></p>
+    <div class="reports-submodal-actions">
+      <button type="button" class="btn-reports btn-reports-secondary" id="reportReplyCancelBtn">Cancel</button>
+      <button type="button" class="btn-reports btn-reports-primary" id="reportReplySendBtn">Send reply</button>
     </div>
   </div>
 </div>

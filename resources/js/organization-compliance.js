@@ -227,7 +227,9 @@ function statusPill(status) {
 }
 
 function typeLabel(type) {
-    return type === "warning" ? "Warning" : "Notice";
+    if (type === "warning") return "Warning";
+    if (type === "reply") return "Reply";
+    return "Notice";
 }
 
 function statusBadgeClass(status) {
@@ -570,7 +572,11 @@ function openNoticeModal(notice) {
             reasonCallout.hidden = false;
             if (reasonLabel) {
                 reasonLabel.textContent =
-                    notice.type === "warning" ? "Warning details" : "Notice";
+                    notice.type === "warning"
+                        ? "Warning details"
+                        : notice.type === "reply"
+                          ? "Admin reply"
+                          : "Notice";
             }
             if (reasonValue) {
                 const parts = [];
