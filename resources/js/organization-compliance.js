@@ -203,8 +203,11 @@ function orgActionStatus(notice) {
     return "awaiting_response";
 }
 
+let canSubmitComplianceResponse = false;
+
 /** @param {ComplianceNotice} notice */
 function canRespondToNotice(notice) {
+    if (!canSubmitComplianceResponse) return false;
     if (normalizeAdminDecision(notice.adminDecision)) return false;
     const status = orgActionStatus(notice);
     return status === "awaiting_response" || status === "overdue";
@@ -864,12 +867,13 @@ onAuthStateChanged(auth, async (user) => {
     if (!(await assertOrgVerified(user))) return;
     const access = await requireOrgPageAccess(user);
     if (!access) return;
-    if (!sessionCan(access.session, "account")) {
+    if (!sessionCan(access.session, "compliance")) {
         blockPageContent(
-            "Your account does not include Account access. Ask the organization owner to update your rights."
+            "Your account does not include Compliance Notices access. Ask the organization owner to update your rights."
         );
         return;
     }
+    canSubmitComplianceResponse = sessionCan(access.session, "compliance", "respond");
     orgId = access.actor.uid;
     await loadNotices();
 });

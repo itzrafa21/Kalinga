@@ -76,7 +76,8 @@
   html[data-org-owner="0"][data-deny-history] .org-sidebar a[data-access-module="history"],
   html[data-org-owner="0"][data-deny-volunteers] .org-sidebar a[data-access-module="volunteers"],
   html[data-org-owner="0"][data-deny-donations] .org-sidebar a[data-access-module="donations"],
-  html[data-org-owner="0"][data-deny-account] .org-sidebar a[data-access-module="account"] {
+  html[data-org-owner="0"][data-deny-account] .org-sidebar a[data-access-module="account"],
+  html[data-org-owner="0"][data-deny-compliance] .org-sidebar a[data-access-module="compliance"] {
     display: none !important;
   }
   .org-sidebar a:hover {

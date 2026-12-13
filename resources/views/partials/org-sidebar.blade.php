@@ -55,7 +55,7 @@
 
     <div class="org-sidebar-section sidebar-section">Account</div>
     <a href="/organization/profile" class="{{ $isActive('profile') }}" data-access-module="account"><i class="bi bi-person"></i> Account Profile</a>
-    <a href="/organization/compliance" class="{{ $isActive('compliance') }}" data-access-module="account"><i class="bi bi-shield-exclamation"></i> Compliance Notices</a>
+    <a href="/organization/compliance" class="{{ $isActive('compliance') }}" data-access-module="compliance"><i class="bi bi-shield-exclamation"></i> Compliance Notices</a>
     <a href="/organization/users" class="{{ $isActive('users') }}" id="orgNavUsers" data-owner-only="users"><i class="bi bi-person-gear"></i> Users</a>
 
     <button type="button" id="logoutBtn" class="org-sidebar-logout-link sidebar-logout-link">

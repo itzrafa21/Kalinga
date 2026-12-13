@@ -49,10 +49,10 @@
       gap: 0.4rem;
     }
     .btn-users-primary {
-      background: #28a745;
+      background: #166534;
       color: #fff;
     }
-    .btn-users-primary:hover { background: #218838; }
+    .btn-users-primary:hover { background: #14532d; }
     .btn-users-secondary {
       background: #f1f5f9;
       color: #334155;

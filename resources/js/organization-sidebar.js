@@ -231,6 +231,7 @@ function applyModuleNavAccess(session) {
         "volunteers",
         "donations",
         "account",
+        "compliance",
     ];
     modules.forEach((moduleId) => {
         const allowed = isOwner || sessionCan(session, moduleId);

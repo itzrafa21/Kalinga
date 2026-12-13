@@ -116,7 +116,7 @@ export function clearOrgSessionCache(authUid) {
 
 export function applyCachedDenyAttributes(session) {
     if (!session || session.isOwner) {
-        ["missions", "history", "volunteers", "donations", "account"].forEach(
+        ["missions", "history", "volunteers", "donations", "account", "compliance"].forEach(
             (moduleId) => {
                 document.documentElement.removeAttribute(`data-deny-${moduleId}`);
             }
@@ -125,7 +125,7 @@ export function applyCachedDenyAttributes(session) {
         return;
     }
     document.documentElement.setAttribute("data-org-owner", "0");
-    ["missions", "history", "volunteers", "donations", "account"].forEach(
+    ["missions", "history", "volunteers", "donations", "account", "compliance"].forEach(
         (moduleId) => {
             if (sessionCan(session, moduleId)) {
                 document.documentElement.removeAttribute(`data-deny-${moduleId}`);
@@ -387,6 +387,7 @@ export function sessionFirstAllowedPath(session) {
         ["history", "/missions/history"],
         ["volunteers", "/organization/volunteers"],
         ["donations", "/donation"],
+        ["compliance", "/organization/compliance"],
         ["account", "/organization/profile"],
     ];
 

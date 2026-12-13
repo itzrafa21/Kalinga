@@ -80,6 +80,15 @@ export const ACCESS_MODULES = [
             { id: "edit", label: "Can edit organization profile" },
         ],
     },
+    {
+        id: "compliance",
+        label: "Compliance Notices",
+        icon: "bi-shield-exclamation",
+        permissions: [
+            { id: "view", label: "Can view compliance notices" },
+            { id: "respond", label: "Can respond to compliance notices" },
+        ],
+    },
 ];
 
 export function roleLabel(role) {
@@ -107,6 +116,14 @@ export function normalizeAccessRights(raw) {
             base[mod.id][perm.id] = source[perm.id] === true;
         });
     });
+    // Older accounts granted compliance through Account access.
+    if (!raw.compliance && raw.account && typeof raw.account === "object") {
+        const hadAccount = raw.account.view === true || raw.account.edit === true;
+        if (hadAccount) {
+            base.compliance.view = true;
+            base.compliance.respond = true;
+        }
+    }
     return base;
 }
 
@@ -135,7 +152,7 @@ export function moduleIdForPath(pathname) {
     if (path.startsWith("/missions/history")) return "history";
     if (path.startsWith("/organization/volunteers")) return "volunteers";
     if (path.startsWith("/donation")) return "donations";
-    if (path.startsWith("/organization/compliance")) return "account";
+    if (path.startsWith("/organization/compliance")) return "compliance";
     if (path.startsWith("/organization/profile")) return "account";
     if (path.startsWith("/organization/users")) return "users";
     if (path.startsWith("/missions") || path.startsWith("/organization/dashboard")) {

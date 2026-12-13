@@ -46,7 +46,7 @@
         return;
       }
 
-      var modules = ["missions", "history", "volunteers", "donations", "account"];
+      var modules = ["missions", "history", "volunteers", "donations", "account", "compliance"];
       for (var m = 0; m < modules.length; m++) {
         if (!hasModule(session, modules[m])) {
           document.documentElement.setAttribute("data-deny-" + modules[m], "1");
@@ -59,6 +59,7 @@
         if (path.indexOf("/missions/history") === 0) return "history";
         if (path.indexOf("/organization/volunteers") === 0) return "volunteers";
         if (path.indexOf("/donation") === 0) return "donations";
+        if (path.indexOf("/organization/compliance") === 0) return "compliance";
         if (
           path.indexOf("/organization/profile") === 0 ||
           path.indexOf("/organization/settings") === 0
@@ -112,7 +113,8 @@
   html[data-org-owner="0"][data-deny-history] .org-sidebar a[data-access-module="history"],
   html[data-org-owner="0"][data-deny-volunteers] .org-sidebar a[data-access-module="volunteers"],
   html[data-org-owner="0"][data-deny-donations] .org-sidebar a[data-access-module="donations"],
-  html[data-org-owner="0"][data-deny-account] .org-sidebar a[data-access-module="account"] {
+  html[data-org-owner="0"][data-deny-account] .org-sidebar a[data-access-module="account"],
+  html[data-org-owner="0"][data-deny-compliance] .org-sidebar a[data-access-module="compliance"] {
     display: none !important;
   }
 </style>
