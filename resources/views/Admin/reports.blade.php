@@ -142,7 +142,25 @@
       width: 100%;
       min-width: 980px;
     }
-    .reports-table td.col-actions {
+    .reports-table td.col-actions,
+    .reports-table th.col-date {
+      white-space: nowrap;
+    }
+    .reports-table td.col-date {
+      white-space: normal;
+      vertical-align: middle;
+    }
+    .reports-date-main {
+      font-size: 12px;
+      font-weight: 500;
+      color: #1e3a2f;
+      white-space: nowrap;
+    }
+    .reports-time-sub {
+      font-size: 12px;
+      font-weight: 400;
+      color: #64748b;
+      margin-top: 0.1rem;
       white-space: nowrap;
     }
     .reports-id {
@@ -775,6 +793,9 @@
             <table class="table table-hover reports-table">
               <thead>
                 <tr>
+                  <th id="reportsDateSortHeader" class="th-sortable col-date" scope="col" role="button" tabindex="0" title="Sort by Date Reported">
+                    <button type="button" class="th-sort-btn">Date Reported <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i></button>
+                  </th>
                   <th id="reportsIdSortHeader" class="th-sortable" scope="col" role="button" tabindex="0" title="Sort by Report ID">
                     <button type="button" class="th-sort-btn">Report ID <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i></button>
                   </th>
@@ -783,9 +804,6 @@
                   <th scope="col">Organization</th>
                   <th scope="col">Reported By</th>
                   <th scope="col">Report Reason</th>
-                  <th id="reportsDateSortHeader" class="th-sortable" scope="col" role="button" tabindex="0" title="Sort by Date Reported">
-                    <button type="button" class="th-sort-btn">Date Reported <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i></button>
-                  </th>
                   <th class="col-status" scope="col">Status</th>
                   <th class="col-actions" scope="col">Actions</th>
                 </tr>

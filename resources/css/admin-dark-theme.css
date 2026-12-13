@@ -799,3 +799,9 @@ html[data-theme="dark"] body.admin-app .table tbody td,
 html[data-theme="dark"] body.admin-app .org-missions-table tbody td {
   color: #e2e8f0 !important;
 }
+html[data-theme="dark"] body.admin-app .reports-date-main {
+  color: #e2e8f0 !important;
+}
+html[data-theme="dark"] body.admin-app .reports-time-sub {
+  color: #94a3b8 !important;
+}

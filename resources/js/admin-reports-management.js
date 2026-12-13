@@ -341,6 +341,22 @@ function formatDateShort(value) {
 }
 
 /** @param {unknown} value */
+function formatReportDateCell(value) {
+    const d = parseReportDate(value);
+    if (!d) return "—";
+    const datePart = d.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+    });
+    const timePart = d.toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+    });
+    return `<div class="reports-date-main">${escapeHtml(datePart)}</div><div class="reports-time-sub">${escapeHtml(timePart)}</div>`;
+}
+
+/** @param {unknown} value */
 function formatDateTime(value) {
     const d = parseReportDate(value);
     if (!d) return "—";
@@ -600,6 +616,78 @@ function patchReportLocal(reportId, patch) {
     allReports[idx] = { ...allReports[idx], ...patch };
 }
 
+function parseReportSeq(displayId) {
+    const match = /^RPT-(\d+)$/i.exec(String(displayId || "").trim());
+    return match ? Number(match[1]) : 0;
+}
+
+function formatReportDisplayId(seq) {
+    return `RPT-${String(seq).padStart(3, "0")}`;
+}
+
+/** Keep the id already shown on an earlier notice, if this report has one. */
+async function storedNoticeDisplayId(reportId) {
+    try {
+        const snap = await getDocs(collection(db, "reports", reportId, "notices"));
+        const dated = snap.docs
+            .map((d) => d.data() || {})
+            .filter((data) => String(data.reportDisplayId || "").trim())
+            .sort(
+                (a, b) =>
+                    parseSortableDateMs(a.createdAt) - parseSortableDateMs(b.createdAt)
+            );
+        return String(dated[0]?.reportDisplayId || "").trim();
+    } catch (err) {
+        console.warn("[WARN] Could not read existing report id:", reportId, err);
+        return "";
+    }
+}
+
+/**
+ * Assign a display id once. Later warnings, replies, and decisions reuse it.
+ * @param {Array<{id: string, createdAt: unknown, displayId: string}>} rows
+ */
+async function lockReportDisplayIds(rows) {
+    const missing = rows.filter((row) => !String(row.displayId || "").trim());
+    if (!missing.length) return;
+
+    const fromNotices = await Promise.all(
+        missing.map(async (row) => ({
+            id: row.id,
+            displayId: await storedNoticeDisplayId(row.id),
+        }))
+    );
+    const known = new Map(
+        fromNotices.filter((item) => item.displayId).map((item) => [item.id, item.displayId])
+    );
+    let maxSeq = 0;
+    for (const row of rows) maxSeq = Math.max(maxSeq, parseReportSeq(row.displayId));
+    for (const item of fromNotices) maxSeq = Math.max(maxSeq, parseReportSeq(item.displayId));
+
+    const assigned = new Map(known);
+    missing
+        .filter((row) => !known.has(row.id))
+        .sort((a, b) => parseSortableDateMs(a.createdAt) - parseSortableDateMs(b.createdAt))
+        .forEach((row) => {
+            maxSeq += 1;
+            assigned.set(row.id, formatReportDisplayId(maxSeq));
+        });
+
+    await Promise.all(
+        rows
+            .filter((row) => !String(row.displayId || "").trim() && assigned.get(row.id))
+            .map(async (row) => {
+                const displayId = assigned.get(row.id);
+                row.displayId = displayId;
+                try {
+                    await updateDoc(doc(db, "reports", row.id), { displayId });
+                } catch (err) {
+                    console.warn("[WARN] Could not save report id:", row.id, err);
+                }
+            })
+    );
+}
+
 async function loadReports() {
     const tbody = document.getElementById("reportsTableBody");
     const meta = document.getElementById("reportsMeta");
@@ -630,19 +718,11 @@ async function loadReports() {
                 evidence: normalizeReportEvidence(data),
                 statusRaw,
                 status: normalizeReportStatus(statusRaw),
+                displayId: String(data.displayId || "").trim(),
             };
         });
 
-        const byCreatedAsc = [...rows].sort((a, b) => {
-            const da = parseReportDate(a.createdAt)?.getTime() || 0;
-            const dbTime = parseReportDate(b.createdAt)?.getTime() || 0;
-            return da - dbTime;
-        });
-        /** @type {Map<string, string>} */
-        const displayIds = new Map();
-        byCreatedAsc.forEach((row, index) => {
-            displayIds.set(row.id, `RPT-${String(index + 1).padStart(3, "0")}`);
-        });
+        await lockReportDisplayIds(rows);
 
         const missionIds = new Set(
             rows.filter((r) => r.kind === "mission" && r.targetId).map((r) => r.targetId)
@@ -712,7 +792,7 @@ async function loadReports() {
             const reporter = userNames.get(row.userId) || {};
             return {
                 ...row,
-                displayId: displayIds.get(row.id) || "RPT-000",
+                displayId: row.displayId || "RPT-000",
                 targetName: meta?.name || "Unknown content",
                 orgName: meta?.orgName || "Unknown organization",
                 orgId: meta?.orgId || "",
@@ -815,13 +895,13 @@ function renderFilteredReports() {
 
             return `
         <tr class="reports-row" data-report-id="${escapeHtml(row.id)}">
+          <td class="col-date">${formatReportDateCell(row.createdAt)}</td>
           <td><span class="reports-id">${escapeHtml(row.displayId)}</span></td>
           <td><strong>${escapeHtml(row.targetName)}</strong></td>
           <td>${escapeHtml(typeLabel)}</td>
           <td>${escapeHtml(row.orgName)}</td>
           <td>${escapeHtml(row.reporterName)}</td>
           <td>${escapeHtml(row.reason)}</td>
-          <td>${escapeHtml(formatDateShort(row.createdAt))}</td>
           <td class="col-status"><span class="badge admin-report-status admin-report-status--${row.status}">${escapeHtml(label)}</span></td>
           <td class="col-actions text-nowrap">
             <a

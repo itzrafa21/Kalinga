@@ -568,6 +568,7 @@ async function enrichNoticesWithReportDecisions(notices) {
             ),
             adminDecisionAt: notice.adminDecisionAt || report.reviewedAt || null,
             reportCreatedAt: notice.reportCreatedAt || report.createdAt || null,
+            reportDisplayId: String(report.displayId || notice.reportDisplayId || "").trim(),
         };
     });
 }
