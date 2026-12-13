@@ -153,8 +153,9 @@
 
     #volunteersTable th,
     #volunteersTable td {
-      padding: 8px 10px;
-      font-size: 0.85rem;
+      padding: 10px 14px;
+      font-size: 13px;
+      line-height: 1.35;
       vertical-align: middle;
     }
 
@@ -165,9 +166,9 @@
       color: #ffffff;
       text-align: left;
       white-space: nowrap;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.04em;
       text-transform: uppercase;
-      font-size: 14px;
+      font-size: 12px;
       border-bottom: 2px solid #163d30;
       border-right: none;
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
@@ -182,7 +183,8 @@
     }
 
     #volunteersTable tbody td {
-      font-weight: 400;
+      font-size: 13px;
+      font-weight: 500;
       color: #374151;
       text-align: left;
       word-break: break-word;
@@ -204,12 +206,20 @@
       font-size: 14px;
       font-weight: 600;
       color: #1e3a2f;
+      letter-spacing: -0.01em;
     }
 
     #volunteersTable td.col-email,
     #volunteersTable td.col-phone {
+      font-size: 13px;
+      font-weight: 500;
+      color: #374151;
+    }
+
+    #volunteersTable td.col-actions .btn {
       font-size: 12px;
-      color: #4b5563;
+      font-weight: 600;
+      line-height: 1.2;
     }
 
     .mission-action-btn {
