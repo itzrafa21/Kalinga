@@ -656,14 +656,14 @@ function initializeFormSubmission() {
             }
             if (
                 !Number.isFinite(checkOutBeforeRaw) ||
-                checkOutBeforeRaw < 15 ||
+                checkOutBeforeRaw < 1 ||
                 checkOutBeforeRaw > 180 ||
                 !Number.isFinite(checkOutAfterRaw) ||
-                checkOutAfterRaw < 15 ||
+                checkOutAfterRaw < 1 ||
                 checkOutAfterRaw > 180
             ) {
                 await orgAlert(
-                    "Set check-out window minutes between 15 and 180.",
+                    "Set check-out window minutes between 1 and 180.",
                     { title: "Attendance geofence" }
                 );
                 document.getElementById("checkOutMinutesBefore")?.focus();
