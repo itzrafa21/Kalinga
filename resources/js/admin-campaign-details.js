@@ -11,7 +11,9 @@ import {
     donationModeLabel,
     escapeHtml,
     formatCentavos,
+    formatPesoInputValue,
     normalizeInKindItems,
+    pesosToCentavos,
     resolveDonationMode,
 } from "./donation-shared.js";
 import {
@@ -20,12 +22,81 @@ import {
     readAdminCache,
     writeAdminCache,
 } from "./admin-data-cache.js";
+import {
+    ORG_CACHE_KEYS,
+    campaignDetailCacheKey,
+    invalidateOrgCache,
+} from "./org-data-cache.js";
 import { setAdminLastUpdated } from "./admin-detail-meta.js";
 
 const campaignId = document.body.dataset.campaignId || "";
+/** @type {Record<string, any>|null} */
+let currentCampaignData = null;
+let campaignEditing = false;
+
+const CAMPAIGN_CATEGORIES = [
+    "Medical Mission",
+    "Disaster Relief",
+    "Education",
+    "Environment",
+    "Community",
+    "General",
+];
 
 function campaignDetailKey() {
     return `campaign-detail:${campaignId}`;
+}
+
+function canAdminEditCampaign(campaign) {
+    if (!campaign) return false;
+    const status = String(campaign.status || "").toLowerCase();
+    if (status === CAMPAIGN_STATUS.PENDING) return false;
+    if (status === CAMPAIGN_STATUS.REJECTED) return false;
+    if (status === CAMPAIGN_STATUS.DRAFT) return false;
+    return true;
+}
+
+function editControl(name, value, { multiline = false, type = "text" } = {}) {
+    const safeName = escapeHtml(name);
+    const safeValue = escapeHtml(value ?? "");
+    if (multiline) {
+        return `<textarea class="org-edit-input" name="${safeName}" rows="4">${safeValue}</textarea>`;
+    }
+    return `<input class="org-edit-input" type="${escapeHtml(type)}" name="${safeName}" value="${safeValue}">`;
+}
+
+function editSelect(name, value, options, { placeholder = "Select an option" } = {}) {
+    const current = String(value || "").trim();
+    const opts = options
+        .map((opt) => {
+            const selected = opt === current ? " selected" : "";
+            return `<option value="${escapeHtml(opt)}"${selected}>${escapeHtml(opt)}</option>`;
+        })
+        .join("");
+    const placeholderOpt = current
+        ? ""
+        : `<option value="" disabled selected>${escapeHtml(placeholder)}</option>`;
+    const orphan =
+        current && !options.includes(current)
+            ? `<option value="${escapeHtml(current)}" selected>${escapeHtml(current)}</option>`
+            : "";
+    return `<select class="org-edit-input org-edit-select" name="${escapeHtml(name)}">${placeholderOpt}${orphan}${opts}</select>`;
+}
+
+function readEditValue(name) {
+    const el = document.querySelector(
+        `#campaignPageBody [name="${CSS.escape(name)}"]`
+    );
+    if (!el) return "";
+    if (el.type === "checkbox") return el.checked ? "1" : "";
+    return String(el.value || "").trim();
+}
+
+function toDateInputValue(value) {
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+    const iso = raw.slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : raw;
 }
 
 function detailBodyReady(bodyId) {
@@ -38,6 +109,7 @@ function detailBodyReady(bodyId) {
 }
 
 function persistCampaignDetail(record) {
+    if (campaignEditing) return;
     const body = document.getElementById("campaignPageBody");
     const actions = document.getElementById("campaignPageActions");
     const titleEl = document.getElementById("campaignDetailsTitle");
@@ -54,6 +126,24 @@ function persistCampaignDetail(record) {
 function bindCampaignActions() {
     document.getElementById("campaignApproveBtn")?.addEventListener("click", approveCampaign);
     document.getElementById("campaignRejectBtn")?.addEventListener("click", openRejectModal);
+    document.getElementById("campaignEditBtn")?.addEventListener("click", () => {
+        if (!canAdminEditCampaign(currentCampaignData)) {
+            void adminAlert(
+                "Campaigns pending approval cannot be edited yet. Approve the campaign first.",
+                { title: "Editing locked" }
+            );
+            return;
+        }
+        campaignEditing = true;
+        renderCampaign(currentCampaignData);
+    });
+    document.getElementById("campaignCancelEditBtn")?.addEventListener("click", () => {
+        campaignEditing = false;
+        renderCampaign(currentCampaignData);
+    });
+    document.getElementById("campaignSaveBtn")?.addEventListener("click", () => {
+        void saveCampaignEdits();
+    });
 }
 
 function isAdminEmail(email) {
@@ -172,7 +262,13 @@ function closeOverlay(id) {
 }
 
 function renderCampaign(c) {
-    const status = String(c.status || "draft");
+    currentCampaignData = c || null;
+    const status = String(c?.status || "draft");
+    const canEdit = canAdminEditCampaign(c);
+    if (campaignEditing && !canEdit) {
+        campaignEditing = false;
+    }
+
     const titleEl = document.getElementById("campaignDetailsTitle");
     if (titleEl) titleEl.textContent = "Campaigns";
 
@@ -185,56 +281,103 @@ function renderCampaign(c) {
         ? `<div class="camp-cover"><img src="${escapeHtml(c.coverImageUrl)}" alt="" class="camp-cover__img"></div>`
         : `<div class="camp-cover camp-cover--empty">No cover image</div>`;
 
+    const titleHtml = campaignEditing
+        ? editControl("title", c.title || "")
+        : `<h2 class="camp-hero__title">${escapeHtml(c.title || "Campaign")}</h2>`;
+
+    const scheduleHtml = campaignEditing
+        ? `<div class="camp-schedule-edit">
+            <div class="camp-schedule-edit__field">
+              <span class="camp-schedule-edit__label">Start date</span>
+              ${editControl("startDate", toDateInputValue(c.startDate), { type: "date" })}
+            </div>
+            <div class="camp-schedule-edit__field">
+              <span class="camp-schedule-edit__label">End date</span>
+              ${editControl("endDate", toDateInputValue(c.endDate), { type: "date" })}
+            </div>
+          </div>`
+        : formatCampaignSchedule(c.startDate, c.endDate);
+
+    const descriptionHtml = campaignEditing
+        ? `${editControl("description", c.description || "", { multiline: true })}
+           <span class="org-edit-hint">Max 500 characters</span>`
+        : escapeHtml(c.description || "—").replace(/\n/g, "<br>");
+
     const overviewRows = [
         campInfoRow("Organization", escapeHtml(c.orgName || c.orgId || "—")),
-        campInfoRow("Category", escapeHtml(c.category || "—")),
+        campInfoRow(
+            "Category",
+            campaignEditing
+                ? editSelect("category", c.category || "", CAMPAIGN_CATEGORIES, {
+                      placeholder: "Select a category",
+                  })
+                : escapeHtml(c.category || "—")
+        ),
         campInfoRow(
             "Donation type",
             escapeHtml(donationModeLabel(resolveDonationMode(c)))
         ),
-        campInfoRow("Schedule", formatCampaignSchedule(c.startDate, c.endDate)),
+        `<div class="camp-info-row${campaignEditing ? " camp-info-row--stack" : ""}">
+          <span class="camp-info-row__label">Schedule</span>
+          <div class="camp-info-row__value">${scheduleHtml}</div>
+        </div>`,
         campInfoRow(
             "Related mission",
             escapeHtml(c.relatedMissionName || "—")
         ),
-        campInfoRow(
-            "Description",
-            escapeHtml(c.description || "—").replace(/\n/g, "<br>")
-        ),
+        `<div class="camp-info-row${campaignEditing ? " camp-info-row--stack" : ""}">
+          <span class="camp-info-row__label">Description</span>
+          <div class="camp-info-row__value">${descriptionHtml}</div>
+        </div>`,
         status === CAMPAIGN_STATUS.REJECTED && c.rejectionReason
             ? campInfoRow("Rejection reason", escapeHtml(c.rejectionReason))
             : "",
     ].join("");
 
+    const targetPesoValue = formatPesoInputValue(
+        (Number(c.targetAmountCentavos) || 0) / 100
+    );
     const logisticsRows = [
         campaignAcceptsGoods(c)
             ? campInfoRow(
                   "Person in charge",
-                  escapeHtml(c.goodsPersonInCharge || "—")
+                  campaignEditing
+                      ? editControl("goodsPersonInCharge", c.goodsPersonInCharge || "")
+                      : escapeHtml(c.goodsPersonInCharge || "—")
               )
             : "",
         campaignAcceptsGoods(c)
             ? campInfoRow(
                   "Drop-off location",
-                  escapeHtml(c.goodsDropoffLocation || "—")
+                  campaignEditing
+                      ? editControl("goodsDropoffLocation", c.goodsDropoffLocation || "")
+                      : escapeHtml(c.goodsDropoffLocation || "—")
               )
             : "",
         campaignAcceptsGoods(c)
             ? campInfoRow(
                   "Number to call",
-                  escapeHtml(c.goodsContactNumber || "—")
+                  campaignEditing
+                      ? editControl("goodsContactNumber", c.goodsContactNumber || "")
+                      : escapeHtml(c.goodsContactNumber || "—")
               )
             : "",
         campaignAcceptsGoods(c)
             ? campInfoRow("Needed goods", neededGoodsChipsHtml(c.inKindItems))
             : "",
-        !campaignAcceptsGoods(c) && campaignAcceptsMoney(c)
-            ? campInfoRow("Target amount", escapeHtml(formatCentavos(c.targetAmountCentavos)))
+        campaignAcceptsMoney(c)
+            ? campInfoRow(
+                  "Target amount",
+                  campaignEditing
+                      ? `${editControl("targetAmount", targetPesoValue)}
+                         <span class="org-edit-hint">Amount in pesos (e.g. 10,000.00)</span>`
+                      : escapeHtml(formatCentavos(c.targetAmountCentavos))
+              )
             : "",
-        !campaignAcceptsGoods(c) && campaignAcceptsMoney(c)
+        campaignAcceptsMoney(c)
             ? campInfoRow("Raised so far", escapeHtml(formatCentavos(c.raisedAmountCentavos)))
             : "",
-        !campaignAcceptsGoods(c) && campaignAcceptsMoney(c)
+        campaignAcceptsMoney(c)
             ? campInfoRow("Donors", escapeHtml(String(Number(c.donorCount) || 0)))
             : "",
     ]
@@ -247,7 +390,7 @@ function renderCampaign(c) {
             ${coverHtml}
             <div class="camp-hero">
               <div class="camp-hero__title-row">
-                <h2 class="camp-hero__title">${escapeHtml(c.title || "Campaign")}</h2>
+                ${titleHtml}
                 <span class="org-status-badge ${escapeHtml(status)}">${escapeHtml(
                     campaignStatusLabel(status)
                 )}</span>
@@ -272,11 +415,20 @@ function renderCampaign(c) {
     }
 
     if (actions) {
-        actions.innerHTML =
-            status === CAMPAIGN_STATUS.PENDING
-                ? `<button type="button" class="org-action org-action--reject" id="campaignRejectBtn"><i class="fas fa-times"></i> Reject</button>
-                   <button type="button" class="org-action org-action--verify" id="campaignApproveBtn"><i class="fas fa-check"></i> Approve</button>`
-                : "";
+        if (campaignEditing && canEdit) {
+            actions.innerHTML = `
+                <button type="button" class="org-action org-action--ghost" id="campaignCancelEditBtn">Cancel</button>
+                <button type="button" class="org-action org-action--save" id="campaignSaveBtn"><i class="fas fa-save"></i> Save changes</button>`;
+        } else if (status === CAMPAIGN_STATUS.PENDING) {
+            actions.innerHTML = `
+                <button type="button" class="org-action org-action--reject" id="campaignRejectBtn"><i class="fas fa-times"></i> Reject</button>
+                <button type="button" class="org-action org-action--verify" id="campaignApproveBtn"><i class="fas fa-check"></i> Approve</button>`;
+        } else if (canEdit) {
+            actions.innerHTML = `
+                <button type="button" class="org-action org-action--edit" id="campaignEditBtn"><i class="fas fa-pen"></i> Edit details</button>`;
+        } else {
+            actions.innerHTML = "";
+        }
         bindCampaignActions();
     }
 
@@ -293,37 +445,25 @@ function renderCampaign(c) {
     persistCampaignDetail(c);
 }
 
-async function loadCampaign() {
+async function loadCampaign({ force = false } = {}) {
     if (!campaignId) {
         setStatus("Missing campaign ID.", true);
         return;
     }
-    const cached = readAdminCache(campaignDetailKey())?.payload;
-    if (cached?.record && detailBodyReady("campaignPageBody")) {
-        const statusEl = document.getElementById("campaignPageStatus");
-        if (statusEl) statusEl.hidden = true;
-        setAdminLastUpdated(
-            document.getElementById("campaignPageUpdated"),
-            cached.record?.updatedAt,
-            cached.record?.publishedAt,
-            cached.record?.approvedAt,
-            cached.record?.createdAt,
-            cached.record?.submittedAt
-        );
-        bindCampaignActions();
-        return;
-    }
-    if (cached?.record) {
-        renderCampaign(cached.record);
-        return;
-    }
-    const listed = readAdminCache(ADMIN_CACHE_KEYS.CAMPAIGNS)?.payload;
-    const fromList = Array.isArray(listed)
-        ? listed.find((item) => item.id === campaignId)
-        : null;
-    if (fromList) {
-        renderCampaign(fromList);
-        return;
+    if (!force) {
+        const cached = readAdminCache(campaignDetailKey())?.payload;
+        if (cached?.record) {
+            renderCampaign(cached.record);
+            return;
+        }
+        const listed = readAdminCache(ADMIN_CACHE_KEYS.CAMPAIGNS)?.payload;
+        const fromList = Array.isArray(listed)
+            ? listed.find((item) => item.id === campaignId)
+            : null;
+        if (fromList) {
+            renderCampaign(fromList);
+            return;
+        }
     }
     if (!detailBodyReady("campaignPageBody")) {
         setStatus("Loading campaign…");
@@ -341,6 +481,147 @@ async function loadCampaign() {
     }
 }
 
+async function saveCampaignEdits() {
+    if (!canAdminEditCampaign(currentCampaignData)) {
+        campaignEditing = false;
+        await adminAlert(
+            "Campaigns pending approval cannot be edited yet. Approve the campaign first.",
+            { title: "Editing locked" }
+        );
+        renderCampaign(currentCampaignData);
+        return;
+    }
+
+    const title = readEditValue("title");
+    if (!title) {
+        await adminAlert("Campaign title is required.", { title: "Missing title" });
+        return;
+    }
+    const category = readEditValue("category");
+    if (!category) {
+        await adminAlert("Category is required.", { title: "Missing category" });
+        return;
+    }
+    const description = readEditValue("description");
+    if (!description) {
+        await adminAlert("Description is required.", { title: "Missing description" });
+        return;
+    }
+    if (description.length > 500) {
+        await adminAlert("Description must be 500 characters or fewer.", {
+            title: "Description too long",
+        });
+        return;
+    }
+    const startDate = readEditValue("startDate");
+    const endDate = readEditValue("endDate");
+    if (!startDate || !endDate) {
+        await adminAlert("Start and end dates are required.", {
+            title: "Missing schedule",
+        });
+        return;
+    }
+    if (endDate < startDate) {
+        await adminAlert("End date must be on or after the start date.", {
+            title: "Invalid schedule",
+        });
+        return;
+    }
+
+    const acceptsGoods = campaignAcceptsGoods(currentCampaignData);
+    const acceptsMoney = campaignAcceptsMoney(currentCampaignData);
+    const goodsPersonInCharge = acceptsGoods
+        ? readEditValue("goodsPersonInCharge")
+        : String(currentCampaignData?.goodsPersonInCharge || "").trim();
+    const goodsDropoffLocation = acceptsGoods
+        ? readEditValue("goodsDropoffLocation")
+        : String(currentCampaignData?.goodsDropoffLocation || "").trim();
+    const goodsContactNumber = acceptsGoods
+        ? readEditValue("goodsContactNumber")
+        : String(currentCampaignData?.goodsContactNumber || "").trim();
+    if (acceptsGoods && !goodsPersonInCharge) {
+        await adminAlert("Person in charge is required for goods campaigns.", {
+            title: "Missing contact",
+        });
+        return;
+    }
+
+    let targetAmountCentavos = Number(currentCampaignData?.targetAmountCentavos) || 0;
+    if (acceptsMoney) {
+        targetAmountCentavos = pesosToCentavos(readEditValue("targetAmount"));
+        if (targetAmountCentavos < 1000) {
+            await adminAlert("Target amount must be at least ₱10.00.", {
+                title: "Invalid target",
+            });
+            return;
+        }
+    }
+
+    const button = document.getElementById("campaignSaveBtn");
+    if (button) button.disabled = true;
+    try {
+        const campaignRef = doc(db, "donation_campaigns", campaignId);
+        const snap = await getDoc(campaignRef);
+        if (!snap.exists()) {
+            await adminAlert("Campaign not found.", { title: "Not found" });
+            if (button) button.disabled = false;
+            return;
+        }
+        const latest = { id: snap.id, ...snap.data() };
+        if (!canAdminEditCampaign(latest)) {
+            campaignEditing = false;
+            await adminAlert(
+                "Campaigns pending approval cannot be edited yet. Approve the campaign first.",
+                { title: "Editing locked" }
+            );
+            await loadCampaign({ force: true });
+            return;
+        }
+
+        const payload = {
+            title,
+            category,
+            description,
+            startDate,
+            endDate,
+            updatedAt: serverTimestamp(),
+            updatedBy: auth.currentUser?.email || "",
+        };
+        if (acceptsGoods) {
+            payload.goodsPersonInCharge = goodsPersonInCharge;
+            payload.goodsDropoffLocation = goodsDropoffLocation;
+            payload.goodsContactNumber = goodsContactNumber;
+        }
+        if (acceptsMoney) {
+            payload.targetAmountCentavos = targetAmountCentavos;
+        }
+
+        await updateDoc(campaignRef, payload);
+
+        const orgId = String(latest.orgId || currentCampaignData?.orgId || "").trim();
+        if (orgId) {
+            invalidateOrgCache(orgId, ORG_CACHE_KEYS.DONATIONS);
+            invalidateOrgCache(orgId, ORG_CACHE_KEYS.CAMPAIGN_HISTORY);
+            invalidateOrgCache(orgId, campaignDetailCacheKey(campaignId));
+            invalidateOrgCache(orgId, ORG_CACHE_KEYS.DASHBOARD);
+        }
+
+        campaignEditing = false;
+        invalidateAdminCache(campaignDetailKey());
+        invalidateAdminCache(ADMIN_CACHE_KEYS.CAMPAIGNS);
+        invalidateAdminCache(ADMIN_CACHE_KEYS.DASHBOARD_STATS);
+        await loadCampaign({ force: true });
+        await adminAlert("Campaign details were saved.", { title: "Saved" });
+    } catch (error) {
+        console.error("[ERROR] saveCampaignEdits:", error);
+        await adminAlert(
+            error?.message || "Could not save campaign details.",
+            { title: "Save failed" }
+        );
+        if (button) button.disabled = false;
+    }
+}
+
 async function approveCampaign() {
     const btn = document.getElementById("campaignApproveBtn");
     if (btn) btn.disabled = true;
@@ -354,7 +635,13 @@ async function approveCampaign() {
         invalidateAdminCache(campaignDetailKey());
         invalidateAdminCache(ADMIN_CACHE_KEYS.CAMPAIGNS);
         invalidateAdminCache(ADMIN_CACHE_KEYS.DASHBOARD_STATS);
-        await loadCampaign();
+        const orgId = String(currentCampaignData?.orgId || "").trim();
+        if (orgId) {
+            invalidateOrgCache(orgId, ORG_CACHE_KEYS.DONATIONS);
+            invalidateOrgCache(orgId, ORG_CACHE_KEYS.CAMPAIGN_HISTORY);
+            invalidateOrgCache(orgId, campaignDetailCacheKey(campaignId));
+        }
+        await loadCampaign({ force: true });
         openOverlay("campaignApproveSuccessModal");
     } catch (error) {
         console.error(error);
@@ -393,7 +680,13 @@ async function confirmReject() {
         invalidateAdminCache(campaignDetailKey());
         invalidateAdminCache(ADMIN_CACHE_KEYS.CAMPAIGNS);
         invalidateAdminCache(ADMIN_CACHE_KEYS.DASHBOARD_STATS);
-        await loadCampaign();
+        const orgId = String(currentCampaignData?.orgId || "").trim();
+        if (orgId) {
+            invalidateOrgCache(orgId, ORG_CACHE_KEYS.DONATIONS);
+            invalidateOrgCache(orgId, ORG_CACHE_KEYS.CAMPAIGN_HISTORY);
+            invalidateOrgCache(orgId, campaignDetailCacheKey(campaignId));
+        }
+        await loadCampaign({ force: true });
     } catch (error) {
         console.error(error);
         await adminAlert("Failed to reject campaign.", { title: "Reject failed" });

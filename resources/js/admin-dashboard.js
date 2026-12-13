@@ -711,6 +711,44 @@ async function refreshMissionTypesChart() {
     }
 }
 
+function setCampaignsNavOpenAttr(open) {
+    document.documentElement.setAttribute(
+        "data-campaigns-nav-open",
+        open ? "1" : "0"
+    );
+}
+
+function syncCampaignsNavGroup(hashTabKey) {
+    const group = document.querySelector('[data-admin-nav-group="campaigns"]');
+    if (!group) return;
+    const inCampaigns =
+        hashTabKey === "campaigns" || hashTabKey === "donation-accounts";
+    group.classList.toggle("is-open", inCampaigns);
+    setCampaignsNavOpenAttr(inCampaigns);
+    const toggle = group.querySelector("[data-admin-nav-toggle]");
+    if (toggle) {
+        toggle.classList.toggle("is-active", inCampaigns);
+        toggle.setAttribute("aria-expanded", inCampaigns ? "true" : "false");
+    }
+}
+
+function wireCampaignsNavGroup() {
+    document.querySelectorAll("[data-admin-nav-toggle]").forEach((btn) => {
+        if (btn.dataset.wired === "1") return;
+        btn.dataset.wired = "1";
+        btn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const group = btn.closest("[data-admin-nav-group]");
+            if (!group) return;
+            const open = !group.classList.contains("is-open");
+            group.classList.toggle("is-open", open);
+            setCampaignsNavOpenAttr(open);
+            btn.setAttribute("aria-expanded", open ? "true" : "false");
+        });
+    });
+}
+
 function showTab(tabName) {
     const openAccountsPanel = tabName === "donation-accounts";
     if (openAccountsPanel) {
@@ -741,7 +779,7 @@ function showTab(tabName) {
     
     const hashTabKey = openAccountsPanel ? "donation-accounts" : tabName;
     const selectedNavLink = document.querySelector(
-        `.nav-item[data-tab="${tabName}"]`
+        `.nav-item[data-tab="${hashTabKey}"]`
     );
     if (selectedNavLink) {
         selectedNavLink.classList.add("active");
@@ -763,8 +801,8 @@ function showTab(tabName) {
         organizations: "Organizations",
         missions: "Missions",
         volunteers: "Volunteers",
-        campaigns: "Campaigns",
-        "donation-accounts": "Campaigns",
+        campaigns: "Donation Campaigns",
+        "donation-accounts": "Wallet Account Verification",
     };
     if (topbarTitle) {
         topbarTitle.textContent =
@@ -776,6 +814,7 @@ function showTab(tabName) {
         history.replaceState(null, "", nextHash);
     }
     document.documentElement.setAttribute("data-admin-tab", hashTabKey);
+    syncCampaignsNavGroup(hashTabKey);
 
     setCampaignsPanel(openAccountsPanel ? "accounts" : "campaigns");
     loadTabData(tabName);
@@ -1155,6 +1194,10 @@ let adminMissionDateSortDir = "desc";
 let adminVolunteersSortField = "createdAt";
 let adminVolunteerMissionsSortDir = "desc";
 let adminVolunteerHoursSortDir = "desc";
+/** @type {"createdAt"|"startDate"|"endDate"} */
+let adminCampaignsSortField = "createdAt";
+let adminCampaignStartDateSortDir = "desc";
+let adminCampaignEndDateSortDir = "desc";
 
 function compareAdminNumber(aVal, bVal, dir = "desc") {
     const a = Number(aVal);
@@ -1185,6 +1228,9 @@ function isDefaultAdminTableView(searchId, filterId, sortKey) {
         return false;
     }
     if (sortKey === "volunteers" && adminVolunteersSortField !== "createdAt") {
+        return false;
+    }
+    if (sortKey === "campaigns" && adminCampaignsSortField !== "createdAt") {
         return false;
     }
     return true;
@@ -2373,7 +2419,10 @@ function setupEventListeners() {
         } else if (key === "volunteers") {
             adminVolunteersSortField = "createdAt";
             filterVolunteers();
-        } else if (key === "campaigns") filterCampaigns();
+        } else if (key === "campaigns") {
+            adminCampaignsSortField = "createdAt";
+            filterCampaigns();
+        }
     };
 
     document.querySelectorAll("[data-created-sort]").forEach((th) => {
@@ -2413,6 +2462,28 @@ function setupEventListeners() {
         onSort: () => {
             adminVolunteersSortField = "hoursVolunteered";
             filterVolunteers();
+        },
+    });
+
+    wireDateSortHeader(document.getElementById("adminCampaignStartDateSortHeader"), {
+        getDir: () => adminCampaignStartDateSortDir,
+        setDir: (d) => {
+            adminCampaignStartDateSortDir = d === "desc" ? "desc" : "asc";
+        },
+        onSort: () => {
+            adminCampaignsSortField = "startDate";
+            filterCampaigns();
+        },
+    });
+
+    wireDateSortHeader(document.getElementById("adminCampaignEndDateSortHeader"), {
+        getDir: () => adminCampaignEndDateSortDir,
+        setDir: (d) => {
+            adminCampaignEndDateSortDir = d === "desc" ? "desc" : "asc";
+        },
+        onSort: () => {
+            adminCampaignsSortField = "endDate";
+            filterCampaigns();
         },
     });
 
@@ -2936,13 +3007,27 @@ function renderCampaignsTable(list) {
             (c) =>
                 String(c.status || "").toLowerCase() !== CAMPAIGN_STATUS.DRAFT
         )
-        .sort((a, b) =>
-            compareCreatedAtDesc(
+        .sort((a, b) => {
+            if (adminCampaignsSortField === "startDate") {
+                return compareDateMs(
+                    parseSortableDateMs(a.startDate),
+                    parseSortableDateMs(b.startDate),
+                    adminCampaignStartDateSortDir
+                );
+            }
+            if (adminCampaignsSortField === "endDate") {
+                return compareDateMs(
+                    parseSortableDateMs(a.endDate),
+                    parseSortableDateMs(b.endDate),
+                    adminCampaignEndDateSortDir
+                );
+            }
+            return compareCreatedAtDesc(
                 a.createdAt || a.submittedAt || a.publishedAt,
                 b.createdAt || b.submittedAt || b.publishedAt,
                 adminCreatedAtSortDir.campaigns
-            )
-        );
+            );
+        });
     if (!sortedCampaigns.length) {
         tbody.innerHTML =
             '<tr><td colspan="9" class="text-center">No campaigns found</td></tr>';
@@ -2963,7 +3048,6 @@ function renderCampaignsTable(list) {
         <td class="text-nowrap">${renderAdminCreatedAtCell(c.createdAt || c.submittedAt || c.publishedAt)}</td>
         <td>
           <strong>${escapeHtml(c.title || "Untitled")}</strong>
-          <div class="small text-muted">${escapeHtml(c.category || "")} · ${escapeHtml(donationModeLabel(resolveDonationMode(c)))}</div>
         </td>
         <td>${escapeHtml(c.orgName || c.orgId || "—")}</td>
         <td>${
@@ -3095,51 +3179,11 @@ function filterCampaigns() {
 }
 
 function wireCampaignsSubtabs() {
-    document.querySelectorAll("[data-campaigns-panel]").forEach((btn) => {
-        if (btn.dataset.wired === "1") return;
-        btn.dataset.wired = "1";
-        btn.addEventListener("click", () => {
-            const key = btn.getAttribute("data-campaigns-panel") || "campaigns";
-            setCampaignsPanel(key);
-            if (key === "accounts") {
-                history.replaceState(null, "", "#donation-accounts");
-                document.documentElement.setAttribute(
-                    "data-admin-tab",
-                    "donation-accounts"
-                );
-                document.querySelectorAll(".nav-item[data-tab]").forEach((link) => {
-                    link.classList.toggle(
-                        "active",
-                        link.getAttribute("data-tab") === "campaigns"
-                    );
-                });
-                const title = document.getElementById("topbarTitle");
-                if (title) title.textContent = "Campaigns";
-            } else {
-                history.replaceState(null, "", "#campaigns");
-                document.documentElement.setAttribute("data-admin-tab", "campaigns");
-                document.querySelectorAll(".nav-item[data-tab]").forEach((link) => {
-                    link.classList.toggle(
-                        "active",
-                        link.getAttribute("data-tab") === "campaigns"
-                    );
-                });
-                const title = document.getElementById("topbarTitle");
-                if (title) title.textContent = "Campaigns";
-            }
-        });
-    });
+    wireCampaignsNavGroup();
 }
 
 function setCampaignsPanel(key) {
     adminCampaignsPanel = key === "accounts" ? "accounts" : "campaigns";
-    document.querySelectorAll("[data-campaigns-panel]").forEach((btn) => {
-        const active =
-            (btn.getAttribute("data-campaigns-panel") || "") ===
-            adminCampaignsPanel;
-        btn.classList.toggle("active", active);
-        btn.setAttribute("aria-selected", active ? "true" : "false");
-    });
     document.querySelectorAll("[data-campaigns-panel-body]").forEach((panel) => {
         const match =
             (panel.getAttribute("data-campaigns-panel-body") || "") ===
@@ -3157,14 +3201,24 @@ function setCampaignsPanel(key) {
     }
 }
 
-function donationAccountStatusBadge(status) {
+function donationAccountStatusClass(status) {
     const key = String(status || "").toLowerCase();
-    const label = walletStatusLabel(key);
-    let cls = "org-status-badge registered";
-    if (key === WALLET_STATUS.PENDING) cls = "org-status-badge pending";
-    else if (key === WALLET_STATUS.VERIFIED) cls = "org-status-badge verified";
-    else if (key === WALLET_STATUS.REJECTED) cls = "org-status-badge rejected";
-    return `<span class="${cls}">${escapeHtml(label)}</span>`;
+    if (key === WALLET_STATUS.PENDING) {
+        return "admin-org-status admin-org-status--pending";
+    }
+    if (key === WALLET_STATUS.VERIFIED) {
+        return "admin-org-status admin-org-status--verified";
+    }
+    if (key === WALLET_STATUS.REJECTED) {
+        return "admin-org-status admin-org-status--rejected";
+    }
+    return "admin-org-status admin-org-status--default";
+}
+
+function donationAccountStatusBadge(status) {
+    return `<span class="badge ${donationAccountStatusClass(status)}">${escapeHtml(
+        walletStatusLabel(status)
+    )}</span>`;
 }
 
 function updateDonationAccountStats(list = allAdminDonationAccounts) {
@@ -3199,7 +3253,7 @@ function renderDonationAccountsTable(list) {
     updateDonationAccountStats(allAdminDonationAccounts);
     if (!list.length) {
         tbody.innerHTML =
-            '<tr><td colspan="4" class="text-center text-muted">No donation accounts found</td></tr>';
+            '<tr><td colspan="5" class="text-center text-muted">No donation accounts found</td></tr>';
         return;
     }
     tbody.innerHTML = list
@@ -3210,9 +3264,9 @@ function renderDonationAccountsTable(list) {
             const orgId = account.orgId || "";
             const accountId = account.id || "maya";
             return `<tr data-donation-org="${escapeHtml(orgId)}" data-donation-account="${escapeHtml(accountId)}" style="cursor:pointer">
+              <td class="text-nowrap">${escapeHtml(accId)}</td>
               <td>
                 <div class="fw-semibold">${escapeHtml(orgName)}</div>
-                <div class="small text-muted">${escapeHtml(accId)}</div>
               </td>
               <td>${escapeHtml(maskMayaMobile(account.mobileNumber))}</td>
               <td>${donationAccountStatusBadge(account.verificationStatus)}</td>
@@ -3283,14 +3337,6 @@ function patchDonationAccountLocal(orgId, accountId, patch) {
     return allAdminDonationAccounts[idx];
 }
 
-function payoutStatusBadgeClass(status) {
-    const key = String(status || "").toLowerCase();
-    if (key === WALLET_STATUS.PENDING) return "is-pending";
-    if (key === WALLET_STATUS.REJECTED) return "is-rejected";
-    if (key === WALLET_STATUS.VERIFIED) return "";
-    return "is-registered";
-}
-
 function isProofImageUrl(url = "", name = "") {
     const source = `${url} ${name}`.toLowerCase();
     return /\.(jpe?g|png|gif|webp|bmp)(\?|$)/i.test(source) || source.includes("/image/");
@@ -3302,7 +3348,7 @@ function renderDonationAccountModal(account) {
     const footerEl = document.getElementById("adminDonationAccountModalFooter");
     if (!bodyEl) return;
 
-    if (titleEl) titleEl.textContent = "Payout account";
+    if (titleEl) titleEl.textContent = "Wallet account";
 
     const orgName = account.orgName || account.orgId || "—";
     const statusKey = String(account.verificationStatus || "").toLowerCase();
@@ -3349,7 +3395,7 @@ function renderDonationAccountModal(account) {
       <article class="payout-account-card">
         <div class="payout-account-card__top">
           <span class="payout-account-card__brand">${escapeHtml(account.provider || "maya")}</span>
-          <span class="payout-account-card__badge ${payoutStatusBadgeClass(statusKey)}">${escapeHtml(statusLabel)}</span>
+          <span class="badge ${donationAccountStatusClass(statusKey)}">${escapeHtml(statusLabel)}</span>
         </div>
         <span class="payout-account-card__label">Maya mobile number</span>
         <p class="payout-account-card__mobile">${escapeHtml(account.mobileNumber || "—")}</p>
@@ -3403,7 +3449,7 @@ async function viewDonationAccount(orgId, accountId) {
         accountId: String(accountId || "maya"),
     };
 
-    if (titleEl) titleEl.textContent = "Payout account";
+    if (titleEl) titleEl.textContent = "Wallet account";
     bodyEl.innerHTML = `<div class="payout-account-loading">Loading account…</div>`;
     if (footerEl) {
         footerEl.innerHTML = `<button type="button" class="payout-account-modal__close-btn" onclick="closeDonationAccountModal()">Close</button>`;
@@ -3593,7 +3639,7 @@ async function loadDonationAccountsData({ force = false } = {}) {
         const tbody = document.getElementById("donationAccountsTableBody");
         if (tbody && (!allAdminDonationAccounts.length || force)) {
             tbody.innerHTML =
-                '<tr><td colspan="4" class="text-center text-muted">Loading accounts…</td></tr>';
+                '<tr><td colspan="5" class="text-center text-muted">Loading accounts…</td></tr>';
         }
         const list = await adminCachedFetch(
             ADMIN_CACHE_KEYS.DONATION_ACCOUNTS,
@@ -3641,7 +3687,7 @@ async function loadDonationAccountsData({ force = false } = {}) {
         const tbody = document.getElementById("donationAccountsTableBody");
         if (tbody) {
             tbody.innerHTML =
-                '<tr><td colspan="4" class="text-center text-danger">Error loading accounts</td></tr>';
+                '<tr><td colspan="5" class="text-center text-danger">Error loading accounts</td></tr>';
         }
     }
 }

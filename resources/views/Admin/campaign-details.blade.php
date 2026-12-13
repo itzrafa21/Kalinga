@@ -28,6 +28,7 @@
     }
     .sb-header { padding: 20px 16px 16px; border-bottom: 1px solid #f0f2f5; }
     @include('partials.sidebar-logo-mark-styles')
+    @include('partials.admin-sidebar-campaigns-nav-styles')
     .sb-nav { flex: 1; padding: 12px 10px; overflow-y: auto; }
     .sb-section {
       font-size: 10px; color: #c8c8c8; padding: 10px 8px 5px;
@@ -158,6 +159,69 @@
       font-weight: 700;
       line-height: 1.25;
       word-break: break-word;
+    }
+    .camp-hero__title-row .org-edit-input[name="title"] {
+      flex: 1 1 220px;
+      min-width: 0;
+      font-size: 20px;
+      font-weight: 700;
+    }
+    .org-edit-input {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 0.55rem 0.7rem;
+      font: inherit;
+      color: #0f172a;
+      background: #fff;
+      box-sizing: border-box;
+    }
+    .org-edit-input:focus {
+      outline: none;
+      border-color: #86efac;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.15);
+    }
+    textarea.org-edit-input { resize: vertical; min-height: 5rem; }
+    .camp-info-row__value .org-edit-input {
+      text-align: left;
+      font-weight: 500;
+    }
+    .camp-info-row--stack {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.45rem;
+    }
+    .camp-info-row--stack .camp-info-row__value {
+      max-width: none;
+      text-align: left;
+      width: 100%;
+    }
+    .camp-schedule-edit {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.55rem;
+      width: 100%;
+    }
+    .camp-schedule-edit__field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      min-width: 0;
+    }
+    .camp-schedule-edit__label {
+      color: #64748b;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .org-edit-hint {
+      display: block;
+      margin-top: 0.35rem;
+      font-size: 12px;
+      color: #64748b;
+      font-weight: 500;
+    }
+    @media (max-width: 640px) {
+      .camp-schedule-edit { grid-template-columns: 1fr; }
     }
     .camp-money {
       margin-top: 0.95rem;
@@ -366,7 +430,7 @@
       <a class="nav-item" href="/admin/dashboard#organizations"><i class="ti ti-building"></i> Organizations</a>
       <a class="nav-item" href="/admin/dashboard#missions"><i class="ti ti-target"></i> Missions</a>
       <a class="nav-item" href="/admin/dashboard#volunteers"><i class="ti ti-users"></i> Volunteers</a>
-      <a class="nav-item active" href="/admin/dashboard#campaigns"><i class="ti ti-gift"></i> Campaigns</a>
+      @include('partials.admin-sidebar-campaigns-nav', ['campaignNavActive' => 'campaigns'])
       <div class="sb-section">Admin</div>
       <a class="nav-item" href="/admin/config"><i class="ti ti-adjustments-horizontal"></i> Rules &amp; Rewards</a>
       <a class="nav-item" href="/admin/hotlines"><i class="ti ti-phone"></i> Hotlines</a>

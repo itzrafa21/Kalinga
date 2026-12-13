@@ -215,7 +215,7 @@ export function campaignStatusLabel(status) {
         case CAMPAIGN_STATUS.DRAFT:
             return "Draft";
         case CAMPAIGN_STATUS.PENDING:
-            return "Pending approval";
+            return "Pending";
         case CAMPAIGN_STATUS.PUBLISHED:
             return "Published";
         case CAMPAIGN_STATUS.REJECTED:

@@ -25,6 +25,10 @@
       };
       if (!allowed[tab]) tab = "dashboard";
       document.documentElement.setAttribute("data-admin-tab", tab);
+      document.documentElement.setAttribute(
+        "data-campaigns-nav-open",
+        tab === "campaigns" || tab === "donation-accounts" ? "1" : "0"
+      );
     })();
   </script>
   <style>
@@ -70,64 +74,29 @@
     html[data-admin-tab="campaigns"] .nav-item[data-tab="campaigns"],
     html[data-admin-tab="campaigns"] .nav-item[data-tab="campaigns"]:hover,
     html[data-admin-tab="campaigns"] .nav-item[data-tab="campaigns"]:focus,
-    html[data-admin-tab="donation-accounts"] .nav-item[data-tab="campaigns"],
-    html[data-admin-tab="donation-accounts"] .nav-item[data-tab="campaigns"]:hover,
-    html[data-admin-tab="donation-accounts"] .nav-item[data-tab="campaigns"]:focus {
+    html[data-admin-tab="donation-accounts"] .nav-item[data-tab="donation-accounts"],
+    html[data-admin-tab="donation-accounts"] .nav-item[data-tab="donation-accounts"]:hover,
+    html[data-admin-tab="donation-accounts"] .nav-item[data-tab="donation-accounts"]:focus {
       background: #aaf0ba;
       color: #000;
       font-weight: 500;
     }
+    html[data-admin-tab="campaigns"] .admin-nav-group--campaigns .admin-nav-group__toggle,
+    html[data-admin-tab="donation-accounts"] .admin-nav-group--campaigns .admin-nav-group__toggle {
+      background: #e8f8ee;
+      color: #166534;
+      font-weight: 600;
+    }
+    html[data-campaigns-nav-open="1"] .admin-nav-group--campaigns .admin-nav-group__menu {
+      display: block;
+    }
+    html[data-campaigns-nav-open="1"] .admin-nav-group--campaigns .admin-nav-chevron {
+      transform: rotate(180deg);
+    }
     html[data-admin-tab="donation-accounts"] #campaigns-tab {
       display: block !important;
     }
-    .admin-subtabs {
-      display: flex;
-      gap: 0.5rem;
-      margin-bottom: 1rem;
-      flex-wrap: wrap;
-      padding: 0;
-      background: transparent;
-      border: none;
-      border-radius: 0;
-    }
-    .admin-campaign-subtab {
-      width: auto;
-      flex: 0 0 auto;
-      border: 1px solid transparent;
-      border-radius: 10px;
-      padding: 0.55rem 0.95rem;
-      font-size: 13px;
-      font-weight: 700;
-      font-family: inherit;
-      cursor: pointer;
-      background: transparent;
-      color: #166534;
-    }
-    .admin-campaign-subtab:hover {
-      background: #fff;
-    }
-    .admin-campaign-subtab.active {
-      background: #166534;
-      color: #fff;
-    }
-    .admin-campaign-subtab .admin-subtab-count {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      box-sizing: border-box;
-      margin-left: 0.35rem;
-      width: 1.15rem;
-      height: 1.15rem;
-      padding: 0;
-      border-radius: 50%;
-      background: #dc2626;
-      color: #fff;
-      font-size: 0.65rem;
-      font-weight: 700;
-      line-height: 1;
-      vertical-align: middle;
-      flex-shrink: 0;
-    }
+    @include('partials.admin-sidebar-campaigns-nav-styles')
     .org-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -1091,9 +1060,10 @@
       <a class="nav-item" href="#volunteers" data-tab="volunteers">
         <i class="ti ti-users"></i> Volunteers
       </a>
-      <a class="nav-item" href="#campaigns" data-tab="campaigns">
-        <i class="ti ti-gift"></i> Campaigns
-      </a>
+      @include('partials.admin-sidebar-campaigns-nav', [
+        'campaignNavDashboard' => true,
+        'campaignNavActive' => null,
+      ])
       <div class="sb-section">Admin</div>
       <a class="nav-item" href="/admin/config">
         <i class="ti ti-adjustments-horizontal"></i> Rules &amp; Rewards
@@ -1122,7 +1092,8 @@
           organizations: "Organizations",
           missions: "Missions",
           volunteers: "Volunteers",
-          campaigns: "Campaigns",
+          campaigns: "Donation Campaigns",
+          "donation-accounts": "Wallet Account Verification",
         };
         var tab = document.documentElement.getAttribute("data-admin-tab") || "dashboard";
         var el = document.getElementById("topbarTitle");
@@ -1375,14 +1346,6 @@
 
     <!-- Donation Campaigns Tab -->
     <div id="campaigns-tab" class="tab-content" style="display: none;">
-      <div class="admin-subtabs" role="tablist" aria-label="Campaign sections">
-        <button type="button" class="admin-campaign-subtab active" data-campaigns-panel="campaigns" role="tab" aria-selected="true">Donation Campaigns</button>
-        <button type="button" class="admin-campaign-subtab" data-campaigns-panel="accounts" role="tab" aria-selected="false">
-          Donation Account Verification
-          <span class="admin-subtab-count" id="donationAccountsPendingBadge" hidden>0</span>
-        </button>
-      </div>
-
       <div id="campaignsPanelCampaigns" data-campaigns-panel-body="campaigns">
         <div class="card admin-card">
           <div class="card-header d-flex justify-content-end align-items-center">
@@ -1391,7 +1354,7 @@
               <div class="admin-filter-wrap">
                 <select class="form-select filter-dropdown" id="campaignFilter">
                   <option value="all">All campaigns</option>
-                  <option value="pending_approval">Pending approval</option>
+                  <option value="pending_approval">Pending</option>
                   <option value="published">Published</option>
                   <option value="rejected">Rejected</option>
                   <option value="closed">Closed</option>
@@ -1406,12 +1369,12 @@
                 <thead>
                   <tr>
                     <th class="th-sortable admin-sortable-th" data-created-sort="campaigns" role="button" tabindex="0" title="Sort by Created At"><button type="button" class="th-sort-btn">Created At <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i></button></th>
-                    <th>Campaign</th>
+                    <th>Title</th>
                     <th>Organization</th>
                     <th>Target</th>
                     <th>Raised</th>
-                    <th>Start Date</th>
-                    <th>End Date</th>
+                    <th id="adminCampaignStartDateSortHeader" class="th-sortable" role="button" tabindex="0" title="Sort by Start Date"><button type="button" class="th-sort-btn">Start Date <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i></button></th>
+                    <th id="adminCampaignEndDateSortHeader" class="th-sortable" role="button" tabindex="0" title="Sort by End Date"><button type="button" class="th-sort-btn">End Date <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i></button></th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
@@ -1457,6 +1420,7 @@
               <table class="table table-hover">
                 <thead>
                   <tr>
+                    <th>Ref No.</th>
                     <th>Organization</th>
                     <th>Maya Wallet</th>
                     <th>Status</th>
@@ -1464,7 +1428,7 @@
                   </tr>
                 </thead>
                 <tbody id="donationAccountsTableBody">
-                  <tr><td colspan="4" class="text-center text-muted">Loading accounts…</td></tr>
+                  <tr><td colspan="5" class="text-center text-muted">Loading accounts…</td></tr>
                 </tbody>
               </table>
             </div>
@@ -1670,7 +1634,7 @@
 <div id="adminDonationAccountBackdrop" class="org-modal-backdrop" hidden onclick="closeDonationAccountModal()"></div>
 <div id="adminDonationAccountModal" class="org-details-modal payout-account-modal" hidden role="dialog" aria-modal="true" aria-labelledby="adminDonationAccountModalTitle">
   <div class="payout-account-modal__header">
-    <h2 id="adminDonationAccountModalTitle">Payout account</h2>
+    <h2 id="adminDonationAccountModalTitle">Wallet account</h2>
     <button type="button" class="payout-account-modal__close-x" aria-label="Close" onclick="closeDonationAccountModal()">&times;</button>
   </div>
   <div class="payout-account-modal__body" id="adminDonationAccountModalBody"></div>
