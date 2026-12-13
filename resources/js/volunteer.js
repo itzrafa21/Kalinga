@@ -88,41 +88,29 @@ function showVolunteerTableLoading() {
     volunteerTable.innerHTML = "";
 }
 
-async function enrichVolunteersFromProfiles(volunteers) {
+async function enrichVolunteersFromProfiles(volunteers, { force = false } = {}) {
     const ids = [
-        ...new Set(
-            volunteers
-                .filter((v) => {
-                    if (!v.userId) return false;
-                    const needsName =
-                        !v.name || v.name === "N/A" || v.name.includes("…");
-                    const needsEmail = !v.email || v.email === "N/A";
-                    const needsPhone = !v.phone || v.phone === "N/A";
-                    return needsName || needsEmail || needsPhone;
-                })
-                .map((v) => v.userId)
-        ),
+        ...new Set(volunteers.map((v) => v.userId).filter(Boolean)),
     ];
+    if (force) {
+        ids.forEach((id) => userProfileCache.delete(id));
+    }
     await prefetchUserProfiles(ids);
 
     for (const v of volunteers) {
         if (!v.userId) continue;
         const p = getCachedUserProfile(v.userId);
-        if (!v.name || v.name === "N/A" || v.name.includes("…")) {
-            v.name = p.name || v.name;
-        }
-        if (!v.email || v.email === "N/A") {
-            v.email = p.email || v.email;
-        }
-        if (!v.phone || v.phone === "N/A") {
-            v.phone = p.phone || v.phone;
-        }
-        if (!v.occupation || v.occupation === "N/A") {
-            v.occupation = p.occupation || v.occupation;
-        }
+        // Prefer live users/{id} profile over stale application snapshots.
+        if (p.name) v.name = p.name;
+        if (p.email) v.email = p.email;
+        if (p.phone) v.phone = p.phone;
+        if (p.occupation) v.occupation = p.occupation;
         if (!v.name || v.name === "N/A") {
             v.name = `User ${v.userId.slice(0, 8)}…`;
         }
+        if (!v.email) v.email = "N/A";
+        if (!v.phone) v.phone = "N/A";
+        if (!v.occupation) v.occupation = "N/A";
     }
 }
 
@@ -187,9 +175,13 @@ function groupVolunteersByApplicant(applications) {
         }
         const entry = byUser.get(key);
         entry.applications.push(app);
-        // keep best profile fields
+        // keep latest non-empty profile fields
         if (app.name && app.name !== "N/A") entry.name = app.name;
         if (app.email && app.email !== "N/A") entry.email = app.email;
+        if (app.phone && app.phone !== "N/A") entry.phone = app.phone;
+        if (app.occupation && app.occupation !== "N/A") {
+            entry.occupation = app.occupation;
+        }
     }
 
     return Array.from(byUser.values()).map((a) => {
@@ -656,6 +648,9 @@ onAuthStateChanged(auth, async (user) => {
     const cached = readOrgCache(actor.uid, ORG_CACHE_KEYS.VOLUNTEERS);
     if (cached?.payload) {
         applyCachedVolunteersPayload(cached.payload);
+        // Always refresh in background so table names/emails match live user profiles
+        // (application snapshots / cached HTML can be stale after a volunteer renames).
+        void refreshVolunteersPage({ silent: true, force: true });
     } else {
         showVolunteerTableLoading();
         await refreshVolunteersPage({ silent: false, force: true });
@@ -747,12 +742,12 @@ function pushVolunteerFromApplication(
         "";
     let occupation = application.occupation || "";
 
-    if ((!name || !email) && userId) {
+    if (userId) {
         const profile = getCachedUserProfile(userId);
-        name = name || profile.name || "";
-        email = email || profile.email || "";
-        phone = phone || profile.phone || "";
-        occupation = occupation || profile.occupation || "";
+        if (profile.name) name = profile.name;
+        if (profile.email) email = profile.email;
+        if (profile.phone) phone = profile.phone;
+        if (profile.occupation) occupation = profile.occupation;
     }
 
     allVolunteers.push({
@@ -785,12 +780,12 @@ function pushVolunteerFromRoster(docSnap, data, missionId, mission, orgId) {
     let phone = data.mobileNumber || data.phone || data.mobile || "";
     let occupation = data.occupation || "";
 
-    if ((!name || !email) && userId) {
+    if (userId) {
         const profile = getCachedUserProfile(userId);
-        name = name || profile.name || "";
-        email = email || profile.email || "";
-        phone = phone || profile.phone || "";
-        occupation = occupation || profile.occupation || "";
+        if (profile.name) name = profile.name;
+        if (profile.email) email = profile.email;
+        if (profile.phone) phone = profile.phone;
+        if (profile.occupation) occupation = profile.occupation;
     }
 
     const appId = data.applicationId || data.userApplicationId || "";
@@ -1062,7 +1057,9 @@ async function loadVolunteers({
         console.log("[INFO] Assigned volunteers from org rosters:", dedupe.size);
         console.log("[INFO] Application load stats:", orgAppsResult);
 
-        await enrichVolunteersFromProfiles(allVolunteers);
+        await enrichVolunteersFromProfiles(allVolunteers, {
+            force: Boolean(force || refresh),
+        });
 
         allApplicants = groupVolunteersByApplicant(allVolunteers);
         console.log(
