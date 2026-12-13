@@ -27,6 +27,7 @@ import {
     writeOrgCache,
     campaignDetailCacheKey,
 } from "./org-data-cache.js";
+import { normalizePersonName } from "./volunteer-stats.js";
 import {
     CAMPAIGN_STATUS,
     campaignAcceptsGoods,
@@ -176,9 +177,12 @@ function normalizeDonorDoc(id, data = {}) {
     const amountCentavos =
         Number(data.amountCentavos) ||
         (Number(data.amount) ? Math.round(Number(data.amount) * 100) : 0);
+    const volunteerName = normalizePersonName(
+        data.name || data.volunteerName || data.donorName || ""
+    );
     return {
         id,
-        volunteerName: data.name || data.volunteerName || data.donorName || "",
+        volunteerName,
         volunteerEmail: data.email || data.volunteerEmail || data.donorEmail || "",
         volunteerId: data.userId || data.volunteerId || "",
         amountCentavos,
@@ -188,6 +192,7 @@ function normalizeDonorDoc(id, data = {}) {
         createdAt: data.createdAt || data.donatedAt || "",
         anonymous: Boolean(data.anonymous),
         ...data,
+        volunteerName,
         amountCentavos,
     };
 }
@@ -355,13 +360,61 @@ function campaignRecentDonations() {
         .filter((item) => item && typeof item === "object")
         .map((item, index) => ({
             id: String(item.id || `recent-${index}`),
-            volunteerName: item.volunteerName || item.donorName || item.name || "",
+            volunteerId: item.userId || item.volunteerId || "",
+            volunteerName: normalizePersonName(
+                item.volunteerName || item.donorName || item.name || ""
+            ),
             volunteerEmail: item.volunteerEmail || item.donorEmail || item.email || "",
             amountCentavos: Number(item.amountCentavos) || 0,
             status: item.status || "paid",
             paidAt: item.paidAt || item.createdAt || "",
             createdAt: item.createdAt || item.paidAt || "",
+            anonymous: Boolean(item.anonymous),
         }));
+}
+
+const donorProfileNameCache = new Map();
+
+async function resolveDonorProfileName(userId) {
+    const id = String(userId || "").trim();
+    if (!id) return "";
+    if (donorProfileNameCache.has(id)) return donorProfileNameCache.get(id);
+    try {
+        const snap = await getDoc(doc(db, "users", id));
+        const data = snap.exists() ? snap.data() || {} : {};
+        const name = normalizePersonName(data.name || data.displayName || "");
+        donorProfileNameCache.set(id, name);
+        return name;
+    } catch (err) {
+        console.warn("[WARN] donor profile name:", id, err);
+        donorProfileNameCache.set(id, "");
+        return "";
+    }
+}
+
+async function enrichDonationDonorNames(rows = []) {
+    const jobs = rows.map(async (row) => {
+        if (!row || row.anonymous === true) return row;
+        const userId = String(row.volunteerId || row.userId || "").trim();
+        if (!userId) {
+            return {
+                ...row,
+                volunteerName: normalizePersonName(
+                    row.volunteerName || row.donorName || row.name || ""
+                ),
+            };
+        }
+        const liveName = await resolveDonorProfileName(userId);
+        return {
+            ...row,
+            volunteerName:
+                liveName ||
+                normalizePersonName(
+                    row.volunteerName || row.donorName || row.name || ""
+                ),
+        };
+    });
+    return Promise.all(jobs);
 }
 
 function renderDonationRows(rows) {
@@ -389,14 +442,15 @@ function renderDonationRows(rows) {
                       )
                       .join(", ")
                 : formatCentavos(d.amountCentavos);
-            const name = String(
+            const name = normalizePersonName(
                 d.volunteerName || d.donorName || d.name || ""
-            ).trim();
+            );
             const email = String(
                 d.volunteerEmail || d.donorEmail || d.email || ""
             ).trim();
             const displayName = name || (email ? email : "Anonymous");
-            const anonymous = displayName === "Anonymous";
+            const anonymous =
+                d.anonymous === true || displayName === "Anonymous";
             const initial = anonymous
                 ? "?"
                 : displayName.charAt(0).toUpperCase();
@@ -448,13 +502,16 @@ async function loadTransactions() {
     }
 
     const recentRows = campaignRecentDonations();
-    const rows = mergeDonationRows(firestoreRows, apiRows, recentRows)
+    const merged = mergeDonationRows(firestoreRows, apiRows, recentRows)
         .filter(isSuccessfulDonation)
         .sort((a, b) => {
             const aTime = donationDate(a)?.getTime() || 0;
             const bTime = donationDate(b)?.getTime() || 0;
             return bTime - aTime;
         });
+
+    // Prefer live users/{id} names (profiles may have been updated after donate).
+    const rows = await enrichDonationDonorNames(merged);
 
     if (rows.length) {
         paintRaisedFromRows(rows);
