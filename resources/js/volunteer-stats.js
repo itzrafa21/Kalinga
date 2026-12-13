@@ -95,6 +95,15 @@ async function fetchMissionDoc(orgId, missionId) {
     return null;
 }
 
+function missionHasSchedule(mission) {
+    if (!mission) return false;
+    if (Number(mission.durationHours) > 0) return true;
+    const startTime = mission.startTime || mission.start_time || "";
+    const endTime = mission.endTime || mission.end_time || "";
+    const date = mission.date || mission.endDate || "";
+    return Boolean(date && startTime && endTime);
+}
+
 async function fetchMissionDocExpanded(missionId, primaryOrgId, orgHints = []) {
     const hints = new Set();
     const addHint = (id) => {
@@ -110,23 +119,33 @@ async function fetchMissionDocExpanded(missionId, primaryOrgId, orgHints = []) {
         if (subSnap.exists()) {
             submissionData = subSnap.data();
             addHint(submissionData.orgId || submissionData.organizationId);
-            if (isMissionDataCompleted(submissionData)) {
-                return normalizeMissionDoc(submissionData);
-            }
         }
     } catch (err) {
         console.warn("[WARN] volunteer-stats submission:", missionId, err);
     }
 
+    // Always try org mission/history for schedule fields — submissions often
+    // mark completed without start/end times, which made Hours Volunteered 0.
     const hintList = [...hints];
+    let orgMission = null;
     if (hintList.length) {
         const found = await Promise.all(
             hintList.map((oid) => fetchMissionDoc(oid, missionId))
         );
-        const mission = found.find(Boolean);
-        if (mission) return mission;
+        orgMission = found.find(Boolean) || null;
     }
 
+    if (orgMission && submissionData) {
+        const merged = normalizeMissionDoc(
+            { ...submissionData, ...orgMission },
+            orgMission.orgId || primaryOrgId
+        );
+        if (!missionHasSchedule(merged) && missionHasSchedule(orgMission)) {
+            return normalizeMissionDoc(orgMission, orgMission.orgId || primaryOrgId);
+        }
+        return merged;
+    }
+    if (orgMission) return orgMission;
     return submissionData ? normalizeMissionDoc(submissionData) : null;
 }
 
@@ -140,11 +159,17 @@ function userIdFromApplicationPath(refPath = "") {
 
 function hoursFromApplicationOrMission(data, mission) {
     const fromApp = Number(
-        data?.durationHours ?? data?.missionDurationHours ?? data?.hours
+        data?.durationHours ??
+            data?.missionDurationHours ??
+            data?.hours ??
+            data?.totalHours ??
+            data?.volunteerHours
     );
     if (Number.isFinite(fromApp) && fromApp > 0) return fromApp;
     if (!mission) return 0;
-    const stored = Number(mission.durationHours);
+    const stored = Number(
+        mission.durationHours ?? mission.missionDurationHours ?? mission.hours
+    );
     if (Number.isFinite(stored) && stored > 0) return stored;
     return computeMissionDurationHours(mission) || 0;
 }
@@ -236,7 +261,11 @@ export async function collectOrgIdHints(userId, coordinatorOrgId = null) {
 
 function directHoursFromRecord(data) {
     const fromApp = Number(
-        data?.durationHours ?? data?.missionDurationHours ?? data?.hours
+        data?.durationHours ??
+            data?.missionDurationHours ??
+            data?.hours ??
+            data?.totalHours ??
+            data?.volunteerHours
     );
     return Number.isFinite(fromApp) && fromApp > 0 ? fromApp : 0;
 }
@@ -417,9 +446,13 @@ export async function buildGlobalVolunteerStatsIndex(userIds = []) {
         if (!uid || !missionId) return;
         const hoursByMission = ensureMap(uid);
         if (hoursByMission.has(missionId)) return;
-        const hours = mission
-            ? hoursFromApplicationOrMission(data, mission)
-            : await resolveMissionDurationHours(missionId, orgId, []);
+        let hours = hoursFromApplicationOrMission(data, mission);
+        if (!(hours > 0)) {
+            hours = await resolveMissionDurationHours(missionId, orgId, []);
+        }
+        if (!(hours > 0)) {
+            hours = directHoursFromRecord(data);
+        }
         hoursByMission.set(missionId, hours);
     };
 

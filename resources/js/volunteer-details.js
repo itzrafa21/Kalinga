@@ -320,15 +320,18 @@ async function loadVolunteerStats(userId, coordinatorOrgId) {
         ]);
         const u = userSnap.exists() ? userSnap.data() : {};
         const stored = readStoredProfileStats(u);
-        const appCount = Number(u.applicationCount) || 0;
         const totalPoints = Number(u.totalPoints) || 0;
 
         const missionsCompleted = Math.max(
-            stored.missionsCompleted,
-            global.missionsCompleted,
-            appCount
+            Number(u.missionsCompleted ?? u.missionsJoined) || 0,
+            Number(stored.missionsCompleted) || 0,
+            Number(global.missionsCompleted) || 0
         );
-        const totalHours = Math.max(stored.totalHours, global.totalHours);
+        const totalHours = Math.max(
+            Number(u.totalVolunteerHours ?? u.hoursVolunteered) || 0,
+            Number(stored.totalHours) || 0,
+            Number(global.totalHours) || 0
+        );
         const levelMeta = resolveVolunteerLevel({ totalPoints });
         const volunteerLevel = levelMeta.name || u.volunteerLevel || "";
         const badges = resolveUnlockedBadges({
@@ -1351,7 +1354,7 @@ function renderProfile(profile) {
         const level =
             volunteerStats.volunteerLevel || profile?.volunteerLevel || "";
         if (level) {
-            levelEl.textContent = `Level: ${level}`;
+            levelEl.textContent = level;
             levelEl.hidden = false;
             levelEl.removeAttribute("hidden");
         } else {
@@ -1758,21 +1761,7 @@ async function refreshVolunteerActivity() {
         volunteerActivityItems = await buildMissionActivityFromAttended();
     }
     volunteerActivityLoading = false;
-
-    // Stats card = this org's joined missions / hours (matches activity).
-    const orgMissions = volunteerActivityItems.filter(
-        (item) => item.kind === "mission"
-    );
-    const orgHours = orgMissions.reduce(
-        (sum, item) => sum + (Number(item.hours) || 0),
-        0
-    );
-    volunteerStats = {
-        ...volunteerStats,
-        missionsCompleted: orgMissions.length,
-        totalHours: Math.round(orgHours * 10) / 10,
-    };
-    renderVolunteerStats();
+    // Keep Missions / Hours from loadVolunteerStats — do not overwrite after activity.
     renderActivityTable();
 }
 
@@ -2032,23 +2021,17 @@ async function refreshVolunteerDetails(
         coordinatorOrgId = user.uid;
         missionHoursCache.clear();
 
-        // 1) Profile first — paint as soon as it arrives.
+        // 1) Profile + mission map + stats together, then paint Missions/Hours once.
         const profile = await loadApplicantProfile(applicantUserId);
         cachedVolunteerProfile = profile;
         const nameEl = document.getElementById("applicantName");
         if (nameEl && profile?.name) {
             nameEl.dataset.fallback = profile.name;
         }
-        renderProfile(profile);
-        showDetailContent();
 
-        // 2) Always rebuild org mission map so history/live joins are complete.
-        //    Paint from cache first only for faster first paint, then replace.
         restoreOrgMissionMapFromCache(user.uid);
         orgMissionById = await buildOrgMissionMap(user.uid);
 
-        // 3) Org-scoped applications (user apps + collectionGroup + per-mission
-        //    org apps + root) + roster/ledger + stats.
         applicantApplications = await loadApplicantApplications(
             user.uid,
             applicantUserId
@@ -2072,8 +2055,9 @@ async function refreshVolunteerDetails(
         }
 
         renderProfile(profile);
-        renderAttendedMissionsTable();
+        renderVolunteerStats();
         showDetailContent();
+        void refreshVolunteerActivity();
         saveVolunteerDetailCache(user.uid, applicantUserId);
 
         // Keep activity scoped to this organization (joined missions + hours/points).

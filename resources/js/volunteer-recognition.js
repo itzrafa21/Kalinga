@@ -15,6 +15,7 @@ import {
     getLevels,
     evaluateBadgeUnlocks,
     computeMissionPointsPayload,
+    computeMissionDurationHours,
 } from "./platform-config.js";
 
 async function listApprovedVolunteerUserIds(orgId, missionId) {
@@ -108,10 +109,20 @@ export async function awardMissionPoints(orgId, missionId, mission) {
             volunteerLevel: level.name,
         });
 
+        const durationHours =
+            Number(missionDoc.durationHours) ||
+            computeMissionDurationHours(missionDoc) ||
+            0;
+        const totalVolunteerHours =
+            (Number(user.totalVolunteerHours ?? user.hoursVolunteered) || 0) +
+            (durationHours > 0 ? durationHours : 0);
+
         await setDoc(ledgerRef, {
             missionId,
             orgId: orgId || missionDoc.orgId || "",
             points,
+            durationHours: durationHours > 0 ? durationHours : 0,
+            hours: durationHours > 0 ? durationHours : 0,
             awardedAt: serverTimestamp(),
         });
 
@@ -120,6 +131,9 @@ export async function awardMissionPoints(orgId, missionId, mission) {
             {
                 totalPoints,
                 missionsCompleted,
+                totalVolunteerHours:
+                    Math.round(totalVolunteerHours * 10) / 10,
+                hoursVolunteered: Math.round(totalVolunteerHours * 10) / 10,
                 volunteerLevel: level.name,
                 badges,
                 updatedAt: serverTimestamp(),

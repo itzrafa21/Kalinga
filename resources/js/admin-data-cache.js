@@ -9,7 +9,7 @@ export const ADMIN_CACHE_KEYS = {
     DASHBOARD_STATS: "dashboard-stats-v3",
     ORGANIZATIONS: "organizations",
     MISSIONS: "missions-v2",
-    VOLUNTEERS: "volunteers-v4",
+    VOLUNTEERS: "volunteers-v5",
     CAMPAIGNS: "campaigns",
     DONATION_ACCOUNTS: "donation-accounts-v2",
     MISSION_TYPES: "mission-types",

@@ -15,6 +15,7 @@ import {
 import {
   computeMissionDurationHours,
   loadPlatformConfig,
+  resolveMissionPoints,
   resolveUnlockedBadges,
   resolveVolunteerLevel,
 } from "./platform-config.js";
@@ -39,7 +40,7 @@ import {
 
 const volunteerId = document.body.dataset.volunteerId || "";
 
-const VOLUNTEER_DETAIL_CACHE_VERSION = "v7";
+const VOLUNTEER_DETAIL_CACHE_VERSION = "v8";
 let volunteerDetailTab = "overview";
 
 function volunteerDetailKey() {
@@ -55,6 +56,7 @@ function clearLegacyVolunteerDetailCache() {
     `volunteer-detail-v4:${volunteerId}`,
     `volunteer-detail-v5:${volunteerId}`,
     `volunteer-detail-v6:${volunteerId}`,
+    `volunteer-detail-v7:${volunteerId}`,
   ];
   try {
     legacyKeys.forEach((legacy) => {
@@ -64,21 +66,6 @@ function clearLegacyVolunteerDetailCache() {
   } catch {
     /* ignore */
   }
-}
-
-function activityTableSchemaOk(html = "") {
-  const text = String(html || "");
-  if (/hours\s*\/\s*amount/i.test(text) && !/<\s*th[^>]*>\s*points\s*<\s*\/\s*th>/i.test(text)) {
-    return false;
-  }
-  if (!/vol-profile-card/i.test(text) || !/vol-hero-icons/i.test(text)) return false;
-  if (/data-vol-panel="overview"[\s\S]*vol-activity-card/i.test(text)) return false;
-  if (/vol-section-title/i.test(text)) return false;
-  if (/<\s*th[^>]*>\s*type\s*<\s*\/\s*th>/i.test(text)) return false;
-  if (/<\s*th[^>]*>\s*amount\s*<\s*\/\s*th>/i.test(text)) return false;
-  if (!/<\s*th[^>]*>\s*organization\s*<\s*\/\s*th>/i.test(text)) return false;
-  if (!/<\s*th[^>]*>\s*title\s*<\s*\/\s*th>/i.test(text)) return false;
-  return /<\s*th[^>]*>\s*points\s*<\s*\/\s*th>/i.test(text);
 }
 
 function detailBodyReady(bodyId) {
@@ -184,22 +171,12 @@ function volProfileField(label, valueHtml) {
     </div>`;
 }
 
-function volStatsCard(missionsJoined, hoursLabel) {
+function volStatCard(label, valueHtml) {
   return `
-    <aside class="vol-stat-card" aria-label="Volunteer stats">
-      <span class="vol-stat-card__icon" aria-hidden="true"><i class="bi bi-bar-chart"></i></span>
-      <p class="vol-stat-card__title">Volunteer stats</p>
-      <div class="vol-stat-metrics">
-        <div class="vol-stat-metric">
-          <p class="vol-stat-card__value">${escapeHtml(String(missionsJoined))}</p>
-          <p class="vol-stat-metric-label">Missions</p>
-        </div>
-        <div class="vol-stat-metric">
-          <p class="vol-stat-card__value">${escapeHtml(hoursLabel)}</p>
-          <p class="vol-stat-metric-label">Hours</p>
-        </div>
-      </div>
-    </aside>`;
+    <div class="vol-stat-card">
+      <span class="vol-stat-card__label">${escapeHtml(label)}</span>
+      <div class="vol-stat-card__value">${valueHtml}</div>
+    </div>`;
 }
 
 function parseVolunteerDate(value) {
@@ -540,7 +517,20 @@ async function loadVolunteerMissionActivityDocs(userId) {
   );
 }
 
+function pointsFromActivityRecord(data = {}, mission = null) {
+  const stored =
+    Number(data.points) ||
+    Number(data.missionPoints) ||
+    Number(data.missionPointsAwarded) ||
+    Number(data.rewardPoints) ||
+    0;
+  if (stored > 0) return stored;
+  if (mission) return Number(resolveMissionPoints(mission)) || 0;
+  return 0;
+}
+
 async function buildMissionActivityItems(userId) {
+  await loadPlatformConfig();
   const byMissionId = new Map();
   const sources = await loadVolunteerMissionActivityDocs(userId);
 
@@ -553,9 +543,10 @@ async function buildMissionActivityItems(userId) {
     const orgId = data.orgId || data.organizationId || "";
     let missionName = data.missionName || data.name || data.title || "";
     let hours = hoursFromActivityRecord(data);
+    let points = pointsFromActivityRecord(data);
     let description = data.description || data.missionDescription || "";
     let mission = null;
-    if (!missionName || hours <= 0 || !description) {
+    if (!missionName || hours <= 0 || !(points > 0) || !description) {
       mission = await resolveActivityMissionDoc(missionId, orgId);
       if (mission) {
         missionName =
@@ -565,6 +556,7 @@ async function buildMissionActivityItems(userId) {
           mission.title ||
           "";
         if (hours <= 0) hours = hoursFromActivityRecord(data, mission);
+        if (!(points > 0)) points = pointsFromActivityRecord(data, mission);
         if (!description) description = mission.description || "";
       }
     }
@@ -587,7 +579,7 @@ async function buildMissionActivityItems(userId) {
       description,
       date,
       hours,
-      points: Number(data.points) || 0,
+      points,
       sortMs: toActivityMs(date),
       fromLedger: true,
     });
@@ -608,6 +600,7 @@ async function buildMissionActivityItems(userId) {
     let missionName =
       data.missionName || data.mission_name || data.name || data.title || "";
     let hours = hoursFromActivityRecord(data);
+    let points = pointsFromActivityRecord(data);
     let description = data.description || data.missionDescription || "";
     let mission = null;
     const date =
@@ -618,7 +611,7 @@ async function buildMissionActivityItems(userId) {
       data.createdAt ||
       null;
 
-    if (!missionName || hours <= 0 || !description) {
+    if (!missionName || hours <= 0 || !(points > 0) || !description) {
       mission = await resolveActivityMissionDoc(missionId, orgId);
       if (mission) {
         missionName =
@@ -628,6 +621,7 @@ async function buildMissionActivityItems(userId) {
           mission.title ||
           "";
         if (hours <= 0) hours = hoursFromActivityRecord(data, mission);
+        if (!(points > 0)) points = pointsFromActivityRecord(data, mission);
         if (!description) description = mission.description || "";
       }
     }
@@ -650,6 +644,7 @@ async function buildMissionActivityItems(userId) {
         existing.description = description;
       }
       if (!(existing.hours > 0) && hours > 0) existing.hours = hours;
+      if (!(existing.points > 0) && points > 0) existing.points = points;
       if (!existing.date && date) {
         existing.date = date;
         existing.sortMs = toActivityMs(date);
@@ -667,7 +662,7 @@ async function buildMissionActivityItems(userId) {
       description,
       date,
       hours,
-      points: Number(data.points) || 0,
+      points,
       sortMs: toActivityMs(date),
       fromLedger: false,
     });
@@ -682,11 +677,18 @@ async function loadVolunteerActivity(userId) {
   if (tbody) tbody.innerHTML = activityRowsHtml();
 
   const items = [];
-  try {
-    const missionItems = await buildMissionActivityItems(userId);
-    items.push(...missionItems);
-  } catch (err) {
-    console.warn("[WARN] volunteer activity missions:", err);
+  const existingMissions = volunteerActivityItems.filter(
+    (item) => item?.kind === "mission"
+  );
+  if (existingMissions.length) {
+    items.push(...existingMissions);
+  } else {
+    try {
+      const missionItems = await buildMissionActivityItems(userId);
+      items.push(...missionItems);
+    } catch (err) {
+      console.warn("[WARN] volunteer activity missions:", err);
+    }
   }
 
   const donationById = new Map();
@@ -824,11 +826,9 @@ async function loadVolunteerActivity(userId) {
   items.sort((a, b) => (b.sortMs || 0) - (a.sortMs || 0));
   volunteerActivityItems = items;
   volunteerActivityLoading = false;
-  const pageBody = document.getElementById("volunteerPageBody");
-  if (pageBody && !activityTableSchemaOk(pageBody.innerHTML) && lastPaintedVolunteer) {
-    paintVolunteer(lastPaintedVolunteer);
-    return;
-  }
+
+  // Never rewrite Hours volunteered / Missions joined after the first paint.
+  // Only refresh the activity table body.
   document.querySelectorAll("[data-vol-activity-body]").forEach((liveBody) => {
     liveBody.innerHTML = activityRowsHtml(volunteerActivityFilter);
   });
@@ -914,12 +914,12 @@ function buildVolunteerFromDoc(userId, data, global = null) {
 
   const missionsJoined = Math.max(
     Number(data.missionsCompleted ?? data.missionsJoined) || 0,
-    stored.missionsCompleted,
+    Number(stored.missionsCompleted) || 0,
     globalMissions
   );
   const hoursVolunteered = Math.max(
     Number(data.totalVolunteerHours ?? data.hoursVolunteered) || 0,
-    stored.totalHours,
+    Number(stored.totalHours) || 0,
     globalHours
   );
 
@@ -1057,6 +1057,8 @@ function editSource() {
 
 function renderVolunteer(volunteer) {
   const status = deriveVolunteerStatus(volunteer);
+  const hoursLabel =
+    volunteer.hoursVolunteered > 0 ? `${volunteer.hoursVolunteered}h` : "0h";
   const source = editSource();
   const levelMeta = resolveVolunteerLevel({
     totalPoints: volunteer.totalPoints,
@@ -1167,23 +1169,23 @@ function renderVolunteer(volunteer) {
 
   return `
     <div class="vol-overview">
-      <div class="vol-top-row">
-        <section class="vol-hero-card">
-          <span class="vol-status-badge ${statusBadgeClass(status)}">${escapeHtml(status)}</span>
-          ${avatarHtml}
-          <div class="vol-hero-copy">
-            <div class="vol-hero-name">${nameText}</div>
-            <div class="vol-hero-pills">
-              <span class="vol-level-badge">Level: ${escapeHtml(levelName)}</span>
-            </div>
-            ${badgeIcons}
+      <section class="vol-hero-card">
+        <span class="vol-status-badge ${statusBadgeClass(status)}">${escapeHtml(status)}</span>
+        ${avatarHtml}
+        <div class="vol-hero-copy">
+          <div class="vol-hero-name">${nameText}</div>
+          <div class="vol-hero-pills">
+            <span class="vol-level-badge">${escapeHtml(levelName)}</span>
           </div>
-        </section>
+          ${badgeIcons}
+        </div>
+      </section>
 
-        ${volStatsCard(
-          volunteer.missionsJoined,
-          volunteer.hoursVolunteered > 0 ? String(volunteer.hoursVolunteered) : "0"
-        )}
+      <div class="vol-stats-row">
+        ${volStatCard("Missions joined", escapeHtml(String(volunteer.missionsJoined)))}
+        ${volStatCard("Hours volunteered", escapeHtml(hoursLabel))}
+        ${volStatCard("Total points", escapeHtml(String(volunteer.totalPoints || 0)))}
+        ${volStatCard("Badges", escapeHtml(String(volunteer.badgeCount || 0)))}
       </div>
 
       <div class="vol-tabs" role="tablist" aria-label="Volunteer sections">
@@ -1330,6 +1332,7 @@ async function loadVolunteer() {
     const data = snap.data() || {};
     currentVolunteerRaw = data;
 
+    // Same path as admin volunteers table: wait for global stats, then paint once.
     let global = null;
     try {
       global = await computeGlobalVolunteerStats(volunteerId);
@@ -1339,8 +1342,7 @@ async function loadVolunteer() {
     }
     volunteerGlobal = global;
 
-    // Single paint with final missions/hours (profile + computed stats).
-    paintVolunteer(buildVolunteerFromDoc(volunteerId, data, global));
+    paintVolunteer(buildVolunteerFromDoc(volunteerId, data, volunteerGlobal));
     void loadVolunteerActivity(volunteerId);
   } catch (error) {
     console.error("[ERROR] loadVolunteer:", error);

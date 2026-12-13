@@ -2378,16 +2378,29 @@ function statusString(status) {
 
 let volunteersRefreshInFlight = null;
 
+function volunteersCacheHoursLookBroken(rows = []) {
+    return (rows || []).some(
+        (row) =>
+            (Number(row?.missionsJoined) || 0) > 0 &&
+            !(Number(row?.hoursVolunteered) > 0)
+    );
+}
+
 async function loadVolunteersData({ force = false } = {}) {
     const tbody = document.getElementById("volunteersTableBody");
     if (!tbody) return;
 
     const cached = readAdminCache(ADMIN_CACHE_KEYS.VOLUNTEERS);
     const hasCachedRows = Array.isArray(cached?.payload);
-    const cacheFresh = hasCachedRows && isAdminCacheFresh(ADMIN_CACHE_KEYS.VOLUNTEERS);
+    const cachedRows = hasCachedRows ? cached.payload || [] : [];
+    const cacheHoursBroken = volunteersCacheHoursLookBroken(cachedRows);
+    const cacheFresh =
+        hasCachedRows &&
+        !cacheHoursBroken &&
+        isAdminCacheFresh(ADMIN_CACHE_KEYS.VOLUNTEERS);
 
-    if (!force && hasCachedRows) {
-        allAdminVolunteers = (cached.payload || []).map((v) => ({
+    if (!force && hasCachedRows && !cacheHoursBroken) {
+        allAdminVolunteers = cachedRows.map((v) => ({
             ...v,
             name: normalizePersonName(v?.name) || v?.name || "Volunteer",
         }));
@@ -2427,33 +2440,35 @@ async function loadVolunteersData({ force = false } = {}) {
                 loadVolunteerUserEntries(),
             ]);
 
-            // Stage 1: build & paint immediately from user docs + stored stats (no per-user scans).
-            const initialRows = sortVolunteerRows(
-                await Promise.all(
-                    userEntries.map(({ id, data }) =>
-                        createVolunteerRow(id, data, EMPTY_STATS)
-                    )
-                )
-            );
-
-            allAdminVolunteers = initialRows;
-            if (!hasCachedRows || initialRows.length > 0) {
-                writeAdminCache(ADMIN_CACHE_KEYS.VOLUNTEERS, initialRows);
-                filterVolunteers();
-            }
-
-            // Stage 2: refine mission/hour totals via batch index in the background.
+            // Wait for mission/hour totals, then paint once (no 0h flash).
             const userIds = userEntries.map(({ id }) => id);
             const statsIndex = await buildGlobalVolunteerStatsIndex(userIds);
+
             const refinedRows = sortVolunteerRows(
                 await Promise.all(
-                    userEntries.map(({ id, data }) =>
-                        createVolunteerRow(
-                            id,
-                            data,
-                            statsIndex.get(id) || EMPTY_STATS
-                        )
-                    )
+                    userEntries.map(async ({ id, data }) => {
+                        let stats = statsIndex.get(id) || EMPTY_STATS;
+                        const profileMissions = Math.max(
+                            Number(data.missionsCompleted ?? data.missionsJoined) || 0,
+                            Number(readStoredProfileStats(data).missionsCompleted) || 0
+                        );
+                        // If missions exist but batch hours stayed 0, resolve per-user.
+                        if (
+                            profileMissions > 0 &&
+                            !(Number(stats.totalHours) > 0)
+                        ) {
+                            try {
+                                stats = await computeGlobalVolunteerStats(id);
+                            } catch (err) {
+                                console.warn(
+                                    "[WARN] volunteer hours fallback:",
+                                    id,
+                                    err
+                                );
+                            }
+                        }
+                        return createVolunteerRow(id, data, stats);
+                    })
                 )
             );
 
@@ -2463,7 +2478,7 @@ async function loadVolunteersData({ force = false } = {}) {
             console.log("[SUCCESS] Volunteers loaded:", allAdminVolunteers.length);
         } catch (error) {
             console.error("[ERROR] Error loading volunteers:", error);
-            if (!hasCachedRows) {
+            if (!hasCachedRows || cacheHoursBroken) {
                 tbody.innerHTML =
                     '<tr><td colspan="7" class="text-center text-danger">Failed to load volunteers. Please try again.</td></tr>';
             }
