@@ -1427,7 +1427,7 @@
       padding: 1.5rem 1.5rem 1.25rem;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
     }
-    .reject-modal h2 { margin: 0 0 0.35rem; font-size: 18px; color: #0f2419; }
+    .reject-modal h2 { margin: 0 0 0.35rem; font-size: 18px; font-weight: 700; color: #0f2419; }
     .reject-modal-help { margin: 0 0 1rem; font-size: 14px; color: #64748b; line-height: 1.45; }
     .reject-modal-error {
       margin: 0.4rem 0 0;
@@ -1508,6 +1508,7 @@
         <div class="org-page__status" id="orgPageStatus" hidden>Loading organization…</div>
         <div class="org-page__body" id="orgPageBody" hidden></div>
         <footer class="org-page__footer" id="orgPageFooter" hidden>
+          <p class="org-page__updated" id="orgPageUpdated" hidden></p>
           <div class="org-page__actions" id="orgPageActions"></div>
         </footer>
       </section>

@@ -572,6 +572,7 @@
         <div class="org-page__status" id="volunteerPageStatus">Loading volunteer…</div>
         <div class="org-page__body" id="volunteerPageBody" hidden></div>
         <footer class="org-page__footer" id="volunteerPageFooter" hidden>
+          <p class="org-page__updated" id="volunteerPageUpdated" hidden></p>
           <div class="org-page__actions" id="volunteerPageActions"></div>
         </footer>
       </section>

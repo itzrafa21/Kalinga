@@ -36,6 +36,7 @@ import {
     ORG_VERIFICATION_STATUS,
     syncOrganizationNameToSubmissions,
 } from "./org-verification.js";
+import { setAdminLastUpdated } from "./admin-detail-meta.js";
 import { resolveMissionDisplayStatus } from "./mission-status.js";
 import {
     ORG_CLOUDINARY,
@@ -162,6 +163,15 @@ function restoreOrganizationPage(data) {
     }
     if (status) status.hidden = true;
     if (footer) footer.hidden = false;
+    setAdminLastUpdated(
+        document.getElementById("orgPageUpdated"),
+        data?.updatedAt,
+        data?.verifiedAt,
+        data?.deactivatedAt,
+        data?.rejectedAt,
+        data?.createdAt,
+        data?.submittedAt
+    );
     bindOrganizationActions();
 }
 let orgMissionsLoaded = false;
@@ -2216,6 +2226,15 @@ function renderOrganization(data, initialTab = "organization") {
     }
     if (status) status.hidden = true;
     if (footer) footer.hidden = false;
+    setAdminLastUpdated(
+        document.getElementById("orgPageUpdated"),
+        data?.updatedAt,
+        data?.verifiedAt,
+        data?.deactivatedAt,
+        data?.rejectedAt,
+        data?.createdAt,
+        data?.submittedAt
+    );
 
     if (actions) {
         const pendingApproval =

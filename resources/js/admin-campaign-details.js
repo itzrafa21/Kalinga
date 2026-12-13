@@ -20,6 +20,7 @@ import {
     readAdminCache,
     writeAdminCache,
 } from "./admin-data-cache.js";
+import { setAdminLastUpdated } from "./admin-detail-meta.js";
 
 const campaignId = document.body.dataset.campaignId || "";
 
@@ -281,6 +282,14 @@ function renderCampaign(c) {
 
     if (footer) footer.hidden = false;
     if (statusEl) statusEl.hidden = true;
+    setAdminLastUpdated(
+        document.getElementById("campaignPageUpdated"),
+        c?.updatedAt,
+        c?.publishedAt,
+        c?.approvedAt,
+        c?.createdAt,
+        c?.submittedAt
+    );
     persistCampaignDetail(c);
 }
 
@@ -293,6 +302,14 @@ async function loadCampaign() {
     if (cached?.record && detailBodyReady("campaignPageBody")) {
         const statusEl = document.getElementById("campaignPageStatus");
         if (statusEl) statusEl.hidden = true;
+        setAdminLastUpdated(
+            document.getElementById("campaignPageUpdated"),
+            cached.record?.updatedAt,
+            cached.record?.publishedAt,
+            cached.record?.approvedAt,
+            cached.record?.createdAt,
+            cached.record?.submittedAt
+        );
         bindCampaignActions();
         return;
     }

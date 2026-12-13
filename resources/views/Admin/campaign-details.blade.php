@@ -393,6 +393,7 @@
         <div class="org-page__status" id="campaignPageStatus" hidden>Loading campaign…</div>
         <div class="org-page__body" id="campaignPageBody" hidden></div>
         <footer class="org-page__footer" id="campaignPageFooter" hidden>
+          <p class="org-page__updated" id="campaignPageUpdated" hidden></p>
           <div class="org-page__actions" id="campaignPageActions"></div>
         </footer>
       </section>

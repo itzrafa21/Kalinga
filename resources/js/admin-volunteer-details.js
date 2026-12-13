@@ -29,6 +29,7 @@ import {
   readAdminCache,
   writeAdminCache,
 } from "./admin-data-cache.js";
+import { setAdminLastUpdated } from "./admin-detail-meta.js";
 
 const volunteerId = document.body.dataset.volunteerId || "";
 
@@ -921,6 +922,13 @@ function paintVolunteer(volunteer) {
     bindVolunteerActions(volunteer);
   }
   if (footer) footer.hidden = false;
+  setAdminLastUpdated(
+    document.getElementById("volunteerPageUpdated"),
+    volunteer?.updatedAt,
+    volunteer?.createdAt,
+    volunteer?.registeredAt,
+    volunteer?.joinedAt
+  );
   persistVolunteerDetail(volunteer);
 }
 
@@ -997,6 +1005,13 @@ async function loadVolunteer() {
       actionsHost.innerHTML = cached.footerHtml;
     }
     if (footer) footer.hidden = false;
+    setAdminLastUpdated(
+      document.getElementById("volunteerPageUpdated"),
+      savedView?.updatedAt,
+      savedView?.createdAt,
+      savedView?.registeredAt,
+      savedView?.joinedAt
+    );
     bindVolunteerActions(savedView);
     void loadPlatformConfig().then(() => {
       if (volunteerEditing || !currentVolunteerRaw) return;

@@ -23,6 +23,7 @@ import {
 } from "./org-data-cache.js";
 import { fetchOrganizationDisplayName } from "./org-verification.js";
 import { openDocumentForView } from "./cloudinary-upload.js";
+import { setAdminLastUpdated } from "./admin-detail-meta.js";
 
 const orgId = document.body.dataset.orgId || "";
 const accountId = document.body.dataset.accountId || "maya";
@@ -129,6 +130,14 @@ function renderAccount(account, orgDisplayName) {
     }
     if (status) status.hidden = true;
     if (footer) footer.hidden = false;
+    setAdminLastUpdated(
+        document.getElementById("accountPageUpdated"),
+        account?.updatedAt,
+        account?.verifiedAt,
+        account?.rejectedAt,
+        account?.submittedAt,
+        account?.createdAt
+    );
 
     const pending =
         String(account.verificationStatus || "").toLowerCase() ===

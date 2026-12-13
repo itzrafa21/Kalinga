@@ -157,6 +157,7 @@
         <div class="org-page__status" id="accountPageStatus">Loading account…</div>
         <div class="org-page__body" id="accountPageBody" hidden></div>
         <footer class="org-page__footer" id="accountPageFooter" hidden>
+          <p class="org-page__updated" id="accountPageUpdated" hidden></p>
           <div class="org-page__actions" id="accountPageActions"></div>
         </footer>
       </section>

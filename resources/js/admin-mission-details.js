@@ -3,13 +3,19 @@ import "./admin-theme.js";
 import { adminAlert } from "./admin-dialog.js";
 import { onAuthStateChanged } from "firebase/auth";
 import {
+    collection,
+    collectionGroup,
     deleteDoc,
     deleteField,
     doc,
     getDoc,
+    getDocs,
+    limit,
+    query,
     serverTimestamp,
     setDoc,
     updateDoc,
+    where,
 } from "firebase/firestore";
 import {
     computeMissionPointsPayload,
@@ -37,12 +43,17 @@ import {
     invalidateOrgCache,
     missionDetailCacheKey,
 } from "./org-data-cache.js";
+import { setAdminLastUpdated } from "./admin-detail-meta.js";
 
 const missionId = document.body.dataset.missionId || "";
 /** @type {Record<string, any>|null} */
 let currentMissionData = null;
 let currentOrgDisplayName = "";
 let missionEditing = false;
+/** @type {Array<Record<string, any>>|null} */
+let missionApplicantsCache = null;
+let missionApplicantsLoading = false;
+let missionApplicantsMissionKey = "";
 
 function missionAdminDetailKey() {
     return `mission-detail:${missionId}`;
@@ -235,6 +246,15 @@ function bindMissionPage() {
         wireDetailTabs(page, activeTab);
         wireMissionDocumentsDownloads(body);
     }
+    const footer = document.getElementById("missionPageFooter");
+    if (footer) footer.hidden = false;
+    setAdminLastUpdated(
+        document.getElementById("missionPageUpdated"),
+        currentMissionData?.updatedAt,
+        currentMissionData?.approvedAt,
+        currentMissionData?.createdAt,
+        currentMissionData?.submittedAt
+    );
     bindMissionActions();
 }
 
@@ -330,6 +350,9 @@ function wireDetailTabs(root, initialTab = "mission") {
         panels.forEach((panel) => {
             panel.hidden = panel.getAttribute("data-org-panel") !== key;
         });
+        if (key === "volunteers") {
+            void ensureMissionApplicantsLoaded();
+        }
     };
 
     tabs.forEach((tab) => {
@@ -340,6 +363,360 @@ function wireDetailTabs(root, initialTab = "mission") {
 
     const hasInitial = tabs.some((tab) => tab.getAttribute("data-org-tab") === initialTab);
     activate(hasInitial ? initialTab : tabs[0].getAttribute("data-org-tab") || initialTab);
+}
+
+function toApplicantDateMs(value) {
+    if (!value) return 0;
+    if (typeof value?.toDate === "function") {
+        const ms = value.toDate().getTime();
+        return Number.isNaN(ms) ? 0 : ms;
+    }
+    if (typeof value?.seconds === "number") return value.seconds * 1000;
+    const ms = new Date(value).getTime();
+    return Number.isNaN(ms) ? 0 : ms;
+}
+
+function formatApplicantDate(value) {
+    const ms = toApplicantDateMs(value);
+    if (!ms) return "—";
+    return new Date(ms).toLocaleString(undefined, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+    });
+}
+
+function normalizeApplicantStatus(raw, autoAccept = false) {
+    const status = String(raw || "").trim().toLowerCase();
+    if (!status || status === "pending") {
+        return autoAccept ? "approved" : status || "pending";
+    }
+    if (status === "accepted") return "approved";
+    return status;
+}
+
+function applicantStatusBadgeClass(status) {
+    const key = String(status || "").trim().toLowerCase();
+    if (key === "approved" || key === "accepted" || key === "completed") {
+        return "mission-applicant-status mission-applicant-status--approved";
+    }
+    if (key === "pending" || key === "submitted") {
+        return "mission-applicant-status mission-applicant-status--pending";
+    }
+    if (key === "rejected" || key === "cancelled" || key === "canceled") {
+        return "mission-applicant-status mission-applicant-status--rejected";
+    }
+    return "mission-applicant-status mission-applicant-status--default";
+}
+
+function applicantStatusLabel(status) {
+    const key = String(status || "").trim().toLowerCase();
+    if (!key) return "Pending";
+    return key.replace(/_/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+function applicantDisplayName(data = {}, userId = "") {
+    return (
+        String(
+            data.displayName ||
+                data.name ||
+                data.fullName ||
+                data.volunteerName ||
+                data.userName ||
+                ""
+        ).trim() ||
+        (userId ? `User ${userId.slice(0, 8)}…` : "Unknown volunteer")
+    );
+}
+
+function applicantEmail(data = {}) {
+    return String(data.email || data.userEmail || data.volunteerEmail || "").trim();
+}
+
+async function enrichApplicantFromUser(userId) {
+    if (!userId) return { name: "", email: "" };
+    try {
+        const snap = await getDoc(doc(db, "users", userId));
+        if (!snap.exists()) return { name: "", email: "" };
+        const data = snap.data() || {};
+        return {
+            name: applicantDisplayName(data, userId),
+            email: applicantEmail(data),
+        };
+    } catch {
+        return { name: "", email: "" };
+    }
+}
+
+function upsertMissionApplicant(map, row) {
+    const key = String(row.userId || row.id || "").trim();
+    if (!key) return;
+    const prev = map.get(key);
+    if (!prev) {
+        map.set(key, row);
+        return;
+    }
+    const prevMs = toApplicantDateMs(prev.appliedAt);
+    const nextMs = toApplicantDateMs(row.appliedAt);
+    map.set(key, {
+        ...prev,
+        ...row,
+        name: row.name && !row.name.startsWith("User ") ? row.name : prev.name || row.name,
+        email: row.email || prev.email,
+        appliedAt:
+            prevMs && nextMs
+                ? prevMs <= nextMs
+                    ? prev.appliedAt
+                    : row.appliedAt
+                : prev.appliedAt || row.appliedAt,
+        status: row.status || prev.status,
+    });
+}
+
+async function collectMissionApplicants(mission) {
+    const mid = missionId || String(mission?.id || "").trim();
+    const orgId = String(mission?.orgId || mission?.organizationId || "").trim();
+    const autoAccept = mission?.autoAcceptVolunteers === true;
+    const byUser = new Map();
+
+    const ingestAppDoc = async (docSnap) => {
+        const data = docSnap.data() || {};
+        const userId = String(data.userId || data.uid || docSnap.id || "").trim();
+        let name = applicantDisplayName(data, userId);
+        let email = applicantEmail(data);
+        if ((!name || name.startsWith("User ") || !email) && userId) {
+            const profile = await enrichApplicantFromUser(userId);
+            if (profile.name) name = profile.name;
+            if (profile.email) email = profile.email;
+        }
+        upsertMissionApplicant(byUser, {
+            id: docSnap.id,
+            userId,
+            name,
+            email: email || "—",
+            status: normalizeApplicantStatus(data.status, autoAccept),
+            appliedAt:
+                data.appliedAt ||
+                data.submittedAt ||
+                data.createdAt ||
+                data.joinedAt ||
+                null,
+        });
+    };
+
+    const tasks = [];
+
+    tasks.push(
+        (async () => {
+            try {
+                const snap = await getDocs(
+                    query(
+                        collectionGroup(db, "applications"),
+                        where("missionId", "==", mid),
+                        limit(200)
+                    )
+                );
+                for (const docSnap of snap.docs) {
+                    await ingestAppDoc(docSnap);
+                }
+            } catch (err) {
+                console.warn("[WARN] admin mission applicants collectionGroup:", err);
+            }
+        })()
+    );
+
+    tasks.push(
+        (async () => {
+            try {
+                const snap = await getDocs(
+                    query(
+                        collection(db, "applications"),
+                        where("missionId", "==", mid),
+                        limit(200)
+                    )
+                );
+                for (const docSnap of snap.docs) {
+                    await ingestAppDoc(docSnap);
+                }
+            } catch (err) {
+                console.warn("[WARN] admin mission applicants root:", err);
+            }
+        })()
+    );
+
+    if (orgId && mid) {
+        tasks.push(
+            (async () => {
+                try {
+                    const snap = await getDocs(
+                        collection(
+                            db,
+                            "organizations",
+                            orgId,
+                            "missions",
+                            mid,
+                            "applications"
+                        )
+                    );
+                    for (const docSnap of snap.docs) {
+                        await ingestAppDoc(docSnap);
+                    }
+                } catch (err) {
+                    console.warn("[WARN] admin mission org applications:", err);
+                }
+            })()
+        );
+
+        tasks.push(
+            (async () => {
+                try {
+                    const snap = await getDocs(
+                        collection(
+                            db,
+                            "organizations",
+                            orgId,
+                            "missions",
+                            mid,
+                            "volunteers"
+                        )
+                    );
+                    for (const docSnap of snap.docs) {
+                        const data = docSnap.data() || {};
+                        const userId = String(data.userId || docSnap.id || "").trim();
+                        let name = applicantDisplayName(data, userId);
+                        let email = applicantEmail(data);
+                        if ((!name || name.startsWith("User ") || !email) && userId) {
+                            const profile = await enrichApplicantFromUser(userId);
+                            if (profile.name) name = profile.name;
+                            if (profile.email) email = profile.email;
+                        }
+                        upsertMissionApplicant(byUser, {
+                            id: data.applicationId || docSnap.id,
+                            userId,
+                            name,
+                            email: email || "—",
+                            status: normalizeApplicantStatus(
+                                data.status || "approved",
+                                autoAccept
+                            ),
+                            appliedAt:
+                                data.appliedAt ||
+                                data.joinedAt ||
+                                data.signedUpAt ||
+                                data.createdAt ||
+                                null,
+                        });
+                    }
+                } catch (err) {
+                    console.warn("[WARN] admin mission org roster:", err);
+                }
+            })()
+        );
+    }
+
+    await Promise.all(tasks);
+
+    return Array.from(byUser.values()).sort(
+        (a, b) => toApplicantDateMs(b.appliedAt) - toApplicantDateMs(a.appliedAt)
+    );
+}
+
+function renderMissionApplicantsTable(applicants, { loading = false, error = "" } = {}) {
+    const host = document.getElementById("missionApplicantsHost");
+    if (!host) return;
+
+    if (loading) {
+        host.innerHTML = `<p class="mission-empty-note">Loading applicants…</p>`;
+        return;
+    }
+    if (error) {
+        host.innerHTML = `<p class="mission-empty-note mission-empty-note--error">${escapeHtml(
+            error
+        )}</p>`;
+        return;
+    }
+    if (!applicants.length) {
+        host.innerHTML = `<p class="mission-empty-note">No volunteers have applied to this mission yet.</p>`;
+        return;
+    }
+
+    host.innerHTML = `
+      <div class="mission-applicants-table-wrap">
+        <table class="mission-applicants-table">
+          <thead>
+            <tr>
+              <th scope="col">Volunteer</th>
+              <th scope="col">Email</th>
+              <th scope="col">Status</th>
+              <th scope="col">Applied</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${applicants
+                .map((row) => {
+                    const href = row.userId
+                        ? `/admin/volunteers/${encodeURIComponent(row.userId)}`
+                        : "";
+                    return `
+                <tr>
+                  <td>${escapeHtml(row.name || "Unknown volunteer")}</td>
+                  <td>${escapeHtml(row.email || "—")}</td>
+                  <td><span class="${applicantStatusBadgeClass(
+                      row.status
+                  )}">${escapeHtml(applicantStatusLabel(row.status))}</span></td>
+                  <td class="text-nowrap">${escapeHtml(
+                      formatApplicantDate(row.appliedAt)
+                  )}</td>
+                  <td class="text-nowrap">
+                    ${
+                        href
+                            ? `<a class="mission-applicant-view" href="${href}">View</a>`
+                            : "—"
+                    }
+                  </td>
+                </tr>`;
+                })
+                .join("")}
+          </tbody>
+        </table>
+      </div>
+      <p class="mission-applicants-count">${applicants.length} volunteer${
+          applicants.length === 1 ? "" : "s"
+      }</p>`;
+}
+
+async function ensureMissionApplicantsLoaded({ force = false } = {}) {
+    const mission = currentMissionData;
+    if (!mission || !missionId) return;
+    const cacheKey = `${missionId}:${mission.orgId || ""}`;
+    if (
+        !force &&
+        missionApplicantsCache &&
+        missionApplicantsMissionKey === cacheKey &&
+        !missionApplicantsLoading
+    ) {
+        renderMissionApplicantsTable(missionApplicantsCache);
+        return;
+    }
+    if (missionApplicantsLoading) return;
+    missionApplicantsLoading = true;
+    renderMissionApplicantsTable([], { loading: true });
+    try {
+        const rows = await collectMissionApplicants(mission);
+        missionApplicantsCache = rows;
+        missionApplicantsMissionKey = cacheKey;
+        renderMissionApplicantsTable(rows);
+    } catch (err) {
+        console.error("[ERROR] ensureMissionApplicantsLoaded:", err);
+        renderMissionApplicantsTable([], {
+            error: "Could not load applicants for this mission.",
+        });
+    } finally {
+        missionApplicantsLoading = false;
+    }
 }
 
 function wireMissionDocumentsDownloads(root) {
@@ -401,21 +778,98 @@ function missionImageDownloadHtml(mission) {
         </button>`;
 }
 
-function missionHeroCardHtml(mission) {
+function missionTypeBadgeClass(type) {
+    const key = String(type || "General")
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, " ");
+    if (key.includes("health") || key.includes("medical")) {
+        return "admin-mission-type admin-mission-type--health";
+    }
+    if (key.includes("environment") || key.includes("eco") || key.includes("tree")) {
+        return "admin-mission-type admin-mission-type--environment";
+    }
+    if (key.includes("education") || key.includes("tutor") || key.includes("school")) {
+        return "admin-mission-type admin-mission-type--education";
+    }
+    if (key.includes("disaster") || key.includes("relief") || key.includes("emergency")) {
+        return "admin-mission-type admin-mission-type--disaster";
+    }
+    if (key.includes("community") || key.includes("outreach")) {
+        return "admin-mission-type admin-mission-type--outreach";
+    }
+    if (key.includes("food") || key.includes("feeding") || key.includes("hunger")) {
+        return "admin-mission-type admin-mission-type--food";
+    }
+    if (key.includes("animal")) {
+        return "admin-mission-type admin-mission-type--animal";
+    }
+    if (key === "general" || key === "") {
+        return "admin-mission-type admin-mission-type--general";
+    }
+    return "admin-mission-type admin-mission-type--default";
+}
+
+function missionInfoCard(title, rowsHtml) {
+    return `
+      <section class="mission-info-card">
+        <h3 class="mission-info-card__title">${escapeHtml(title)}</h3>
+        <div class="mission-info-card__body">${rowsHtml}</div>
+      </section>`;
+}
+
+function missionInfoRow(label, valueHtml) {
+    return `
+      <div class="mission-info-row">
+        <span class="mission-info-row__label">${escapeHtml(label)}</span>
+        <div class="mission-info-row__value">${valueHtml}</div>
+      </div>`;
+}
+
+function missionHeroCardHtml(mission, { statusKey, statusLabel, orgHtml } = {}) {
     const imageHtml = missionImageDownloadHtml(mission);
     const description = String(mission?.description || "").trim();
-    if (!imageHtml && !description && !missionEditing) return "";
+    const name = mission?.missionName || mission?.name || "Mission";
+    const typeLabel = mission?.type || "General";
+    const nameHtml = missionEditing
+        ? editControl("missionName", name)
+        : `<h2 class="mission-hero__title">${escapeHtml(name)}</h2>`;
+    const typeHtml = missionEditing
+        ? editSelect("type", typeLabel, missionTypeOptions(typeLabel), {
+              placeholder: "Select mission type",
+          })
+        : `<span class="badge ${missionTypeBadgeClass(typeLabel)}">${escapeHtml(
+              typeLabel
+          )}</span>`;
     const aboutHtml = missionEditing
         ? editControl("description", description, { multiline: true })
-        : `<p>${description ? escapeHtml(description) : "—"}</p>`;
+        : `<p>${description ? escapeHtml(description) : "No description provided."}</p>`;
+
     return `
-        <div class="mission-hero-card org-detail-row--full">
-            ${imageHtml || ""}
-            <div class="mission-hero-description">
-                <span class="org-identity-label">About</span>
-                ${aboutHtml}
+      <div class="mission-overview">
+        ${imageHtml || `<div class="mission-hero-banner mission-hero-banner--empty" aria-hidden="true"><i class="fas fa-image"></i></div>`}
+        <div class="mission-hero">
+          <div class="mission-hero__top">
+            <div class="mission-hero__title-wrap">
+              ${nameHtml}
+              <div class="mission-hero__meta">
+                ${typeHtml}
+                <span class="org-status-badge ${escapeHtml(statusKey || "")}">${escapeHtml(
+                    statusLabel || "—"
+                )}</span>
+              </div>
             </div>
-        </div>`;
+          </div>
+          <div class="mission-hero__org">
+            <span class="mission-hero__org-label">Organization</span>
+            <div class="mission-hero__org-value">${orgHtml || "—"}</div>
+          </div>
+          <div class="mission-hero-description">
+            <span class="org-identity-label">About</span>
+            ${aboutHtml}
+          </div>
+        </div>
+      </div>`;
 }
 
 function formatDocumentSize(bytes) {
@@ -516,6 +970,9 @@ async function loadMissionSnap() {
 function renderMission(mission, orgDisplayName) {
     currentMissionData = mission || null;
     currentOrgDisplayName = orgDisplayName || "";
+    missionApplicantsCache = null;
+    missionApplicantsMissionKey = "";
+    missionApplicantsLoading = false;
     const statusLabel = resolveMissionDisplayStatus(mission);
     const statusKey = statusLabel.toLowerCase();
     const canEdit = canAdminEditMission(mission);
@@ -552,166 +1009,221 @@ function renderMission(mission, orgDisplayName) {
         return url && (/^https?:\/\//i.test(url) || url.startsWith("data:"));
     });
 
-    const missionRows = [
-        missionHeroCardHtml(mission),
-        detailRow(
-            "fa-flag",
-            "Mission Name",
-            missionEditing
-                ? editControl("missionName", mission.missionName || mission.name || "")
-                : showText(mission.missionName || mission.name)
-        ),
-        detailRow("fa-building", "Organization", orgHtml),
-        detailRow(
-            "fa-tag",
-            "Type",
-            missionEditing
-                ? editSelect(
-                      "type",
-                      mission.type || "",
-                      missionTypeOptions(mission.type || ""),
-                      { placeholder: "Select mission type" }
-                  )
-                : showText(mission.type || "General")
-        ),
-        detailRow(
-            "fa-info-circle",
-            "Status",
-            `<span class="org-status-badge ${escapeHtml(statusKey)}">${escapeHtml(statusLabel)}</span>`
-        ),
-        detailRow(
-            "fa-star",
-            "Points",
-            points ? escapeHtml(String(points)) : "—"
-        ),
-        detailRow("fa-hourglass-half", "Duration", escapeHtml(formatDurationLabel(mission))),
-        detailRow(
-            "fa-calendar",
-            "Start date",
-            missionEditing
-                ? editControl("date", toDateInputValue(mission.date), { type: "date" })
-                : formatMissionDateLabel(mission.date)
-        ),
-        detailRow(
-            "fa-calendar-check",
-            "End date",
-            missionEditing
-                ? editControl("endDate", toDateInputValue(mission.endDate || mission.date), {
-                      type: "date",
-                  })
-                : formatMissionDateLabel(mission.endDate || mission.date)
-        ),
-        detailRow(
-            "fa-clock",
-            "Time",
-            missionEditing
-                ? `<div style="display:grid;gap:0.5rem;grid-template-columns:1fr 1fr">
-                    ${editControl("startTime", toTimeInputValue(startTimeRaw), { type: "time" })}
-                    ${editControl("endTime", toTimeInputValue(endTimeRaw), { type: "time" })}
-                   </div>
-                   <span class="org-edit-hint">Start time · End time</span>`
-                : timeRange
-        ),
-        detailRow(
-            "fa-map-marker-alt",
-            "Location",
-            missionEditing
-                ? editControl("location", mission.location || "")
-                : showText(mission.location),
-            { fullWidth: true }
-        ),
-        detailRow(
-            "fa-circle-notch",
-            "Coverage radius",
-            missionEditing
-                ? `${editControl(
-                      "coverageRadiusMeters",
-                      Number.isFinite(coverageMeters) && coverageMeters > 0
-                          ? String(Math.round(coverageMeters))
-                          : "200",
-                      { type: "number" }
-                  )}<span class="org-edit-hint">Meters (50–3000)</span>`
-                : coverageLabel
-        ),
-        detailRow("fa-paper-plane", "Submitted", formatSubmittedAt(mission)),
-    ]
-        .filter(Boolean)
-        .join("");
+    const startDateHtml = missionEditing
+        ? editControl("date", toDateInputValue(mission.date), { type: "date" })
+        : formatMissionDateLabel(mission.date);
+    const endDateHtml = missionEditing
+        ? editControl("endDate", toDateInputValue(mission.endDate || mission.date), {
+              type: "date",
+          })
+        : formatMissionDateLabel(mission.endDate || mission.date);
 
-    const volunteersRows = [
-        detailRow(
-            "fa-users",
-            "Volunteers needed",
-            missionEditing
-                ? editControl("volunteers", mission.volunteers ?? "", { type: "number" })
-                : showText(mission.volunteers)
-        ),
-        detailRow(
-            "fa-user-check",
-            "Auto-accept volunteers",
-            missionEditing
-                ? editCheckbox(
-                      "autoAcceptVolunteers",
-                      mission.autoAcceptVolunteers === true,
-                      "Automatically accept volunteer applications"
-                  )
-                : mission.autoAcceptVolunteers
-                  ? "Yes"
-                  : "No"
-        ),
-        detailRow(
-            "fa-star",
-            "Points per volunteer",
-            points ? escapeHtml(String(points)) : "—"
-        ),
-    ].join("");
+    const scheduleCard = missionInfoCard(
+        "Schedule",
+        [
+            `<div class="mission-date-row">
+              <div class="mission-info-row">
+                <span class="mission-info-row__label">Start date</span>
+                <div class="mission-info-row__value">${startDateHtml}</div>
+              </div>
+              <div class="mission-info-row">
+                <span class="mission-info-row__label">End date</span>
+                <div class="mission-info-row__value">${endDateHtml}</div>
+              </div>
+            </div>`,
+            missionInfoRow(
+                "Time",
+                missionEditing
+                    ? `<div class="mission-time-edit">
+                        ${editControl("startTime", toTimeInputValue(startTimeRaw), {
+                            type: "time",
+                        })}
+                        ${editControl("endTime", toTimeInputValue(endTimeRaw), {
+                            type: "time",
+                        })}
+                       </div>
+                       <span class="org-edit-hint">Start time · End time</span>`
+                    : timeRange || "—"
+            ),
+            missionInfoRow("Duration", escapeHtml(formatDurationLabel(mission))),
+        ].join("")
+    );
 
-    const documentsRows = docs.length
-        ? detailRow(
-              "fa-folder-open",
-              "Files:",
-              `<div class="mission-docs">${docs
-                  .map((docItem, index) => {
-                      const name =
-                          String(docItem.name || "document").trim() || "document";
-                      const format = String(docItem.format || "").toUpperCase();
-                      const sizeLabel = formatDocumentSize(docItem.size);
-                      const meta = [format, sizeLabel].filter(Boolean).join(" · ");
-                      const sourceUrl = preferredDocumentViewUrl(
-                          String(docItem.url || "")
-                      );
-                      const href = buildDocumentViewHref(sourceUrl, name);
-                      return `
-                        <span class="org-doc-meta">
-                          <button type="button" class="mission-doc-link org-doc-view" data-doc-url="${escapeHtml(sourceUrl)}" data-doc-name="${escapeHtml(name)}" data-doc-href="${escapeHtml(href)}" data-doc-index="${index}">${escapeHtml(name)}</button>
-                          ${meta ? `<span class="org-doc-meta__sub">${escapeHtml(meta)}</span>` : ""}
-                        </span>`;
-                  })
-                  .join("")}</div>`,
-              { fullWidth: true }
-          )
-        : detailRow("fa-folder-open", "Files", "—", { fullWidth: true });
+    const locationCard = missionInfoCard(
+        "Location",
+        [
+            missionInfoRow(
+                "Address",
+                missionEditing
+                    ? editControl("location", mission.location || "")
+                    : showText(mission.location)
+            ),
+            missionInfoRow(
+                "Coverage radius",
+                missionEditing
+                    ? `${editControl(
+                          "coverageRadiusMeters",
+                          Number.isFinite(coverageMeters) && coverageMeters > 0
+                              ? String(Math.round(coverageMeters))
+                              : "200",
+                          { type: "number" }
+                      )}<span class="org-edit-hint">Meters (50–3000)</span>`
+                    : coverageLabel
+            ),
+        ].join("")
+    );
 
-    const donationRows = hasDonations
-        ? [
-              detailRow("fa-hand-holding-dollar", "Donations:", "Enabled"),
-              detailRow("fa-wallet", "Method:", showText(donation.method)),
-              detailRow("fa-user", "Account name:", showText(donation.accountName)),
-              detailRow("fa-phone", "Account number:", showText(donation.gcashNumber)),
-              donation.note
-                  ? detailRow("fa-comment", "Donation note:", showText(donation.note))
-                  : "",
-          ]
-              .filter(Boolean)
-              .join("")
+    const rewardsCard = missionInfoCard(
+        "Points & submission",
+        [
+            missionInfoRow("Points", points ? escapeHtml(String(points)) : "—"),
+            missionInfoRow(
+                "Volunteers needed",
+                missionEditing
+                    ? editControl("volunteers", mission.volunteers ?? "", {
+                          type: "number",
+                      })
+                    : showText(mission.volunteers)
+            ),
+            missionInfoRow("Submitted", formatSubmittedAt(mission)),
+        ].join("")
+    );
+
+    const missionPanelHtml = `
+      <div class="mission-detail-layout">
+        ${missionHeroCardHtml(mission, { statusKey, statusLabel, orgHtml })}
+        <div class="mission-overview-grid">
+          ${scheduleCard}
+          ${locationCard}
+          ${rewardsCard}
+        </div>
+      </div>`;
+
+    const volunteersPanelHtml = `
+      <div class="mission-detail-layout">
+        <div class="mission-volunteers-layout">
+          ${missionInfoCard(
+              "Volunteer settings",
+              [
+                  missionInfoRow(
+                      "Auto-accept volunteers",
+                      missionEditing
+                          ? editCheckbox(
+                                "autoAcceptVolunteers",
+                                mission.autoAcceptVolunteers === true,
+                                "Automatically accept volunteer applications"
+                            )
+                          : mission.autoAcceptVolunteers
+                            ? "Yes"
+                            : "No"
+                  ),
+                  missionInfoRow(
+                      "Points per volunteer",
+                      points ? escapeHtml(String(points)) : "—"
+                  ),
+              ].join("")
+          )}
+          <section class="mission-info-card mission-info-card--applicants">
+            <div class="mission-applicants-head">
+              <h3 class="mission-info-card__title">Applicants</h3>
+              <p class="mission-applicants-sub">Volunteers who applied to this mission</p>
+            </div>
+            <div id="missionApplicantsHost">
+              <p class="mission-empty-note">Open this tab to load applicants…</p>
+            </div>
+          </section>
+        </div>
+      </div>`;
+
+    const documentsPanelHtml = `
+      <div class="mission-detail-layout">
+        <section class="mission-info-card">
+          <h3 class="mission-info-card__title">Uploaded files</h3>
+          ${
+              docs.length
+                  ? `<div class="mission-docs-grid">${docs
+                        .map((docItem, index) => {
+                            const name =
+                                String(docItem.name || "document").trim() ||
+                                "document";
+                            const format = String(docItem.format || "").toUpperCase();
+                            const sizeLabel = formatDocumentSize(docItem.size);
+                            const meta = [format, sizeLabel]
+                                .filter(Boolean)
+                                .join(" · ");
+                            const sourceUrl = preferredDocumentViewUrl(
+                                String(docItem.url || "")
+                            );
+                            const href = buildDocumentViewHref(sourceUrl, name);
+                            return `
+                          <button type="button" class="mission-doc-card mission-doc-link org-doc-view" data-doc-url="${escapeHtml(
+                              sourceUrl
+                          )}" data-doc-name="${escapeHtml(name)}" data-doc-href="${escapeHtml(
+                                href
+                            )}" data-doc-index="${index}">
+                            <span class="mission-doc-card__icon" aria-hidden="true"><i class="fas fa-file-alt"></i></span>
+                            <span class="mission-doc-card__copy">
+                              <strong>${escapeHtml(name)}</strong>
+                              ${
+                                  meta
+                                      ? `<span class="mission-doc-card__meta">${escapeHtml(
+                                            meta
+                                        )}</span>`
+                                      : ""
+                              }
+                            </span>
+                            <span class="mission-doc-card__action">View</span>
+                          </button>`;
+                        })
+                        .join("")}</div>`
+                  : `<p class="mission-empty-note">No documents uploaded for this mission.</p>`
+          }
+        </section>
+      </div>`;
+
+    const donationPanelHtml = hasDonations
+        ? `
+      <div class="mission-detail-layout mission-detail-layout--narrow">
+        ${missionInfoCard(
+            "Donation details",
+            [
+                missionInfoRow("Status", "Enabled"),
+                missionInfoRow("Method", showText(donation.method)),
+                missionInfoRow("Account name", showText(donation.accountName)),
+                missionInfoRow("Account number", showText(donation.gcashNumber)),
+                donation.note
+                    ? missionInfoRow("Donation note", showText(donation.note))
+                    : "",
+            ]
+                .filter(Boolean)
+                .join("")
+        )}
+      </div>`
         : "";
 
-    const reviewRows = hasReview
-        ? detailRow(
-              "fa-comment-dots",
-              "Rejection reason:",
-              showText(mission.rejectionReason || "No reason provided")
-          )
+    const reviewReason = String(mission.rejectionReason || "").trim();
+    const reviewPanelHtml = hasReview
+        ? `
+      <div class="mission-detail-layout">
+        <div class="mission-review">
+          <div class="mission-review__banner">
+            <div class="mission-review__banner-icon" aria-hidden="true"><i class="fas fa-times-circle"></i></div>
+            <div class="mission-review__banner-copy">
+              <h3 class="mission-review__title">Mission rejected</h3>
+              <p class="mission-review__summary">This mission was not approved and cannot go live until reviewed again.</p>
+            </div>
+            <span class="org-status-badge rejected">Rejected</span>
+          </div>
+          <article class="mission-info-card">
+            <h3 class="mission-info-card__title">Rejection reason</h3>
+            <p class="mission-review__reason">${
+                reviewReason
+                    ? escapeHtml(reviewReason)
+                    : "No reason provided."
+            }</p>
+          </article>
+        </div>
+      </div>`
         : "";
 
     const tabsHtml = `
@@ -733,25 +1245,25 @@ function renderMission(mission, orgDisplayName) {
 
     const panelsHtml = `
         <section class="org-detail-panel" data-org-panel="mission" role="tabpanel">
-            ${fieldsPanel("Mission", missionRows)}
+            ${missionPanelHtml}
         </section>
         <section class="org-detail-panel" data-org-panel="volunteers" role="tabpanel" hidden>
-            ${fieldsPanel("Volunteers", volunteersRows)}
+            ${volunteersPanelHtml}
         </section>
         <section class="org-detail-panel" data-org-panel="documents" role="tabpanel" hidden>
-            ${fieldsPanel("Documents", documentsRows)}
+            ${documentsPanelHtml}
         </section>
         ${
             hasDonations
                 ? `<section class="org-detail-panel" data-org-panel="donations" role="tabpanel" hidden>
-                    ${fieldsPanel("Donations", donationRows)}
+                    ${donationPanelHtml}
                    </section>`
                 : ""
         }
         ${
             hasReview
                 ? `<section class="org-detail-panel" data-org-panel="review" role="tabpanel" hidden>
-                    ${fieldsPanel("Review", reviewRows)}
+                    ${reviewPanelHtml}
                    </section>`
                 : ""
         }`;
@@ -769,6 +1281,13 @@ function renderMission(mission, orgDisplayName) {
     }
     if (status) status.hidden = true;
     if (footer) footer.hidden = false;
+    setAdminLastUpdated(
+        document.getElementById("missionPageUpdated"),
+        mission?.updatedAt,
+        mission?.approvedAt,
+        mission?.createdAt,
+        mission?.submittedAt
+    );
 
     if (actions) {
         if (missionEditing && canEdit) {
@@ -798,7 +1317,9 @@ async function loadMission({ force = false } = {}) {
     if (!force) {
         const cached = readAdminCache(missionAdminDetailKey())?.payload;
         const saved = cached?.record;
-        if (saved?.mission && detailBodyReady("missionPageBody")) {
+        const bodyHtml = document.getElementById("missionPageBody")?.innerHTML || "";
+        const hasNewLayout = bodyHtml.includes("mission-detail-layout");
+        if (saved?.mission && detailBodyReady("missionPageBody") && hasNewLayout) {
             currentMissionData = saved.mission;
             currentOrgDisplayName = saved.orgDisplayName || "";
             bindMissionPage();

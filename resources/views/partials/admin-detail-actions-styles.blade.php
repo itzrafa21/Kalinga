@@ -14,6 +14,17 @@
   body.admin-app .org-page__footer[hidden] {
     display: none !important;
   }
+  body.admin-app .org-page__updated {
+    margin: 0;
+    margin-right: auto;
+    font-size: 13px;
+    font-weight: 500;
+    color: #64748b;
+    line-height: 1.4;
+  }
+  body.admin-app .org-page__updated[hidden] {
+    display: none !important;
+  }
   body.admin-app .org-page__actions {
     display: flex;
     flex-wrap: wrap;
