@@ -1202,63 +1202,15 @@ async function loadVolunteer() {
 
   clearLegacyVolunteerDetailCache();
 
-  const cached = readAdminCache(volunteerDetailKey())?.payload;
-  const savedView = cached?.record?.view;
+  // Hide any hydrated cache markup so missions/hours don't flash stale then update.
   const bodyEl = document.getElementById("volunteerPageBody");
-  const hydratedHtml = bodyEl?.innerHTML || "";
-  const hydratedOk =
-    detailBodyReady("volunteerPageBody") && activityTableSchemaOk(hydratedHtml);
-
-  if (savedView && hydratedOk) {
-    currentVolunteerRaw = cached.record.raw || null;
-    volunteerGlobal = cached.record.global || null;
-    lastPaintedVolunteer = savedView;
-    if (bodyEl) wireVolunteerActivityFilters(bodyEl);
-    const status = document.getElementById("volunteerPageStatus");
-    const footer = document.getElementById("volunteerPageFooter");
-    const actionsHost = document.getElementById("volunteerPageActions");
-    if (status) status.hidden = true;
-    if (actionsHost && cached?.footerHtml) {
-      actionsHost.innerHTML = cached.footerHtml;
-    }
-    if (footer) footer.hidden = false;
-    setAdminLastUpdated(
-      document.getElementById("volunteerPageUpdated"),
-      savedView?.updatedAt,
-      savedView?.createdAt,
-      savedView?.registeredAt,
-      savedView?.joinedAt
-    );
-    bindVolunteerActions(savedView);
-    void loadPlatformConfig().then(() => {
-      if (volunteerEditing || !currentVolunteerRaw) return;
-      const refreshed = buildVolunteerFromDoc(
-        volunteerId,
-        currentVolunteerRaw,
-        volunteerGlobal
-      );
-      paintVolunteer(refreshed);
-    });
-    void loadVolunteerActivity(volunteerId);
-    return;
-  }
-  if (savedView) {
-    currentVolunteerRaw = cached.record.raw || null;
-    volunteerGlobal = cached.record.global || null;
-    paintVolunteer(savedView);
-    void loadPlatformConfig().then(() => {
-      if (volunteerEditing || !currentVolunteerRaw) return;
-      paintVolunteer(
-        buildVolunteerFromDoc(volunteerId, currentVolunteerRaw, volunteerGlobal)
-      );
-    });
-    void loadVolunteerActivity(volunteerId);
-    return;
-  }
-
+  if (bodyEl) bodyEl.hidden = true;
   setStatus("Loading volunteer…");
 
   try {
+    const cachedGlobal =
+      readAdminCache(volunteerDetailKey())?.payload?.record?.global || null;
+
     const [, snap] = await Promise.all([
       loadPlatformConfig(),
       getDoc(doc(db, "users", volunteerId)),
@@ -1270,28 +1222,19 @@ async function loadVolunteer() {
 
     const data = snap.data() || {};
     currentVolunteerRaw = data;
-    // Paint immediately from the user profile so the page is usable.
-    let volunteer = buildVolunteerFromDoc(volunteerId, data);
-    paintVolunteer(volunteer);
-    void loadVolunteerActivity(volunteerId);
 
-    // Refine activity totals / badges in the background (user-scoped reads only).
+    let global = null;
     try {
-      const global = await computeGlobalVolunteerStats(volunteerId);
-      volunteerGlobal = global;
-      const refined = buildVolunteerFromDoc(volunteerId, currentVolunteerRaw || data, global);
-      if (
-        !volunteerEditing &&
-        (refined.missionsJoined !== volunteer.missionsJoined ||
-          refined.hoursVolunteered !== volunteer.hoursVolunteered ||
-          refined.badgeCount !== volunteer.badgeCount ||
-          refined.level !== volunteer.level)
-      ) {
-        paintVolunteer(refined);
-      }
+      global = await computeGlobalVolunteerStats(volunteerId);
     } catch (statsErr) {
-      console.warn("[WARN] volunteer stats refine:", statsErr);
+      console.warn("[WARN] volunteer stats:", statsErr);
+      global = cachedGlobal;
     }
+    volunteerGlobal = global;
+
+    // Single paint with final missions/hours (profile + computed stats).
+    paintVolunteer(buildVolunteerFromDoc(volunteerId, data, global));
+    void loadVolunteerActivity(volunteerId);
   } catch (error) {
     console.error("[ERROR] loadVolunteer:", error);
     setStatus("Could not load volunteer details.", true);

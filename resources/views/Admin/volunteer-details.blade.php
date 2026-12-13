@@ -656,13 +656,17 @@
       </section>
       <script>
         (function () {
+          // Do not hydrate cached body HTML here — missions/hours must paint once
+          // after computeGlobalVolunteerStats to avoid flashing a stale count.
           var id = document.body.getAttribute("data-volunteer-id") || "";
           if (!id) return;
-          var key = "kalinga-admin:volunteer-detail-v4:" + id;
           var legacyKeys = [
             "kalinga-admin:volunteer-detail:" + id,
             "kalinga-admin:volunteer-detail-v2:" + id,
             "kalinga-admin:volunteer-detail-v3:" + id,
+            "kalinga-admin:volunteer-detail-v4:" + id,
+            "kalinga-admin:volunteer-detail-v5:" + id,
+            "kalinga-admin:volunteer-detail-v6:" + id,
           ];
           try {
             legacyKeys.forEach(function (legacyKey) {
@@ -670,45 +674,6 @@
               sessionStorage.removeItem(legacyKey);
             });
           } catch (e) {}
-          var raw = null;
-          try { raw = localStorage.getItem(key); } catch (e) {}
-          if (!raw) {
-            try { raw = sessionStorage.getItem(key); } catch (e) {}
-          }
-          if (!raw) return;
-          var payload = null;
-          try {
-            var entry = JSON.parse(raw);
-            payload = entry && entry.payload ? entry.payload : null;
-          } catch (e) {}
-          var html = payload && typeof payload.bodyHtml === "string" ? payload.bodyHtml : "";
-          if (!html.trim() || html.toLowerCase().indexOf("loading volunteer") !== -1) return;
-          // Drop stale markup (old layout without hero icons / split overview).
-          if (
-            html.toLowerCase().indexOf("vol-hero-icons") === -1 ||
-            html.toLowerCase().indexOf("vol-profile-card") === -1 ||
-            html.toLowerCase().indexOf("vol-section-title") !== -1 ||
-            html.toLowerCase().indexOf(">type<") !== -1 ||
-            html.toLowerCase().indexOf(">amount<") !== -1 ||
-            html.toLowerCase().indexOf(">organization<") === -1 ||
-            html.toLowerCase().indexOf(">title<") === -1 ||
-            !/<\s*th[^>]*>\s*points\s*<\s*\/\s*th>/i.test(html)
-          ) {
-            return;
-          }
-          var body = document.getElementById("volunteerPageBody");
-          var status = document.getElementById("volunteerPageStatus");
-          var footer = document.getElementById("volunteerPageFooter");
-          var actions = document.getElementById("volunteerPageActions");
-          if (body) {
-            body.innerHTML = html;
-            body.hidden = false;
-          }
-          if (actions && typeof payload.footerHtml === "string" && payload.footerHtml.trim()) {
-            actions.innerHTML = payload.footerHtml;
-          }
-          if (footer) footer.hidden = false;
-          if (status) status.hidden = true;
         })();
       </script>
     </div>
