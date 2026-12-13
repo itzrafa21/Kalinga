@@ -10,17 +10,22 @@
   @include('partials.admin-topbar-styles')
   <style>
     :root {
-      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      --color-text-primary: #111827;
+      --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      --color-text-primary: #0f172a;
+      --color-text-secondary: #334155;
       --color-border: #e5e7eb;
-      --color-muted: #6b7280;
-      --color-accent: #16a34a;
-      --color-accent-soft: #f0fdf4;
+      --color-muted: #64748b;
+      --color-accent: #166534;
+      --color-accent-hover: #14532d;
+      --color-accent-soft: #dcfce7;
+      --color-accent-border: #86efac;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: var(--font-sans);
       font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
       background: #f8faf9;
       color: var(--color-text-primary);
       height: 100vh;
@@ -55,36 +60,39 @@
       color: #ef4444; cursor: pointer; background: none; border: none; font-family: inherit;
     }
     .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: #fff; }
-    .tbadge {
-      font-size: 11px; color: #15803d; background: var(--color-accent-soft);
-      padding: 3px 10px; border-radius: 20px; border: 1px solid #bbf7d0;
+    #configSaveToast {
+      font-size: 12px; font-weight: 600; color: var(--color-accent); padding: 5px 10px;
+      background: var(--color-accent-soft); border-radius: 6px;
+      border: 1px solid var(--color-accent-border);
+      display: inline-flex; align-items: center; gap: 4px;
     }
-    .btn-save-all {
-      display: inline-flex; align-items: center; gap: 5px;
-      padding: 7px 14px; border-radius: 8px; font-size: 12px; font-weight: 600;
-      border: none; background: var(--color-accent); color: #fff; cursor: pointer;
-    }
-    .btn-save-all:hover { background: #15803d; }
-    #configSaveToast { font-size: 11px; color: #15803d; padding: 4px 8px; background: var(--color-accent-soft); border-radius: 6px; }
 
     .content {
       flex: 1; overflow: hidden; display: flex; flex-direction: column;
-      padding: 16px 20px 20px; background: #f8faf9;
+      padding: 16px 20px 20px; background: #f5f6f8;
+    }
+    .content-toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 14px; flex-shrink: 0; flex-wrap: wrap;
     }
     .main-tabs {
-      display: flex; gap: 6px; margin-bottom: 14px; flex-shrink: 0;
+      display: flex; gap: 6px; flex-wrap: wrap;
+    }
+    .content-toolbar-actions {
+      display: flex; align-items: center; gap: 8px; margin-left: auto;
     }
     .main-tab {
       display: inline-flex; align-items: center; gap: 7px;
-      padding: 9px 16px; font-size: 13px; color: var(--color-muted);
+      padding: 9px 16px; font-size: 13px; font-weight: 600;
+      color: var(--color-muted);
       background: #fff; border: 1px solid var(--color-border); border-radius: 8px;
       cursor: pointer; font-family: inherit; transition: all 0.15s;
     }
     .main-tab i { font-size: 16px; }
-    .main-tab:hover { color: #374151; border-color: #d1d5db; }
+    .main-tab:hover { color: var(--color-text-secondary); border-color: #d1d5db; }
     .main-tab.active {
-      color: var(--color-accent); border-color: #86efac;
-      background: var(--color-accent-soft); font-weight: 500;
+      color: var(--color-accent); border-color: var(--color-accent-border);
+      background: var(--color-accent-soft); font-weight: 700;
     }
     .tab-panel { display: none; flex: 1; min-height: 0; }
     .tab-panel.active { display: flex; flex-direction: column; }
@@ -113,56 +121,65 @@
       flex-shrink: 0;
     }
     .section-title {
-      font-size: 13px; font-weight: 600; color: #111;
+      font-size: 15px; font-weight: 700; color: var(--color-text-primary);
+      letter-spacing: -0.01em;
       display: flex; align-items: center; gap: 8px;
     }
-    .section-title i { font-size: 16px; color: var(--color-accent); }
-    .section-desc { font-size: 11px; color: var(--color-muted); margin-top: 2px; font-weight: 400; }
+    .section-title i { font-size: 17px; color: var(--color-accent); }
+    .section-desc {
+      font-size: 12px; color: var(--color-muted); margin-top: 3px;
+      font-weight: 500; line-height: 1.35;
+    }
     .section-body { padding: 12px 14px 14px; overflow-y: auto; flex: 1; }
 
     .cfg-row, .mult-row, .level-row, .badge-row {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 10px 12px; border: 1px solid #f3f4f6; border-radius: 8px;
+      padding: 11px 12px; border: 1px solid #f3f4f6; border-radius: 8px;
       margin-bottom: 6px; background: #fafafa;
     }
     .cfg-row:hover, .level-row:hover, .badge-row:hover { background: #f5f5f5; }
-    .cfg-label, .mult-label, .level-name, .badge-name { font-size: 13px; font-weight: 500; }
-    .cfg-sub, .mult-sub, .level-sub, .badge-desc { font-size: 11px; color: var(--color-muted); margin-top: 2px; }
+    .cfg-label, .mult-label, .level-name, .badge-name {
+      font-size: 13.5px; font-weight: 600; color: var(--color-text-primary);
+      letter-spacing: -0.01em;
+    }
+    .cfg-sub, .mult-sub, .level-sub, .badge-desc {
+      font-size: 12px; color: var(--color-muted); margin-top: 2px;
+      font-weight: 400; line-height: 1.35;
+    }
     .cfg-right, .mult-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
     .pts-in, .range-in {
       width: 56px; height: 28px; padding: 0 6px;
       border: 1px solid var(--color-border); border-radius: 6px;
-      font-size: 12px; text-align: center; outline: none;
+      font-size: 13px; font-weight: 600; font-family: inherit;
+      color: var(--color-text-secondary); text-align: center; outline: none;
     }
     .pts-in:focus, .range-in:focus { border-color: var(--color-accent); }
-    .pts-unit, .range-sep { font-size: 11px; color: var(--color-muted); }
+    .pts-unit, .range-sep {
+      font-size: 12px; font-weight: 600; color: var(--color-muted);
+    }
 
     .btn {
       display: inline-flex; align-items: center; gap: 4px;
-      padding: 5px 10px; border-radius: 6px; font-size: 12px;
-      cursor: pointer; border: 1px solid var(--color-border); background: #fff; color: #444;
+      padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600;
+      cursor: pointer; border: 1px solid var(--color-border); background: #fff;
+      color: var(--color-text-secondary); font-family: inherit;
     }
     .btn:hover { background: #f9fafb; }
-    .btn-g { background: var(--color-accent); color: #fff; border-color: var(--color-accent); }
-    .btn-g:hover { background: #15803d; }
-    .btn-r { color: #ef4444; border-color: #fecaca; }
+    .btn-g { background: var(--color-accent); color: #fff; border-color: var(--color-accent); font-weight: 700; }
+    .btn-g:hover { background: var(--color-accent-hover); border-color: var(--color-accent-hover); }
+    .btn-r { color: #dc2626; border-color: #fecaca; }
     .btn-r:hover { background: #fef2f2; }
-    .btn-sm { padding: 4px 8px; font-size: 11px; }
+    .btn-sm { padding: 4px 8px; font-size: 12px; }
 
-    .btn-edit { color: #2563eb; border-color: #bfdbfe; }
+    .btn-edit { color: #1d4ed8; border-color: #bfdbfe; }
     .btn-edit:hover { background: #eff6ff; }
-    .type-desc-in {
-      width: 100%; max-width: 220px; height: 28px; padding: 0 8px;
+    .type-pts-in { display: none; }
+    .type-pts-display {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 36px; height: 28px; padding: 0 8px;
       border: 1px solid var(--color-border); border-radius: 6px;
-      font-size: 12px; outline: none; margin-top: 2px;
-    }
-    .type-desc-in:focus { border-color: var(--color-accent); }
-    .cfg-row.is-editing .type-pts-in { display: inline-block; }
-    .cfg-row:not(.is-editing) .type-pts-in { display: none; }
-    .cfg-row.is-editing .type-pts-display { display: none; }
-    .cfg-row:not(.is-editing) .type-pts-display {
-      font-size: 12px; font-weight: 600; color: #334155; min-width: 20px; text-align: center;
+      background: #fff; font-size: 13px; font-weight: 700; color: var(--color-text-secondary);
     }
 
     .toggle {
@@ -177,15 +194,16 @@
     .toggle.on::after { left: 18px; }
 
     .badge-pill {
-      font-size: 10px; font-weight: 500; padding: 3px 8px; border-radius: 20px;
+      font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 20px;
+      letter-spacing: 0.02em;
     }
     .bp-blue { background: #eff6ff; color: #1d4ed8; }
-    .bp-green { background: var(--color-accent-soft); color: #15803d; }
-    .bp-gray { background: #f3f4f6; color: #6b7280; }
+    .bp-green { background: var(--color-accent-soft); color: var(--color-accent); }
+    .bp-gray { background: #f3f4f6; color: #64748b; }
 
     .block-label {
-      font-size: 10px; font-weight: 600; color: var(--color-muted);
-      text-transform: uppercase; letter-spacing: 0.05em;
+      font-size: 11px; font-weight: 700; color: #475569;
+      text-transform: uppercase; letter-spacing: 0.06em;
       margin: 12px 0 8px;
     }
     .block-label:first-child { margin-top: 0; }
@@ -196,22 +214,33 @@
     .block-head .block-label { margin: 0; }
 
     .calc-box {
-      margin-top: 12px; padding: 12px; background: var(--color-accent-soft);
-      border: 1px solid #bbf7d0; border-radius: 8px;
+      margin-top: 12px; padding: 14px; background: var(--color-accent-soft);
+      border: 1px solid var(--color-accent-border); border-radius: 8px;
     }
-    .calc-box label { font-size: 11px; color: #15803d; display: block; margin-bottom: 8px; }
-    .calc-row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .calc-box label {
+      font-size: 12px; font-weight: 700; color: var(--color-accent);
+      display: block; margin-bottom: 10px; letter-spacing: 0.01em;
+    }
+    .calc-row { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
     .calc-select {
-      flex: 1; min-width: 120px; height: 30px; font-size: 12px;
+      flex: 1; min-width: 120px; height: 32px; font-size: 13px; font-weight: 500;
+      font-family: inherit; color: var(--color-text-secondary);
       border: 1px solid var(--color-border); border-radius: 6px; padding: 0 8px;
+      background: #fff;
     }
     .calc-result-row {
-      display: flex; align-items: center; justify-content: space-between;
+      display: flex; align-items: baseline; justify-content: flex-end; gap: 8px;
     }
-    .calc-result-row span:last-child { font-size: 18px; font-weight: 600; color: #15803d; }
+    .calc-result-row #calc-result {
+      font-size: 22px; font-weight: 800; color: var(--color-accent);
+      letter-spacing: -0.02em; line-height: 1;
+    }
+    .calc-result-row .calc-earned-label {
+      font-size: 13px; font-weight: 600; color: var(--color-muted);
+    }
 
     .info-hint {
-      font-size: 11px; color: var(--color-muted); line-height: 1.45;
+      font-size: 12px; font-weight: 500; color: var(--color-muted); line-height: 1.5;
       margin-top: 10px; padding-top: 10px; border-top: 1px solid #f3f4f6;
     }
     .info-hint i { color: var(--color-accent); margin-right: 4px; }
@@ -235,9 +264,12 @@
     }
     .badge-info { flex: 1; margin-left: 8px; min-width: 0; }
     .preview-chip {
-      font-size: 10px; font-weight: 500; padding: 3px 8px; border-radius: 20px; border: 1px solid;
+      font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 20px; border: 1px solid;
     }
-    .saved-flash { color: var(--color-accent); font-size: 11px; display: none; align-items: center; gap: 4px; }
+    .saved-flash {
+      color: var(--color-accent); font-size: 12px; font-weight: 600;
+      display: none; align-items: center; gap: 4px;
+    }
 
     .level-modal-overlay {
       position: fixed; inset: 0; background: rgba(15, 36, 25, 0.55);
@@ -257,7 +289,8 @@
       margin-bottom: 0.15rem; flex-shrink: 0;
     }
     .level-modal h2 {
-      margin: 0; font-size: 1.15rem; color: #111827; font-weight: 700;
+      margin: 0; font-size: 1.2rem; color: var(--color-text-primary);
+      font-weight: 700; letter-spacing: -0.02em;
     }
     .level-modal__close {
       width: 32px; height: 32px; border: none; border-radius: 50%;
@@ -267,7 +300,8 @@
     }
     .level-modal__close:hover { background: #e5e7eb; color: #111827; }
     .level-modal__sub {
-      margin: 0.2rem 0 1rem; font-size: 0.85rem; color: #6b7280; line-height: 1.4;
+      margin: 0.2rem 0 1rem; font-size: 0.875rem; font-weight: 500;
+      color: var(--color-muted); line-height: 1.45;
       flex-shrink: 0;
     }
     #addLevelForm {
@@ -286,7 +320,8 @@
     .level-modal-field { display: block; margin-bottom: 0.9rem; }
     .level-modal-field > span,
     .level-modal-field > .level-modal-label {
-      display: block; font-size: 0.8rem; font-weight: 650; color: #374151; margin-bottom: 0.35rem;
+      display: block; font-size: 0.8125rem; font-weight: 700;
+      color: var(--color-text-secondary); margin-bottom: 0.35rem;
     }
     .level-modal-field .req { color: #dc2626; }
     .level-modal-field input[type="text"],
@@ -309,13 +344,13 @@
     .level-modal-field select:focus,
     .level-modal-field textarea:focus {
       outline: none; border-color: var(--color-accent);
-      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.15);
+      box-shadow: 0 0 0 3px rgba(22, 101, 52, 0.15);
     }
     .level-modal-hint {
       display: flex; align-items: flex-start; gap: 0.45rem;
       margin: -0.35rem 0 0.9rem; padding: 0.65rem 0.75rem;
-      border-radius: 10px; background: #f3f4f6; color: #4b5563;
-      font-size: 0.8rem; line-height: 1.4;
+      border-radius: 10px; background: #f3f4f6; color: #475569;
+      font-size: 0.8125rem; font-weight: 500; line-height: 1.45;
     }
     .level-modal-hint i { color: #6b7280; margin-top: 0.1rem; flex-shrink: 0; }
     .level-modal-range {
@@ -323,9 +358,9 @@
     }
     .level-modal-award {
       display: flex; align-items: center; gap: 0.45rem;
-      margin: 0 0 0.9rem; font-size: 0.88rem; font-weight: 650; color: #166534;
+      margin: 0 0 0.9rem; font-size: 0.88rem; font-weight: 700; color: var(--color-accent);
     }
-    .level-modal-award i { color: #16a34a; }
+    .level-modal-award i { color: var(--color-accent); }
     .level-modal-award.is-manual { color: #92400e; }
     .level-modal-award.is-manual i { color: #d97706; }
     .level-modal-panel[hidden] { display: none !important; }
@@ -339,7 +374,7 @@
     .recog-select__btn:hover { border-color: #9ca3af; }
     .recog-select__btn:focus {
       outline: none; border-color: var(--color-accent);
-      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.15);
+      box-shadow: 0 0 0 3px rgba(22, 101, 52, 0.15);
     }
     .recog-select__btn i { color: #6b7280; font-size: 1rem; flex-shrink: 0; }
     .recog-select__menu {
@@ -377,8 +412,8 @@
       border: 1px solid #e5e7eb;
     }
     .level-modal-image i { font-size: 1.5rem; color: #64748b; }
-    .level-modal-image strong { font-size: 0.88rem; font-weight: 650; }
-    .level-modal-image span { font-size: 0.75rem; color: #94a3b8; }
+    .level-modal-image strong { font-size: 0.88rem; font-weight: 700; }
+    .level-modal-image span { font-size: 0.75rem; font-weight: 500; color: #94a3b8; }
     .level-modal-error {
       margin: 0 0 0.75rem; font-size: 0.82rem; color: #b91c1c; min-height: 1rem;
     }
@@ -389,16 +424,16 @@
     }
     .level-modal-actions .btn-cancel-recognition {
       border: 1px solid #d1d5db; background: #fff; color: #374151;
-      border-radius: 10px; height: 40px; padding: 0 1rem; font: inherit; font-weight: 650;
+      border-radius: 10px; height: 40px; padding: 0 1rem; font: inherit; font-weight: 600;
       cursor: pointer;
     }
     .level-modal-actions .btn-cancel-recognition:hover { background: #f9fafb; }
     .level-modal-actions .btn-add-recognition {
-      border: none; background: #166534; color: #fff;
+      border: none; background: var(--color-accent); color: #fff;
       border-radius: 10px; height: 40px; padding: 0 1.1rem; font: inherit; font-weight: 700;
       cursor: pointer;
     }
-    .level-modal-actions .btn-add-recognition:hover { background: #14532d; }
+    .level-modal-actions .btn-add-recognition:hover { background: var(--color-accent-hover); }
     .level-modal-actions .btn-add-recognition:disabled { opacity: 0.65; cursor: not-allowed; }
   </style>
 </head>
@@ -433,17 +468,21 @@
   <div class="main">
     @include('partials.admin-topbar', [
       'pageTitle' => 'Rules & Rewards',
-      'topbarActions' => '<span id="configSaveToast" hidden><i class="ti ti-check"></i> Saved</span><span class="tbadge">Platform settings</span><button type="button" class="btn-save-all" id="configSaveAllBtn"><i class="ti ti-device-floppy" style="font-size:14px"></i> Save all</button>',
     ])
 
     <div class="content">
-      <div class="main-tabs" role="tablist">
-        <button type="button" class="main-tab active" onclick="switchTab('mission',this)">
-          <i class="ti ti-target" aria-hidden="true"></i> Mission Setup
-        </button>
-        <button type="button" class="main-tab" onclick="switchTab('recognition',this)">
-          <i class="ti ti-award" aria-hidden="true"></i> Recognition
-        </button>
+      <div class="content-toolbar">
+        <div class="main-tabs" role="tablist">
+          <button type="button" class="main-tab active" onclick="switchTab('mission',this)">
+            <i class="ti ti-target" aria-hidden="true"></i> Mission Setup
+          </button>
+          <button type="button" class="main-tab" onclick="switchTab('recognition',this)">
+            <i class="ti ti-award" aria-hidden="true"></i> Recognition
+          </button>
+        </div>
+        <div class="content-toolbar-actions">
+          <span id="configSaveToast" hidden><i class="ti ti-check" aria-hidden="true"></i> Saved</span>
+        </div>
       </div>
 
       <!-- Mission Setup: types | points & multipliers -->
@@ -523,15 +562,6 @@
                     <button type="button" class="btn btn-r btn-sm" data-remove-type="DisasterRelief"><i class="ti ti-trash" style="font-size:12px"></i></button>
                   </div>
                 </div>
-                <div id="add-type-form" style="display:none;">
-                  <div class="add-row">
-                    <input id="nt-name" placeholder="Type name" />
-                    <input id="nt-desc" placeholder="Description" />
-                    <input id="nt-pts" type="number" placeholder="Pts" style="width:72px;flex:none;" min="1" />
-                    <button type="button" class="btn btn-g btn-sm" onclick="addType()">Add</button>
-                    <button type="button" class="btn btn-sm" onclick="document.getElementById('add-type-form').style.display='none'">Cancel</button>
-                  </div>
-                </div>
               </div>
               <p class="info-hint"><i class="ti ti-info-circle"></i> Inactive types are hidden from new missions.</p>
             </div>
@@ -550,16 +580,16 @@
             <div class="section-body">
               <div class="block-label">Duration multipliers</div>
               <div class="mult-row">
-                <div><div class="mult-label">Short shift</div><div class="mult-sub">1 ? 3 hours</div></div>
-                <div class="mult-right"><span class="pts-unit">?</span><input type="number" class="pts-in mult-in" min="1" step="0.5" onchange="flashSaved()" aria-label="Short shift multiplier" /></div>
+                <div><div class="mult-label">Short shift</div><div class="mult-sub">1 – 3 hours</div></div>
+                <div class="mult-right"><span class="pts-unit">×</span><input type="number" class="pts-in mult-in" min="1" step="0.5" onchange="flashSaved()" aria-label="Short shift multiplier" /></div>
               </div>
               <div class="mult-row">
-                <div><div class="mult-label">Half day</div><div class="mult-sub">4 ? 6 hours</div></div>
-                <div class="mult-right"><span class="pts-unit">?</span><input type="number" class="pts-in mult-in" min="1" step="0.5" onchange="flashSaved()" aria-label="Half day multiplier" /></div>
+                <div><div class="mult-label">Half day</div><div class="mult-sub">4 – 6 hours</div></div>
+                <div class="mult-right"><span class="pts-unit">×</span><input type="number" class="pts-in mult-in" min="1" step="0.5" onchange="flashSaved()" aria-label="Half day multiplier" /></div>
               </div>
               <div class="mult-row">
                 <div><div class="mult-label">Full day</div><div class="mult-sub">7+ hours</div></div>
-                <div class="mult-right"><span class="pts-unit">?</span><input type="number" class="pts-in mult-in" min="1" step="0.5" onchange="flashSaved()" aria-label="Full day multiplier" /></div>
+                <div class="mult-right"><span class="pts-unit">×</span><input type="number" class="pts-in mult-in" min="1" step="0.5" onchange="flashSaved()" aria-label="Full day multiplier" /></div>
               </div>
 
               <div class="calc-box">
@@ -569,11 +599,11 @@
                   <select id="calc-mult" class="calc-select" onchange="calcPoints()"></select>
                 </div>
                 <div class="calc-result-row">
-                  <span>Earned</span>
                   <span id="calc-result">5</span>
+                  <span class="calc-earned-label">Earned</span>
                 </div>
               </div>
-              <p class="info-hint"><i class="ti ti-calculator"></i> Final = base ? duration multiplier</p>
+              <p class="info-hint"><i class="ti ti-calculator"></i> Final points = base × duration multiplier</p>
             </div>
           </section>
         </div>
@@ -818,6 +848,53 @@
       <div class="level-modal-actions">
         <button type="button" class="btn-cancel-recognition" id="addLevelCancel">Cancel</button>
         <button type="submit" class="btn-add-recognition" id="addLevelSubmit">Add level</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div
+  id="missionTypeModal"
+  class="level-modal-overlay"
+  hidden
+  aria-modal="true"
+  role="dialog"
+  aria-labelledby="missionTypeModalTitle"
+>
+  <div class="level-modal" role="document">
+    <div class="level-modal__header">
+      <h2 id="missionTypeModalTitle">Add mission type</h2>
+      <button type="button" class="level-modal__close" id="missionTypeCloseX" aria-label="Close">&times;</button>
+    </div>
+    <p class="level-modal__sub" id="missionTypeModalSub">Create a category and base point value for new missions.</p>
+    <form id="missionTypeForm" novalidate>
+      <div class="level-modal__body">
+        <input type="hidden" id="mt-edit-key" value="">
+        <label class="level-modal-field">
+          <span class="level-modal-label">Type name <span class="req">*</span></span>
+          <input type="text" id="mt-name" maxlength="60" placeholder="e.g. Community Outreach" required autocomplete="off">
+        </label>
+        <label class="level-modal-field">
+          <span class="level-modal-label">Description</span>
+          <textarea id="mt-desc" rows="3" maxlength="160" placeholder="Short summary shown to organizations"></textarea>
+        </label>
+        <label class="level-modal-field">
+          <span class="level-modal-label">Base points <span class="req">*</span></span>
+          <input type="number" id="mt-pts" min="0" step="1" value="5" required>
+          <span class="level-modal-hint" style="margin-top:0.35rem;display:flex;gap:0.4rem;align-items:flex-start;">
+            <i class="ti ti-info-circle" aria-hidden="true"></i>
+            <span>Final points = base × duration multiplier.</span>
+          </span>
+        </label>
+        <label class="level-modal-field" style="display:flex;align-items:center;gap:0.65rem;margin-bottom:0.2rem;">
+          <input type="checkbox" id="mt-active" checked style="width:auto;margin:0;">
+          <span class="level-modal-label" style="margin:0;">Active (available when creating missions)</span>
+        </label>
+        <p class="level-modal-error" id="mtError" role="alert"></p>
+      </div>
+      <div class="level-modal-actions">
+        <button type="button" class="btn-cancel-recognition" id="missionTypeCancel">Cancel</button>
+        <button type="submit" class="btn-add-recognition" id="missionTypeSubmit">Add type</button>
       </div>
     </form>
   </div>

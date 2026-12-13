@@ -25,13 +25,31 @@ let pendingBadgeImageFile = null;
 
 document.addEventListener("DOMContentLoaded", () => {
     checkAdminAuth();
-
-    const saveBtn = document.getElementById("configSaveAllBtn");
-    if (saveBtn) {
-        saveBtn.addEventListener("click", () => saveConfigToFirestore());
-    }
     wireAddLevelModal();
+    wireMissionTypeModal();
 });
+
+function wireMissionTypeModal() {
+    const overlay = document.getElementById("missionTypeModal");
+    const form = document.getElementById("missionTypeForm");
+    if (!overlay || overlay.dataset.wired === "1") return;
+    overlay.dataset.wired = "1";
+
+    document.getElementById("missionTypeCancel")?.addEventListener("click", closeMissionTypeOverlay);
+    document.getElementById("missionTypeCloseX")?.addEventListener("click", closeMissionTypeOverlay);
+    overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) closeMissionTypeOverlay();
+    });
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && overlay.classList.contains("is-open")) {
+            closeMissionTypeOverlay();
+        }
+    });
+    form?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        applyMissionTypeFromForm();
+    });
+}
 
 function checkAdminAuth() {
     onAuthStateChanged(auth, async (user) => {
@@ -97,13 +115,94 @@ window.calcPoints = function () {
     document.getElementById("calc-result").textContent = Math.round(base * mult);
 };
 
+function openMissionTypeOverlay() {
+    const overlay = document.getElementById("missionTypeModal");
+    if (!overlay) return;
+    overlay.hidden = false;
+    overlay.classList.add("is-open");
+}
+
+function closeMissionTypeOverlay() {
+    const overlay = document.getElementById("missionTypeModal");
+    if (!overlay) return;
+    overlay.classList.remove("is-open");
+    overlay.hidden = true;
+    resetMissionTypeForm();
+}
+
+function setMissionTypeModalError(message = "") {
+    const el = document.getElementById("mtError");
+    if (el) el.textContent = message || "";
+}
+
+function resetMissionTypeForm() {
+    const form = document.getElementById("missionTypeForm");
+    if (form) form.reset();
+    const keyEl = document.getElementById("mt-edit-key");
+    if (keyEl) keyEl.value = "";
+    const ptsEl = document.getElementById("mt-pts");
+    if (ptsEl) ptsEl.value = "5";
+    const activeEl = document.getElementById("mt-active");
+    if (activeEl) activeEl.checked = true;
+    setMissionTypeModalError("");
+}
+
+function fillMissionTypeForm({ key = "", name = "", description = "", basePoints = 5, active = true } = {}) {
+    resetMissionTypeForm();
+    const keyEl = document.getElementById("mt-edit-key");
+    const nameEl = document.getElementById("mt-name");
+    const descEl = document.getElementById("mt-desc");
+    const ptsEl = document.getElementById("mt-pts");
+    const activeEl = document.getElementById("mt-active");
+    const titleEl = document.getElementById("missionTypeModalTitle");
+    const subEl = document.getElementById("missionTypeModalSub");
+    const submitEl = document.getElementById("missionTypeSubmit");
+
+    if (keyEl) keyEl.value = key;
+    if (nameEl) nameEl.value = name;
+    if (descEl) descEl.value = description;
+    if (ptsEl) ptsEl.value = String(parseInt(basePoints, 10) || 5);
+    if (activeEl) activeEl.checked = active !== false;
+
+    const editing = Boolean(key);
+    if (titleEl) titleEl.textContent = editing ? "Edit mission type" : "Add mission type";
+    if (subEl) {
+        subEl.textContent = editing
+            ? "Update this category’s name, description, and base points."
+            : "Create a category and base point value for new missions.";
+    }
+    if (submitEl) submitEl.textContent = editing ? "Save changes" : "Add type";
+}
+
 window.showAddType = function () {
-    document.getElementById("add-type-form").style.display = "block";
-    document.getElementById("nt-name").focus();
+    fillMissionTypeForm();
+    openMissionTypeOverlay();
+    document.getElementById("mt-name")?.focus();
 };
 
+window.openEditType = function (key) {
+    const row = document.getElementById("mt-" + key);
+    if (!row) return;
+    fillMissionTypeForm({
+        key,
+        name: row.querySelector(".cfg-label")?.textContent?.trim() || key,
+        description: getTypeRowDescription(row),
+        basePoints: getTypeRowBasePts(row),
+        active: row.querySelector(".toggle")?.classList.contains("on") ?? true,
+    });
+    openMissionTypeOverlay();
+    document.getElementById("mt-name")?.focus();
+};
+
+function missionTypeKeyFromName(name) {
+    return String(name || "")
+        .trim()
+        .replace(/[^a-zA-Z0-9]+/g, "")
+        .replace(/^\d+/, "") || `Type${Date.now()}`;
+}
+
 function createTypeRowElement({ id, name, description, basePoints, active }) {
-    const key = id || String(name).replace(/\s+/g, "");
+    const key = id || missionTypeKeyFromName(name);
     const pts = parseInt(basePoints, 10) || 5;
     const isActive = active !== false;
     const row = document.createElement("div");
@@ -126,42 +225,95 @@ function createTypeRowElement({ id, name, description, basePoints, active }) {
 
 function renderMissionTypesList(types) {
     const list = document.getElementById("type-list");
-    const form = document.getElementById("add-type-form");
-    if (!list || !form) return;
+    if (!list) return;
 
     list.querySelectorAll(".cfg-row[id^='mt-']").forEach((row) => row.remove());
 
     types.forEach((t) => {
-        const row = createTypeRowElement(t);
-        list.insertBefore(row, form);
+        list.appendChild(createTypeRowElement(t));
     });
 
     rebuildCalcTypeOptions();
 }
 
-window.addType = function () {
-    const name = document.getElementById("nt-name").value.trim();
-    const desc = document.getElementById("nt-desc").value.trim();
-    const pts = parseInt(document.getElementById("nt-pts").value, 10) || 5;
-    if (!name) return;
-    const key = name.replace(/\s+/g, "");
-    const row = createTypeRowElement({
-        id: key,
-        name,
-        description: desc || "Custom type",
-        basePoints: pts,
-        active: true,
-    });
-    bindTypeRow(row, key);
-    document.getElementById("type-list").insertBefore(row, document.getElementById("add-type-form"));
-    rebuildCalcTypeOptions();
+function applyMissionTypeFromForm() {
+    const editKey = document.getElementById("mt-edit-key")?.value?.trim() || "";
+    const name = document.getElementById("mt-name")?.value?.trim() || "";
+    const description = document.getElementById("mt-desc")?.value?.trim() || "";
+    const pts = parseInt(document.getElementById("mt-pts")?.value, 10);
+    const active = Boolean(document.getElementById("mt-active")?.checked);
 
-    document.getElementById("nt-name").value = "";
-    document.getElementById("nt-desc").value = "";
-    document.getElementById("nt-pts").value = "";
-    document.getElementById("add-type-form").style.display = "none";
+    if (!name) {
+        setMissionTypeModalError("Type name is required.");
+        document.getElementById("mt-name")?.focus();
+        return false;
+    }
+    if (!Number.isFinite(pts) || pts < 0) {
+        setMissionTypeModalError("Base points must be 0 or greater.");
+        document.getElementById("mt-pts")?.focus();
+        return false;
+    }
 
+    if (editKey) {
+        const row = document.getElementById("mt-" + editKey);
+        if (!row) {
+            setMissionTypeModalError("Mission type not found.");
+            return false;
+        }
+        const label = row.querySelector(".cfg-label");
+        const sub = row.querySelector(".cfg-sub");
+        if (label) label.textContent = name;
+        if (sub) sub.textContent = description || "Custom type";
+
+        const toggle = row.querySelector(".toggle");
+        const pill = row.querySelector(".status-pill");
+        if (toggle) {
+            toggle.classList.toggle("on", active);
+            toggle.setAttribute("aria-checked", active ? "true" : "false");
+        }
+        if (pill) {
+            pill.textContent = active ? "Active" : "Inactive";
+            pill.classList.toggle("bp-green", active);
+            pill.classList.toggle("bp-gray", !active);
+        }
+
+        const ptsInput = row.querySelector(".type-pts-in");
+        if (ptsInput) {
+            ptsInput.value = String(pts);
+            ptsInput.setAttribute("aria-label", `Base points for ${name}`);
+        }
+        syncTypeBasePts(editKey, pts);
+        setTypePtsDisplay(row, pts);
+        rebuildCalcTypeOptions();
+        populateMissionCategoryOptions();
+    } else {
+        const key = missionTypeKeyFromName(name);
+        if (document.getElementById("mt-" + key)) {
+            setMissionTypeModalError("A mission type with this name already exists.");
+            document.getElementById("mt-name")?.focus();
+            return false;
+        }
+        const row = createTypeRowElement({
+            id: key,
+            name,
+            description: description || "Custom type",
+            basePoints: pts,
+            active,
+        });
+        bindTypeRow(row, key);
+        document.getElementById("type-list")?.appendChild(row);
+        rebuildCalcTypeOptions();
+        populateMissionCategoryOptions();
+    }
+
+    flashSaved();
     persistConfig();
+    closeMissionTypeOverlay();
+    return true;
+}
+
+window.addType = function () {
+    applyMissionTypeFromForm();
 };
 
 function getTypeRowBasePts(row) {
@@ -171,8 +323,6 @@ function getTypeRowBasePts(row) {
 }
 
 function getTypeRowDescription(row) {
-    const input = row.querySelector(".type-desc-in");
-    if (input) return input.value.trim();
     return row.querySelector(".cfg-sub")?.textContent?.trim() || "";
 }
 
@@ -181,111 +331,8 @@ function setTypePtsDisplay(row, pts) {
     if (display) display.textContent = String(pts);
 }
 
-function startTypeEdit(key) {
-    const row = document.getElementById("mt-" + key);
-    if (!row || row.classList.contains("is-editing")) return;
-
-    const sub = row.querySelector(".cfg-sub");
-    const desc = sub?.textContent?.trim() || "";
-    const pts = getTypeRowBasePts(row);
-
-    row.dataset.editDesc = desc;
-    row.dataset.editPts = String(pts);
-
-    if (sub) {
-        const input = document.createElement("input");
-        input.type = "text";
-        input.className = "type-desc-in";
-        input.value = desc;
-        input.setAttribute("aria-label", "Mission type description");
-        sub.replaceWith(input);
-    }
-
-    const ptsInput = row.querySelector(".type-pts-in");
-    if (ptsInput) {
-        ptsInput.disabled = false;
-        ptsInput.value = String(pts);
-    }
-
-    row.classList.add("is-editing");
-
-    const btn = row.querySelector("[data-edit-type]");
-    if (btn) {
-        btn.innerHTML = '<i class="ti ti-check" style="font-size:12px"></i>';
-        btn.setAttribute("aria-label", "Save mission type");
-    }
-
-    (row.querySelector(".type-desc-in") || ptsInput)?.focus();
-}
-
-function saveTypeEdit(key) {
-    const row = document.getElementById("mt-" + key);
-    if (!row) return;
-
-    const descInput = row.querySelector(".type-desc-in");
-    const desc = descInput?.value.trim() || row.dataset.editDesc || "";
-    const pts = getTypeRowBasePts(row);
-
-    if (descInput) {
-        const sub = document.createElement("div");
-        sub.className = "cfg-sub";
-        sub.textContent = desc;
-        descInput.replaceWith(sub);
-    }
-
-    const ptsInput = row.querySelector(".type-pts-in");
-    if (ptsInput) ptsInput.disabled = true;
-
-    syncTypeBasePts(key, pts);
-    setTypePtsDisplay(row, pts);
-    row.classList.remove("is-editing");
-
-    const btn = row.querySelector("[data-edit-type]");
-    if (btn) {
-        btn.innerHTML = '<i class="ti ti-pencil" style="font-size:12px"></i>';
-        btn.setAttribute("aria-label", "Edit mission type");
-    }
-
-    flashSaved();
-    persistConfig();
-}
-
-function cancelTypeEdit(key) {
-    const row = document.getElementById("mt-" + key);
-    if (!row || !row.classList.contains("is-editing")) return;
-
-    const desc = row.dataset.editDesc || "";
-    const pts = row.dataset.editPts || "5";
-    const descInput = row.querySelector(".type-desc-in");
-
-    if (descInput) {
-        const sub = document.createElement("div");
-        sub.className = "cfg-sub";
-        sub.textContent = desc;
-        descInput.replaceWith(sub);
-    }
-
-    const ptsInput = row.querySelector(".type-pts-in");
-    if (ptsInput) {
-        ptsInput.value = pts;
-        ptsInput.disabled = true;
-    }
-
-    setTypePtsDisplay(row, pts);
-    row.classList.remove("is-editing");
-
-    const btn = row.querySelector("[data-edit-type]");
-    if (btn) {
-        btn.innerHTML = '<i class="ti ti-pencil" style="font-size:12px"></i>';
-        btn.setAttribute("aria-label", "Edit mission type");
-    }
-}
-
 window.toggleTypeEdit = function (key) {
-    const row = document.getElementById("mt-" + key);
-    if (!row) return;
-    if (row.classList.contains("is-editing")) saveTypeEdit(key);
-    else startTypeEdit(key);
+    window.openEditType(key);
 };
 
 function renderDurationMultipliers(multipliers) {
@@ -366,9 +413,11 @@ function rebuildCalcTypeOptions() {
 }
 
 function bindTypeRow(row, key) {
+    if (!row || row.dataset.wired === "1") return;
+    row.dataset.wired = "1";
     const toggle = row.querySelector(".toggle");
     const pill = row.querySelector(".status-pill");
-    toggle.addEventListener("click", () => {
+    toggle?.addEventListener("click", () => {
         toggle.classList.toggle("on");
         const on = toggle.classList.contains("on");
         toggle.setAttribute("aria-checked", on ? "true" : "false");
@@ -379,7 +428,7 @@ function bindTypeRow(row, key) {
         }
         persistConfig();
     });
-    row.querySelector("[data-edit-type]")?.addEventListener("click", () => toggleTypeEdit(key));
+    row.querySelector("[data-edit-type]")?.addEventListener("click", () => openEditType(key));
     row.querySelector("[data-remove-type]")?.addEventListener("click", () => removeType(key));
 }
 

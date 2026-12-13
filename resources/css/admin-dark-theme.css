@@ -139,7 +139,6 @@ html[data-theme="dark"] body.admin-app .admin-topbar .org-topbar-theme-btn:hover
 html[data-theme="dark"] body.admin-app .admin-topbar .org-theme-icon-sun {
   color: #fbbf24 !important;
 }
-html[data-theme="dark"] body.admin-app .tbadge,
 html[data-theme="dark"] body.admin-app #configSaveToast {
   background: #14532d !important;
   border-color: #166534 !important;
