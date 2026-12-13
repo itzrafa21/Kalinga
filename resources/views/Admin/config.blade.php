@@ -187,8 +187,6 @@
       color: var(--color-text-secondary); font-family: inherit;
     }
     .btn:hover { background: #f9fafb; }
-    .btn-g { background: var(--color-accent); color: #fff; border-color: var(--color-accent); font-weight: 700; }
-    .btn-g:hover { background: var(--color-accent-hover); border-color: var(--color-accent-hover); }
     .btn-r { color: #dc2626; border-color: #fecaca; }
     .btn-r:hover { background: #fef2f2; }
     .btn-sm { padding: 4px 8px; font-size: 12px; }
@@ -462,13 +460,6 @@
       cursor: pointer;
     }
     .level-modal-actions .btn-cancel-recognition:hover { background: #f9fafb; }
-    .level-modal-actions .btn-add-recognition {
-      border: none; background: var(--color-accent); color: #fff;
-      border-radius: 10px; height: 40px; padding: 0 1.1rem; font: inherit; font-weight: 700;
-      cursor: pointer;
-    }
-    .level-modal-actions .btn-add-recognition:hover { background: var(--color-accent-hover); }
-    .level-modal-actions .btn-add-recognition:disabled { opacity: 0.65; cursor: not-allowed; }
   </style>
 </head>
 <body class="admin-app">
@@ -530,8 +521,8 @@
                 </div>
                 <p class="section-desc">Categories and base point values</p>
               </div>
-              <button type="button" class="btn btn-g btn-sm" onclick="showAddType()">
-                <i class="ti ti-plus" style="font-size:12px"></i> Add
+              <button type="button" class="btn btn-admin btn-sm" onclick="showAddType()">
+                <i class="ti ti-plus" aria-hidden="true"></i> Add
               </button>
             </div>
             <div class="section-body">
@@ -659,8 +650,8 @@
                 </div>
                 <p class="section-desc">Each level is a badge, ranked by total points</p>
               </div>
-              <button type="button" class="btn btn-g btn-sm" onclick="showAddLevel()">
-                <i class="ti ti-plus" style="font-size:12px"></i> Add
+              <button type="button" class="btn btn-admin btn-sm" onclick="showAddLevel()">
+                <i class="ti ti-plus" aria-hidden="true"></i> Add
               </button>
             </div>
             <div class="section-body">
@@ -676,8 +667,8 @@
                 </div>
                 <p class="section-desc">Achievement badges with custom requirements</p>
               </div>
-              <button type="button" class="btn btn-g btn-sm" onclick="showAddSpecialBadge()">
-                <i class="ti ti-plus" style="font-size:12px"></i> Add
+              <button type="button" class="btn btn-admin btn-sm" onclick="showAddSpecialBadge()">
+                <i class="ti ti-plus" aria-hidden="true"></i> Add
               </button>
             </div>
             <div class="section-body">

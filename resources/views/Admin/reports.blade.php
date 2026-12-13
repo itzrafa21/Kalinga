@@ -132,15 +132,7 @@
       gap: 0.5rem;
       width: 100%;
     }
-    .search-box, .filter-dropdown {
-      border-radius: 8px; border: 1px solid #e5e7eb; padding: 7px 12px; font-size: 12px;
-      background: #fff; color: #0f172a;
-      width: auto;
-      flex: 0 0 auto;
-      max-width: none;
-    }
-    .search-box { width: 220px; }
-    .filter-dropdown { width: 150px; }
+    .filter-dropdown { width: 150px; min-width: 150px; }
 
     .table-responsive {
       flex: 1;
@@ -805,13 +797,17 @@
             <table class="table table-hover reports-table">
               <thead>
                 <tr>
-                  <th scope="col">Report ID</th>
+                  <th id="reportsIdSortHeader" class="th-sortable" scope="col" role="button" tabindex="0" title="Sort by Report ID">
+                    <button type="button" class="th-sort-btn">Report ID <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i></button>
+                  </th>
                   <th scope="col">Reported Content</th>
                   <th scope="col">Report Type</th>
                   <th scope="col">Organization</th>
                   <th scope="col">Reported By</th>
                   <th scope="col">Report Reason</th>
-                  <th scope="col">Date Reported</th>
+                  <th id="reportsDateSortHeader" class="th-sortable" scope="col" role="button" tabindex="0" title="Sort by Date Reported">
+                    <button type="button" class="th-sort-btn">Date Reported <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i></button>
+                  </th>
                   <th class="col-status" scope="col">Status</th>
                   <th class="col-actions" scope="col">Actions</th>
                 </tr>

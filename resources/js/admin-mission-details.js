@@ -649,9 +649,9 @@ function renderMissionApplicantsTable(applicants, { loading = false, error = "" 
             <tr>
               <th scope="col">Volunteer</th>
               <th scope="col">Email</th>
-              <th scope="col">Status</th>
+              <th class="col-status" scope="col">Status</th>
               <th scope="col">Applied</th>
-              <th scope="col">Actions</th>
+              <th class="col-actions" scope="col">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -664,13 +664,13 @@ function renderMissionApplicantsTable(applicants, { loading = false, error = "" 
                 <tr>
                   <td>${escapeHtml(row.name || "Unknown volunteer")}</td>
                   <td>${escapeHtml(row.email || "—")}</td>
-                  <td><span class="${applicantStatusBadgeClass(
+                  <td class="col-status"><span class="${applicantStatusBadgeClass(
                       row.status
                   )}">${escapeHtml(applicantStatusLabel(row.status))}</span></td>
                   <td class="text-nowrap">${escapeHtml(
                       formatApplicantDate(row.appliedAt)
                   )}</td>
-                  <td class="text-nowrap">
+                  <td class="col-actions text-nowrap">
                     ${
                         href
                             ? `<a class="mission-applicant-view" href="${href}">View</a>`

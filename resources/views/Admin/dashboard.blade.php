@@ -881,14 +881,6 @@
       padding: 1rem;
     }
     .table-responsive { border-radius: 10px; overflow: hidden; }
-    .search-box, .filter-dropdown {
-      border-radius: 8px; border: 1px solid #e5e7eb; padding: 7px 12px; font-size: 12px;
-    }
-    .search-box {
-      min-width: 280px;
-      width: 380px;
-      flex: 0 0 auto;
-    }
     .admin-filter-wrap {
       position: relative;
       display: inline-flex;
@@ -995,21 +987,6 @@
     }
     tr.admin-mission-row.admin-row-paged-out {
       display: none;
-    }
-    .search-box:focus, .filter-dropdown:focus {
-      border-color: #16a34a; box-shadow: 0 0 0 2px #dcfce7;
-    }
-    .btn-admin {
-      background: #16a34a; border: none; color: #fff; border-radius: 8px;
-      padding: 8px 16px; font-weight: 500;
-    }
-    .btn-admin:hover { background: #15803d; transform: none; box-shadow: none; }
-    .btn-admin:disabled,
-    .btn-admin:disabled:hover {
-      background: #94a3b8;
-      color: #f8fafc;
-      cursor: not-allowed;
-      opacity: 0.75;
     }
     .org-action {
       border-radius: 8px;
@@ -1234,8 +1211,8 @@
                   <th>Contact email</th>
                   <th>Phone</th>
                   <th>Location</th>
-                  <th>Status</th>
-                  <th>Actions</th>
+                  <th class="col-status">Status</th>
+                  <th class="col-actions">Actions</th>
                 </tr>
               </thead>
               <tbody id="organizationsTableBody">
@@ -1275,8 +1252,8 @@
                   <th>Type</th>
                   <th id="adminMissionDateSortHeader" class="th-sortable" role="button" tabindex="0" title="Sort by Date"><button type="button" class="th-sort-btn">Date <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i></button></th>
                   <th>Location</th>
-                  <th>Status</th>
-                  <th>Actions</th>
+                  <th class="col-status">Status</th>
+                  <th class="col-actions">Actions</th>
                 </tr>
               </thead>
               <tbody id="missionsTableBody">
@@ -1332,8 +1309,8 @@
                   <th id="adminVolunteerMissionsSortHeader" class="th-sortable" role="button" tabindex="0" title="Sort by Missions Joined"><button type="button" class="th-sort-btn">Missions Joined <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i></button></th>
                   <th id="adminVolunteerHoursSortHeader" class="th-sortable" role="button" tabindex="0" title="Sort by Hours Volunteered"><button type="button" class="th-sort-btn">Hours Volunteered <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i></button></th>
                   {{-- <th>Levels</th> --}}
-                  <th>Status</th>
-                  <th>Actions</th>
+                  <th class="col-status">Status</th>
+                  <th class="col-actions">Actions</th>
                 </tr>
               </thead>
               <tbody id="volunteersTableBody">
@@ -1375,8 +1352,8 @@
                     <th>Raised</th>
                     <th id="adminCampaignStartDateSortHeader" class="th-sortable" role="button" tabindex="0" title="Sort by Start Date"><button type="button" class="th-sort-btn">Start Date <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i></button></th>
                     <th id="adminCampaignEndDateSortHeader" class="th-sortable" role="button" tabindex="0" title="Sort by End Date"><button type="button" class="th-sort-btn">End Date <i class="bi bi-arrow-down-up th-sort-icon" aria-hidden="true"></i></button></th>
-                    <th>Status</th>
-                    <th>Actions</th>
+                    <th class="col-status">Status</th>
+                    <th class="col-actions">Actions</th>
                   </tr>
                 </thead>
                 <tbody id="campaignsTableBody">
@@ -1423,8 +1400,8 @@
                     <th>Ref No.</th>
                     <th>Organization</th>
                     <th>Maya Wallet</th>
-                    <th>Status</th>
-                    <th>Action</th>
+                    <th class="col-status">Status</th>
+                    <th class="col-actions">Action</th>
                   </tr>
                 </thead>
                 <tbody id="donationAccountsTableBody">

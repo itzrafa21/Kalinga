@@ -1,4 +1,5 @@
 import "../css/admin-dark-theme.css";
+import "../css/admin-toolbar.css";
 import "../css/admin-sidebar.css";
 import "./admin-logout.js";
 import "./admin-dialog.js";

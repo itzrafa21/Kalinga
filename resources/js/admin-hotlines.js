@@ -308,12 +308,12 @@ function createCategoryCardElement(cat) {
       </td>
       <td class="hotline-type">${escapeHtml(typeLabel)}</td>
       <td class="hotline-number-cell">${contactsCellHtml(cat)}</td>
-      <td class="td-status">
+      <td class="col-status">
         <div class="hotline-status">
           <span class="badge-pill ${isActive ? "bp-green" : "bp-gray"} cat-status-pill">${isActive ? "Active" : "Hidden"}</span>
         </div>
       </td>
-      <td class="hotline-controls">
+      <td class="col-actions hotline-controls">
         <div class="cfg-right">
           <div class="toggle cat-toggle ${isActive ? "on" : ""}" role="switch" aria-checked="${isActive}" tabindex="0" aria-label="Toggle agency active"></div>
           <button type="button" class="btn btn-edit btn-sm" data-edit-category aria-label="Edit agency"><i class="ti ti-pencil" style="font-size:12px"></i></button>

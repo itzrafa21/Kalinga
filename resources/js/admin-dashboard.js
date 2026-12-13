@@ -1327,7 +1327,7 @@ function renderOrganizationsTable(list) {
                     <td>${escapeHtml(email)}</td>
                     <td>${escapeHtml(phone)}</td>
                     <td>${escapeHtml(location)}</td>
-                    <td>
+                    <td class="col-status">
                         <span class="badge ${statusClass}">${escapeHtml(statusLabel)}</span>
                         ${
                             inactivityNote
@@ -1335,7 +1335,7 @@ function renderOrganizationsTable(list) {
                                 : ""
                         }
                     </td>
-                    <td class="text-nowrap">
+                    <td class="col-actions text-nowrap">
                         <a class="btn btn-sm btn-outline-info" href="/admin/organizations/${encodeURIComponent(org.id)}" title="View organization">View</a>
                     </td>
                 </tr>`;
@@ -1551,8 +1551,8 @@ function renderAdminMissionsTable(missions) {
                     <td><span class="badge ${getMissionTypeBadgeClass(mission.type)}">${escapeHtml(mission.type || "General")}</span></td>
                     <td class="text-nowrap">${escapeHtml(mission.date || "Not set")}</td>
                     <td>${mission.location || "Not specified"}</td>
-                    <td><span class="badge ${statusBadge}">${escapeHtml(displayStatus)}</span></td>
-                    <td>
+                    <td class="col-status"><span class="badge ${statusBadge}">${escapeHtml(displayStatus)}</span></td>
+                    <td class="col-actions">
                         <a class="btn btn-sm btn-outline-info" href="/admin/missions/${encodeURIComponent(mission.id)}${mission.orgId ? `?orgId=${encodeURIComponent(mission.orgId)}` : ""}" title="View mission">View</a>
                     </td>
                 </tr>
@@ -2287,8 +2287,8 @@ function renderVolunteersTable(volunteers) {
             <td>${escapeHtml(volunteer.email)}</td>
             <td class="text-center">${volunteer.missionsJoined}</td>
             <td class="text-center">${hoursLabel}</td>
-            <td><span class="badge ${statusClass}">${escapeHtml(status)}</span></td>
-            <td class="text-nowrap">
+            <td class="col-status"><span class="badge ${statusClass}">${escapeHtml(status)}</span></td>
+            <td class="col-actions text-nowrap">
                 <a class="btn btn-sm btn-outline-info" href="/admin/volunteers/${encodeURIComponent(volunteer.id)}" title="View volunteer">View</a>
             </td>
         </tr>`;
@@ -3066,8 +3066,8 @@ function renderCampaignsTable(list) {
         }</td>
         <td class="text-nowrap">${escapeHtml(c.startDate || "—")}</td>
         <td class="text-nowrap">${escapeHtml(c.endDate || "—")}</td>
-        <td><span class="badge ${adminCampaignStatusClass(status)}">${escapeHtml(campaignStatusLabel(status))}</span></td>
-        <td class="text-nowrap">${viewBtn}</td>
+        <td class="col-status"><span class="badge ${adminCampaignStatusClass(status)}">${escapeHtml(campaignStatusLabel(status))}</span></td>
+        <td class="col-actions text-nowrap">${viewBtn}</td>
       </tr>`;
         })
         .join("");
@@ -3269,8 +3269,8 @@ function renderDonationAccountsTable(list) {
                 <div class="fw-semibold">${escapeHtml(orgName)}</div>
               </td>
               <td>${escapeHtml(maskMayaMobile(account.mobileNumber))}</td>
-              <td>${donationAccountStatusBadge(account.verificationStatus)}</td>
-              <td class="text-nowrap">
+              <td class="col-status">${donationAccountStatusBadge(account.verificationStatus)}</td>
+              <td class="col-actions text-nowrap">
                 <a
                   class="btn btn-sm btn-outline-info"
                   href="#"

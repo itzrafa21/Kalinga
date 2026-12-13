@@ -19,6 +19,11 @@ import {
 } from "firebase/firestore";
 import { CAMPAIGN_STATUS } from "./donation-shared.js";
 import { openDocumentForView } from "./cloudinary-upload.js";
+import {
+    compareDateMs,
+    parseSortableDateMs,
+    wireDateSortHeader,
+} from "./table-date-sort.js";
 
 /** @typedef {"mission" | "campaign" | "unknown"} ReportKind */
 /** @typedef {"pending" | "under_review" | "resolved" | "dismissed"} ReportStatusUi */
@@ -79,12 +84,43 @@ let activeNotices = [];
 /** @type {EnforceAction | ""} */
 let pendingEnforceAction = "";
 
+/** @type {"displayId" | "createdAt"} */
+let reportsSortField = "createdAt";
+
+/** @type {"asc" | "desc"} */
+let reportsIdSortDir = "asc";
+
+/** @type {"asc" | "desc"} */
+let reportsDateSortDir = "desc";
+
 document.addEventListener("DOMContentLoaded", () => {
     checkAdminAuth();
 
     document.getElementById("reportsSearchInput")?.addEventListener("input", renderFilteredReports);
     document.getElementById("reportsTypeFilter")?.addEventListener("change", renderFilteredReports);
     document.getElementById("reportsStatusFilter")?.addEventListener("change", renderFilteredReports);
+
+    wireDateSortHeader(document.getElementById("reportsIdSortHeader"), {
+        getDir: () => reportsIdSortDir,
+        setDir: (d) => {
+            reportsIdSortDir = d === "desc" ? "desc" : "asc";
+        },
+        onSort: () => {
+            reportsSortField = "displayId";
+            renderFilteredReports();
+        },
+    });
+
+    wireDateSortHeader(document.getElementById("reportsDateSortHeader"), {
+        getDir: () => reportsDateSortDir,
+        setDir: (d) => {
+            reportsDateSortDir = d === "desc" ? "desc" : "asc";
+        },
+        onSort: () => {
+            reportsSortField = "createdAt";
+            renderFilteredReports();
+        },
+    });
 
     document.getElementById("reportsTableBody")?.addEventListener("click", (e) => {
         const viewBtn = e.target.closest("[data-report-view]");
@@ -559,12 +595,35 @@ function getFilteredReports() {
     });
 }
 
+function getSortedFilteredReports() {
+    const filtered = getFilteredReports();
+    const dir =
+        reportsSortField === "displayId" ? reportsIdSortDir : reportsDateSortDir;
+
+    return [...filtered].sort((a, b) => {
+        if (reportsSortField === "displayId") {
+            const cmp = String(a.displayId || "").localeCompare(
+                String(b.displayId || ""),
+                undefined,
+                { numeric: true, sensitivity: "base" }
+            );
+            return dir === "asc" ? cmp : -cmp;
+        }
+
+        return compareDateMs(
+            parseSortableDateMs(a.createdAt),
+            parseSortableDateMs(b.createdAt),
+            dir
+        );
+    });
+}
+
 function renderFilteredReports() {
     const tbody = document.getElementById("reportsTableBody");
     const meta = document.getElementById("reportsMeta");
     if (!tbody) return;
 
-    const filtered = getFilteredReports();
+    const filtered = getSortedFilteredReports();
 
     if (meta) {
         meta.textContent =

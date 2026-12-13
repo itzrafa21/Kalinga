@@ -88,23 +88,8 @@
       display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
       margin-left: auto;
     }
-    .hotline-filter-input {
-      height: 36px; width: 340px; min-width: 280px; max-width: 100%;
-      padding: 0 12px 0 34px;
-      font-size: 13px; border: 1px solid #e5e7eb; border-radius: 8px;
-      background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='%2394a3b8' viewBox='0 0 16 16'%3E%3Cpath d='M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z'/%3E%3C/svg%3E") no-repeat 12px center;
-      color: #0f172a;
-    }
-    .hotline-filter-input:focus {
-      outline: none; border-color: #386b57;
-      box-shadow: 0 0 0 3px rgba(56, 107, 87, 0.14);
-    }
     .table-responsive { border-radius: 10px; overflow: hidden; }
-    .hotline-table thead th.th-status,
-    .hotline-table thead th.th-controls { text-align: center; }
     .hotline-table tbody td { vertical-align: middle; }
-    .hotline-table tbody td.td-status,
-    .hotline-table tbody td.hotline-controls { text-align: center; }
     .hotline-agency {
       display: flex;
       align-items: flex-start;
@@ -135,6 +120,7 @@
     .hotline-status {
       display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center;
     }
+    .hotline-table tbody td.col-status .hotline-status { justify-content: center; }
     .hotline-controls .cfg-right { justify-content: center; }
     a.number-value {
       font-size: 14px; font-weight: 700; color: #166534;
@@ -174,8 +160,6 @@
       transition: background 0.15s ease, border-color 0.15s ease;
     }
     .btn:hover { background: #f8fafc; }
-    .btn-g { background: #275735; color: #fff; border-color: #275735; }
-    .btn-g:hover { background: #1e4529; border-color: #1e4529; }
     .btn-r { color: #dc2626; border-color: #fecaca; background: #fff; }
     .btn-r:hover { background: #fef2f2; }
     .btn-sm { padding: 5px 10px; font-size: 12px; }
@@ -297,12 +281,6 @@
       cursor: pointer;
     }
     .hotline-modal-actions .btn-cancel-hotline:hover { background: #f9fafb; }
-    .hotline-modal-actions .btn-add-hotline {
-      border: none; background: #166534; color: #fff;
-      border-radius: 10px; height: 40px; padding: 0 1.1rem; font: inherit; font-weight: 700;
-      cursor: pointer;
-    }
-    .hotline-modal-actions .btn-add-hotline:hover { background: #14532d; }
     .hotline-empty {
       text-align: center; padding: 3rem 1.5rem; color: #64748b; font-size: 14px;
       background: #fff; border: 1px dashed #cbd5e1; border-radius: 14px;
@@ -404,12 +382,12 @@
             <input
               type="search"
               id="hotlineSearchInput"
-              class="hotline-filter-input"
+              class="form-control search-box"
               placeholder="Search agency, location, number."
               aria-label="Search emergency hotlines"
             />
-            <button type="button" class="btn btn-g" id="categoryAddBtn">
-              <i class="ti ti-plus" style="font-size:14px"></i> Add emergency hotline
+            <button type="button" class="btn btn-admin" id="categoryAddBtn">
+              <i class="ti ti-plus" aria-hidden="true"></i> Add emergency hotline
             </button>
           </div>
         </div>
@@ -424,8 +402,8 @@
                   <th>Agency</th>
                   <th>Type</th>
                   <th>Contact numbers</th>
-                  <th class="th-status">Status</th>
-                  <th class="th-controls">Controls</th>
+                  <th class="col-status">Status</th>
+                  <th class="col-actions">Controls</th>
                 </tr>
               </thead>
               <tbody id="hotline-categories"></tbody>
@@ -460,8 +438,8 @@
         <div class="hotline-contacts-block">
           <div class="hotline-contacts-head">
             <span class="hotline-modal-label">Contact numbers <span class="req">*</span></span>
-            <button type="button" class="btn btn-g btn-sm" id="ncAddContactBtn">
-              <i class="ti ti-plus" style="font-size:12px" aria-hidden="true"></i> Add number
+            <button type="button" class="btn btn-admin btn-sm" id="ncAddContactBtn">
+              <i class="ti ti-plus" aria-hidden="true"></i> Add number
             </button>
           </div>
           <div id="nc-contacts-list" class="hotline-contacts-list" aria-label="Contact numbers"></div>

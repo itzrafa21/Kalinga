@@ -1,0 +1,185 @@
+/* Shared admin search fields + primary Add/Create buttons */
+
+body.admin-app th.th-sortable,
+body.admin-app .admin-sortable-th {
+  white-space: nowrap;
+  user-select: none;
+}
+
+body.admin-app .th-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+body.admin-app .th-sort-btn:hover {
+  color: inherit;
+  opacity: 0.92;
+}
+
+body.admin-app .th-sort-icon {
+  font-size: 12px;
+  font-weight: normal;
+  opacity: 0.85;
+  line-height: 1;
+}
+
+body.admin-app .th-sort-btn:hover .th-sort-icon {
+  opacity: 1;
+}
+
+/* Status / Actions column headers (and cells) centered across admin tables */
+body.admin-app table thead th.col-status,
+body.admin-app table thead th.th-status,
+body.admin-app table thead th.col-actions,
+body.admin-app table thead th.th-controls,
+body.admin-app table tbody td.col-status,
+body.admin-app table tbody td.td-status,
+body.admin-app table tbody td.col-actions,
+body.admin-app table tbody td.hotline-controls {
+  text-align: center;
+}
+
+body.admin-app .search-box,
+body.admin-app input.form-control.search-box {
+  box-sizing: border-box;
+  min-width: 280px;
+  width: 340px;
+  max-width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 12px;
+  line-height: 1.2;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  color: #0f172a;
+  flex: 0 0 auto;
+}
+
+body.admin-app .search-box:focus {
+  outline: none;
+  border-color: #166534;
+  box-shadow: 0 0 0 2px #dcfce7;
+}
+
+body.admin-app .filter-dropdown {
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 12px;
+  line-height: 1.2;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  color: #0f172a;
+  flex: 0 0 auto;
+}
+
+body.admin-app .filter-dropdown:focus {
+  outline: none;
+  border-color: #166534;
+  box-shadow: 0 0 0 2px #dcfce7;
+}
+
+body.admin-app .btn-admin,
+body.admin-app .btn-g,
+body.admin-app .btn-add-hotline,
+body.admin-app .btn-add-recognition {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 1px solid #166534;
+  background: #166534;
+  color: #fff !important;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  font-family: inherit;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+body.admin-app .btn-admin:hover,
+body.admin-app .btn-g:hover,
+body.admin-app .btn-add-hotline:hover,
+body.admin-app .btn-add-recognition:hover {
+  background: #14532d;
+  border-color: #14532d;
+  color: #fff !important;
+  transform: none;
+  box-shadow: none;
+}
+
+body.admin-app .btn-admin:disabled,
+body.admin-app .btn-admin:disabled:hover,
+body.admin-app .btn-g:disabled,
+body.admin-app .btn-g:disabled:hover,
+body.admin-app .btn-add-recognition:disabled,
+body.admin-app .btn-add-recognition:disabled:hover {
+  background: #94a3b8;
+  border-color: #94a3b8;
+  color: #fff !important;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+body.admin-app .btn-admin.btn-sm,
+body.admin-app .btn-g.btn-sm {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+
+body.admin-app .btn-admin i,
+body.admin-app .btn-g i {
+  font-size: 14px;
+  line-height: 1;
+}
+
+html[data-theme="dark"] body.admin-app .search-box,
+html[data-theme="dark"] body.admin-app .filter-dropdown {
+  background: #0f172a;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+html[data-theme="dark"] body.admin-app .search-box:focus,
+html[data-theme="dark"] body.admin-app .filter-dropdown:focus {
+  border-color: #166534;
+  box-shadow: 0 0 0 2px rgba(22, 101, 52, 0.35);
+}
+
+html[data-theme="dark"] body.admin-app .btn-admin,
+html[data-theme="dark"] body.admin-app .btn-g,
+html[data-theme="dark"] body.admin-app .btn-add-hotline,
+html[data-theme="dark"] body.admin-app .btn-add-recognition {
+  background: #166534;
+  border-color: #166534;
+  color: #fff !important;
+}
+
+html[data-theme="dark"] body.admin-app .btn-admin:hover,
+html[data-theme="dark"] body.admin-app .btn-g:hover,
+html[data-theme="dark"] body.admin-app .btn-add-hotline:hover,
+html[data-theme="dark"] body.admin-app .btn-add-recognition:hover {
+  background: #14532d;
+  border-color: #14532d;
+}
