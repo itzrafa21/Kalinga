@@ -182,9 +182,18 @@ function decisionReasonInfo(notice) {
     return { decision, label: "Decision notes", reason };
 }
 
+/** @param {ComplianceNotice | null | undefined} notice */
+function isResolvedCompliance(notice) {
+    const raw = String(notice?.status || "").toLowerCase();
+    if (raw === "resolved" || raw === "reviewed" || raw === "closed_resolved") return true;
+    const decision = normalizeAdminDecision(notice?.adminDecision);
+    return decision === "accepted" || decision === "deactivated" || decision === "removed";
+}
+
 /** Organization action status for the table (not admin decision). */
 /** @param {ComplianceNotice} notice */
 function orgActionStatus(notice) {
+    if (isResolvedCompliance(notice)) return "resolved";
     const raw = String(notice.status || "awaiting_response").toLowerCase();
     if (raw === "responded" || raw === "response_received") return "responded";
     if (raw === "overdue") return "overdue";
@@ -220,6 +229,7 @@ function statusPill(status) {
             className: "mission-status--awaiting",
         },
         responded: { label: "Responded", className: "mission-status--responded" },
+        resolved: { label: "Resolved", className: "mission-status--resolved" },
         overdue: { label: "Overdue", className: "mission-status--overdue" },
     };
     const meta = map[status] || {
@@ -236,12 +246,14 @@ function typeLabel(type) {
 }
 
 function statusBadgeClass(status) {
+    if (status === "resolved") return "cmp-status-badge--resolved";
     if (status === "responded") return "cmp-status-badge--responded";
     if (status === "overdue") return "cmp-status-badge--overdue";
     return "cmp-status-badge--awaiting";
 }
 
 function statusText(status) {
+    if (status === "resolved") return "Resolved";
     if (status === "responded") return "Responded";
     if (status === "overdue") return "Overdue";
     return "Awaiting response";
@@ -259,15 +271,109 @@ function targetHref(notice) {
     return "";
 }
 
+function noticeTimeMs(notice) {
+    return toDate(notice?.createdAt)?.getTime() || 0;
+}
+
+/** One row per report: warning, follow-ups, and responses stay together. */
+function buildReportThreads(notices) {
+    /** @type {Map<string, ComplianceNotice[]>} */
+    const groups = new Map();
+    for (const notice of notices) {
+        const key = String(notice.reportId || notice.id || "").trim() || notice.id;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(notice);
+    }
+
+    const threads = [];
+    for (const [threadKey, items] of groups) {
+        const messages = [...items].sort((a, b) => noticeTimeMs(a) - noticeTimeMs(b));
+        const latest = messages[messages.length - 1];
+        const resolved = messages.some((item) => isResolvedCompliance(item));
+        const latestStatus = resolved ? "resolved" : orgActionStatus(latest);
+        const latestOpen = latestStatus === "awaiting_response" || latestStatus === "overdue";
+        const focus = latest;
+        const firstWarning = messages.find((item) => item.type === "warning");
+        threads.push({
+            ...focus,
+            status: resolved ? "resolved" : focus.status,
+            threadKey,
+            messages,
+            replyNotice: latestOpen ? latest : null,
+            type: firstWarning?.type || messages[0]?.type || focus.type,
+            reportDisplayId:
+                messages.find((item) => item.reportDisplayId)?.reportDisplayId ||
+                focus.reportDisplayId,
+            targetName:
+                messages.find((item) => item.targetName)?.targetName || focus.targetName,
+            createdAt: messages[0]?.createdAt || focus.createdAt,
+        });
+    }
+
+    threads.sort((a, b) => noticeTimeMs(b.messages[b.messages.length - 1]) - noticeTimeMs(a.messages[a.messages.length - 1]));
+    return threads;
+}
+
+function evidenceListHtml(files) {
+    const list = Array.isArray(files) ? files : [];
+    if (!list.length) return "";
+    return `<ul class="cmp-evidence-list">${list
+        .map((file) => {
+            const name = escapeHtml(file?.name || "Attachment");
+            const url = String(file?.url || "").trim();
+            return url
+                ? `<li><button type="button" class="cmp-doc-view" data-doc-url="${escapeHtml(url)}" data-doc-name="${name}">${name}</button></li>`
+                : `<li>${name}</li>`;
+        })
+        .join("")}</ul>`;
+}
+
+function threadMessageHtml(notice) {
+    const title =
+        notice.type === "warning"
+            ? "Warning"
+            : notice.type === "reply"
+              ? "Follow-up"
+              : "Notice";
+    const parts = [];
+    if (notice.message) parts.push(notice.message);
+    if (notice.type === "warning" && notice.correctiveAction) {
+        parts.push(`Corrective action: ${notice.correctiveAction}`);
+    }
+    if (notice.requestDocuments) parts.push("Supporting documents requested.");
+    const when = formatDateTime(toDate(notice.createdAt));
+    const responseText = String(notice.responseMessage || "").trim();
+    const responseWhen = formatDateTime(toDate(notice.responseAt));
+    const responseBlock = responseText
+        ? `<div class="cmp-thread-item cmp-thread-item--response">
+        <div class="cmp-thread-item__head">
+          <span>Organization response</span>
+          <span class="cmp-thread-item__meta">${escapeHtml(responseWhen === "—" ? "" : responseWhen)}</span>
+        </div>
+        <p class="cmp-thread-item__body">${escapeHtml(responseText)}</p>
+        ${evidenceListHtml(notice.responseEvidence)}
+      </div>`
+        : "";
+    return `<div class="cmp-thread-item">
+      <div class="cmp-thread-item__head">
+        <span>${escapeHtml(title)}</span>
+        <span class="cmp-thread-item__meta">${escapeHtml(when === "—" ? "" : when)}</span>
+      </div>
+      <p class="cmp-thread-item__body">${escapeHtml(parts.join("\n\n") || "—")}</p>
+    </div>${responseBlock}`;
+}
+
 function paintStats(rows) {
     const root = document.getElementById("orgComplianceStats");
     if (!root) return;
     let awaiting = 0;
     let overdue = 0;
     let responded = 0;
+    let resolved = 0;
     rows.forEach((row) => {
         const status = orgActionStatus(row);
-        if (status === "responded") responded += 1;
+        if (status === "resolved") resolved += 1;
+        else if (status === "responded") responded += 1;
         else if (status === "overdue") overdue += 1;
         else awaiting += 1;
     });
@@ -275,6 +381,7 @@ function paintStats(rows) {
         { title: "Awaiting response", value: awaiting, icon: "bi-hourglass-split" },
         { title: "Overdue", value: overdue, icon: "bi-exclamation-triangle" },
         { title: "Responded", value: responded, icon: "bi-chat-left-text" },
+        { title: "Resolved", value: resolved, icon: "bi-check-circle" },
         { title: "Total notices", value: rows.length, icon: "bi-list-check" },
     ];
     root.innerHTML = cards
@@ -290,22 +397,26 @@ function paintStats(rows) {
         .join("");
 }
 
-/** @returns {ComplianceNotice[]} */
+/** @returns {Array<ComplianceNotice & {threadKey: string, messages: ComplianceNotice[], replyNotice: ComplianceNotice | null}>} */
 function filteredNotices() {
     const q = String(searchQuery || "").trim().toLowerCase();
-    return allNotices.filter((notice) => {
+    return buildReportThreads(allNotices).filter((notice) => {
         const status = orgActionStatus(notice);
         if (statusFilter !== "all" && status !== statusFilter) return false;
         if (!q) return true;
         const hay = [
             notice.reportDisplayId,
             notice.targetName,
-            notice.message,
-            notice.correctiveAction,
             notice.type,
             notice.adminDecision,
             notice.adminDecisionRemarks,
             adminDecisionLabel(notice.adminDecision),
+            ...(notice.messages || []).flatMap((item) => [
+                item.message,
+                item.correctiveAction,
+                item.responseMessage,
+                item.type,
+            ]),
         ]
             .join(" ")
             .toLowerCase();
@@ -358,7 +469,7 @@ async function loadNotices() {
         });
 
         allNotices = await enrichNoticesWithReportDecisions(allNotices);
-        paintStats(allNotices);
+        paintStats(buildReportThreads(allNotices));
         ensurePagination();
         tablePagination?.resetPage();
         tablePagination?.paint();
@@ -413,6 +524,11 @@ async function enrichNoticesWithReportDecisions(notices) {
         const report = reportMap.get(notice.reportId);
         if (!report) return notice;
         const decision = String(notice.adminDecision || report.decision || "");
+        const reportStatus = String(report.status || "").toLowerCase();
+        const reportResolved =
+            reportStatus === "resolved" ||
+            reportStatus === "reviewed" ||
+            reportStatus === "closed_resolved";
         const remarks = String(
             notice.adminDecisionRemarks ||
                 notice.dismissRemarks ||
@@ -423,6 +539,7 @@ async function enrichNoticesWithReportDecisions(notices) {
         ).trim();
         return {
             ...notice,
+            status: reportResolved ? "resolved" : notice.status,
             adminDecision: decision,
             adminDecisionRemarks: remarks,
             dismissRemarks: String(notice.dismissRemarks || report.dismissRemarks || ""),
@@ -477,14 +594,14 @@ function renderTablePage(rows) {
             const status = orgActionStatus(notice);
             const canRespond = canRespondToNotice(notice);
             const actionLabel = canRespond ? "Respond" : "View";
-            return `<tr data-notice-id="${escapeHtml(notice.id)}">
+            return `<tr data-notice-id="${escapeHtml(notice.threadKey || notice.id)}">
           <td><span class="compliance-report-id">${escapeHtml(notice.reportDisplayId || notice.reportId || "—")}</span></td>
           <td><span class="compliance-type">${escapeHtml(typeLabel(notice.type))}</span></td>
           <td>${escapeHtml(notice.targetName || "—")}</td>
           <td>${formatDeadlineCell(notice.deadlineAt)}</td>
           <td class="col-status">${statusPill(status)}</td>
           <td class="col-actions text-nowrap">
-            <button type="button" class="btn btn-sm btn-outline-info js-open-notice" data-notice-id="${escapeHtml(notice.id)}" title="${escapeHtml(actionLabel)} notice">
+            <button type="button" class="btn btn-sm btn-outline-info js-open-notice" data-notice-id="${escapeHtml(notice.threadKey || notice.id)}" title="${escapeHtml(actionLabel)} notice">
               ${escapeHtml(actionLabel)}
             </button>
           </td>
@@ -495,7 +612,9 @@ function renderTablePage(rows) {
     tbody.querySelectorAll(".js-open-notice").forEach((btn) => {
         btn.addEventListener("click", () => {
             const id = btn.getAttribute("data-notice-id");
-            const notice = allNotices.find((n) => n.id === id);
+            const notice = buildReportThreads(allNotices).find(
+                (item) => item.threadKey === id || item.id === id
+            );
             if (notice) openNoticeModal(notice);
         });
     });
@@ -507,9 +626,12 @@ function renderTable() {
     tablePagination?.paint();
 }
 
-/** @param {ComplianceNotice} notice */
+/** @param {ComplianceNotice & {messages?: ComplianceNotice[], replyNotice?: ComplianceNotice | null}} notice */
 function openNoticeModal(notice) {
-    activeNotice = notice;
+    const messages = Array.isArray(notice.messages) && notice.messages.length
+        ? notice.messages
+        : [notice];
+    activeNotice = notice.replyNotice || messages[messages.length - 1] || notice;
     const overlay = document.getElementById("orgComplianceModal");
     const title = document.getElementById("orgComplianceModalTitle");
     const badge = document.getElementById("orgComplianceModalStatusBadge");
@@ -523,8 +645,6 @@ function openNoticeModal(notice) {
     const err = document.getElementById("orgComplianceFormError");
     const docsOptional = document.getElementById("orgComplianceEvidenceOptional");
     const reasonCallout = document.getElementById("orgComplianceReasonCallout");
-    const reasonLabel = document.getElementById("orgComplianceReasonLabel");
-    const reasonValue = document.getElementById("orgComplianceReasonValue");
 
     if (!overlay || !kv) return;
 
@@ -566,33 +686,12 @@ function openNoticeModal(notice) {
         )
         .join("");
 
-    const calloutText =
-        notice.type === "warning"
-            ? notice.message || notice.correctiveAction || ""
-            : notice.message || "";
-    if (reasonCallout) {
-        if (calloutText || (notice.type === "warning" && notice.correctiveAction)) {
-            reasonCallout.hidden = false;
-            if (reasonLabel) {
-                reasonLabel.textContent =
-                    notice.type === "warning"
-                        ? "Warning details"
-                        : notice.type === "reply"
-                          ? "Admin reply"
-                          : "Notice";
-            }
-            if (reasonValue) {
-                const parts = [];
-                if (notice.message) parts.push(notice.message);
-                if (notice.type === "warning" && notice.correctiveAction) {
-                    parts.push(`Corrective action: ${notice.correctiveAction}`);
-                }
-                reasonValue.textContent = parts.join("\n\n") || "—";
-            }
-        } else {
-            reasonCallout.hidden = true;
-        }
+    const threadHost = document.getElementById("orgComplianceThread");
+    if (threadHost) {
+        threadHost.hidden = false;
+        threadHost.innerHTML = `<div class="cmp-thread">${messages.map((item) => threadMessageHtml(item)).join("")}</div>`;
     }
+    if (reasonCallout) reasonCallout.hidden = true;
 
     if (adminDecisionHost) {
         if (decisionLabel && reasonInfo.decision !== "dismissed") {
@@ -628,7 +727,7 @@ function openNoticeModal(notice) {
     }
 
     if (form) form.hidden = !canRespond;
-    if (respondedView) respondedView.hidden = canRespond;
+    if (respondedView) respondedView.hidden = true;
     if (submitBtn) submitBtn.hidden = !canRespond;
 
     if (openTargetBtn) {
@@ -638,28 +737,6 @@ function openNoticeModal(notice) {
         } else {
             openTargetBtn.removeAttribute("href");
             openTargetBtn.hidden = true;
-        }
-    }
-
-    if (!canRespond) {
-        const submitted = document.getElementById("orgComplianceSubmittedResponse");
-        const evidenceHost = document.getElementById("orgComplianceSubmittedEvidence");
-        if (submitted) submitted.textContent = notice.responseMessage || "—";
-        if (evidenceHost) {
-            const files = notice.responseEvidence || [];
-            if (!files.length) {
-                evidenceHost.innerHTML = "";
-            } else {
-                evidenceHost.innerHTML = `<ul class="cmp-evidence-list">${files
-                    .map((f) => {
-                        const name = escapeHtml(f.name || "Attachment");
-                        const url = String(f.url || "").trim();
-                        return url
-                            ? `<li><button type="button" class="cmp-doc-view" data-doc-url="${escapeHtml(url)}" data-doc-name="${name}">${name}</button></li>`
-                            : `<li>${name}</li>`;
-                    })
-                    .join("")}</ul>`;
-            }
         }
     }
 

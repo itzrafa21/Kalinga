@@ -907,10 +907,6 @@ function hasOrganizationResponse() {
     return activeNotices.some((notice) => isNoticeAnswered(notice));
 }
 
-function hasOpenAwaitingNotice() {
-    return activeNotices.some((notice) => !isNoticeAnswered(notice));
-}
-
 /** @param {ReportStatusUi} status */
 function syncStatusBadge(status) {
     const badge = document.getElementById("reportModalStatusBadge");
@@ -927,15 +923,19 @@ function syncReportActionMenu(row) {
     const warningBtn = document.getElementById("reportModalWarningBtn");
     const actionable = row.status === "pending" || row.status === "under_review";
     const orgResponded = hasOrganizationResponse();
-    const waitingOnOrg = hasOpenAwaitingNotice();
-    const showWarning = actionable && !orgResponded && !waitingOnOrg;
-    const showReply = actionable && orgResponded && !waitingOnOrg;
+    const hasNotices = activeNotices.length > 0;
+    const showWarning = actionable && !hasNotices;
+    const showReply = actionable && hasNotices;
 
     if (noticeRow) noticeRow.hidden = !(showWarning || showReply);
     if (warningBtn) {
         warningBtn.hidden = !(showWarning || showReply);
         warningBtn.dataset.mode = showReply ? "reply" : "warning";
-        warningBtn.textContent = showReply ? "Reply" : "Issue Warning";
+        warningBtn.textContent = showReply
+            ? orgResponded
+                ? "Reply"
+                : "Follow-up"
+            : "Issue Warning";
         warningBtn.classList.toggle("is-warning", showWarning);
         warningBtn.classList.toggle("is-review", showReply);
     }
@@ -953,7 +953,13 @@ function renderHistory() {
         return;
     }
 
-    host.innerHTML = activeNotices
+    const ordered = [...activeNotices].sort((a, b) => {
+        const left = parseReportDate(a.createdAt)?.getTime() || 0;
+        const right = parseReportDate(b.createdAt)?.getTime() || 0;
+        return left - right;
+    });
+
+    host.innerHTML = `<div class="reports-history-item reports-history-thread">${ordered
         .map((notice) => {
             const title =
                 notice.type === "warning"
@@ -1018,7 +1024,7 @@ function renderHistory() {
           ${responseBlock}
         </div>`;
         })
-        .join("");
+        .join("")}</div>`;
 
     wireReportEvidenceViews(host);
 }
@@ -1337,6 +1343,10 @@ async function reflectAdminDecisionToOrg(row, decision, remarks = "") {
     }
     if (decision === "deactivate" || decision === "remove") {
         payload.decisionFindings = reason;
+    }
+    if (decision === "accepted" || decision === "deactivate" || decision === "remove") {
+        payload.status = "resolved";
+        payload.resolvedAt = serverTimestamp();
     }
 
     try {

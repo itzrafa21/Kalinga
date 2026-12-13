@@ -354,6 +354,21 @@
       padding: 0.75rem 0.85rem;
       background: #f8fafc;
     }
+    .reports-history-thread {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+    .reports-history-thread > .reports-history-item {
+      border: none;
+      border-radius: 0;
+      padding: 0;
+      background: transparent;
+    }
+    .reports-history-thread > .reports-history-item + .reports-history-item {
+      border-top: 1px solid #e2e8f0;
+      padding-top: 0.85rem;
+    }
     .reports-history-item-head {
       display: flex;
       justify-content: space-between;

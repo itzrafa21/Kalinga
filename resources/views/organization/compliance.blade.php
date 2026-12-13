@@ -17,7 +17,7 @@
   <style>
     .stats {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(5, minmax(0, 1fr));
       gap: 1rem;
       margin-bottom: 1.5rem;
     }
@@ -180,6 +180,7 @@
     }
     .mission-status--awaiting { background: #fef3c7; color: #92400e; }
     .mission-status--responded { background: #dbeafe; color: #1e40af; }
+    .mission-status--resolved { background: #dcfce7; color: #166534; }
     .mission-status--overdue { background: #fee2e2; color: #991b1b; }
     .mission-status--accepted { background: #dcfce7; color: #166534; }
     .mission-status--dismissed { background: #e2e8f0; color: #475569; }
@@ -290,6 +291,7 @@
     }
     .cmp-status-badge--awaiting { background: #fef3c7; color: #92400e; }
     .cmp-status-badge--responded { background: #d1fae5; color: #065f46; }
+    .cmp-status-badge--resolved { background: #dcfce7; color: #166534; }
     .cmp-status-badge--overdue { background: #fee2e2; color: #991b1b; }
     .cmp-kv {
       display: flex;
@@ -464,6 +466,44 @@
       word-break: break-word;
       line-height: 1.45;
     }
+    .cmp-thread {
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+      margin-top: 0.85rem;
+    }
+    .cmp-thread-item {
+      border: 1px solid #e5ebe7;
+      border-radius: 12px;
+      padding: 0.75rem 0.85rem;
+      background: #fff;
+    }
+    .cmp-thread-item--response {
+      background: #f6faf8;
+    }
+    .cmp-thread-item__head {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.5rem;
+      align-items: baseline;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #166534;
+      margin-bottom: 0.35rem;
+    }
+    .cmp-thread-item__meta {
+      font-weight: 500;
+      color: #64748b;
+      white-space: nowrap;
+    }
+    .cmp-thread-item__body {
+      margin: 0;
+      font-size: 0.9rem;
+      color: #0f172a;
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.45;
+    }
     .cmp-evidence-list {
       margin: 0.5rem 0 0;
       padding-left: 1.1rem;
@@ -502,6 +542,7 @@
             <option value="awaiting_response">Awaiting response</option>
             <option value="overdue">Overdue</option>
             <option value="responded">Responded</option>
+            <option value="resolved">Resolved</option>
           </select>
     </div>
 
@@ -561,6 +602,7 @@
       </div>
       <p class="cmp-modal-meta" id="orgComplianceModalMeta" hidden>—</p>
       <div class="cmp-kv" id="orgComplianceModalKv"></div>
+      <div id="orgComplianceThread" hidden></div>
       <div class="cmp-reason-callout" id="orgComplianceReasonCallout" hidden>
         <span class="cmp-reason-callout__label" id="orgComplianceReasonLabel">Notice</span>
         <div class="cmp-reason-callout__value" id="orgComplianceReasonValue">—</div>
