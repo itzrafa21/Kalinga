@@ -12,11 +12,13 @@ import {
   addDoc,
   setDoc,
   updateDoc,
+  deleteDoc,
   deleteField,
   serverTimestamp,
 } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import { assertOrgVerified } from "./org-verification.js";
+import { orgAlert, orgConfirm } from "./org-dialog.js";
 import {
   blockPageContent,
   requireOrgPageAccess,
@@ -485,7 +487,7 @@ function getAnnouncementBody(announcement = {}) {
 }
 
 function renderAnnouncementsSection(announcements, isOwner, inHistory, mission = null) {
-  const canAdd = isOwner && !isMissionReadOnly(mission, inHistory);
+  const canAdd = isOwner && canPostMissionAnnouncement(mission, inHistory);
   const items = Array.isArray(announcements) ? announcements : [];
   const listHtml = items.length
     ? `<div class="md-announce-list">${items
@@ -506,9 +508,16 @@ function renderAnnouncementsSection(announcements, isOwner, inHistory, mission =
               }
               <div class="md-announce-item-foot">
                 ${when ? `<div class="md-announce-meta">${escapeHtml(when)}</div>` : `<span></span>`}
-                <button type="button" class="md-announce-view-btn" data-view-announce="${escapeHtml(id)}">
-                  View full
-                </button>
+                <div class="md-announce-item-actions">
+                  <button type="button" class="md-announce-view-btn" data-view-announce="${escapeHtml(id)}">
+                    View full
+                  </button>
+                  ${
+                    canAdd && String(a.id || "").trim()
+                      ? `<button type="button" class="md-announce-remove-btn" data-remove-announce="${escapeHtml(id)}">Remove</button>`
+                      : ""
+                  }
+                </div>
               </div>
             </article>`;
         })
@@ -2242,7 +2251,7 @@ function renderMissionFrame(
   wireMissionDocumentsDownloads(container);
   wireMissionAnnouncements(
     missionId,
-    isOwner && !isMissionReadOnly(mission, inHistory),
+    isOwner && canPostMissionAnnouncement(mission, inHistory),
     user
   );
   initRosterDateSort();
@@ -2277,6 +2286,50 @@ function closeMissionAnnounceModal() {
   pendingAnnounceImages = [];
   pendingAnnounceDocs = [];
   renderPendingAnnounceFiles();
+}
+
+async function removeMissionAnnouncement(announcementId, button) {
+  const id = String(announcementId || "").trim();
+  const ctx = currentMissionContext;
+  const mission = ctx?.mission;
+  const missionId = ctx?.missionId;
+  if (!id || !missionId || !mission) return;
+  if (!canPostMissionAnnouncement(mission, ctx?.inHistory)) return;
+
+  const announcement = missionAnnouncementsCache.find(
+    (item) => String(item.id) === id
+  );
+  const title = String(announcement?.title || "this announcement").trim();
+  const ok = await orgConfirm(`Remove “${title}”? This cannot be undone.`, {
+    title: "Remove announcement",
+    confirmLabel: "Remove",
+    danger: true,
+  });
+  if (!ok) return;
+
+  const orgId = resolveMissionOrgIdForActor(mission, ctx?.user);
+  if (!orgId) {
+    await orgAlert("Missing organization id. Cannot remove this announcement.", {
+      title: "Remove failed",
+    });
+    return;
+  }
+
+  if (button) button.disabled = true;
+  try {
+    await deleteDoc(orgMissionAnnouncementDoc(orgId, missionId, id));
+    missionAnnouncementsCache = missionAnnouncementsCache.filter(
+      (item) => String(item.id) !== id
+    );
+    closeAnnouncementViewModal();
+    await refreshMissionDetails({ refresh: true, background: true });
+  } catch (e) {
+    console.error("[ERROR] remove announcement:", e);
+    await orgAlert(e?.message || "Could not remove announcement.", {
+      title: "Remove failed",
+    });
+    if (button) button.disabled = false;
+  }
 }
 
 function wireMissionAnnouncements(missionId, canAdd, user) {
@@ -2330,6 +2383,13 @@ function wireMissionAnnouncements(missionId, canAdd, user) {
   if (detailsRoot && !detailsRoot.dataset.announceViewWired) {
     detailsRoot.dataset.announceViewWired = "1";
     detailsRoot.addEventListener("click", (event) => {
+      const removeBtn = event.target.closest("[data-remove-announce]");
+      if (removeBtn && detailsRoot.contains(removeBtn)) {
+        event.preventDefault();
+        const removeId = String(removeBtn.getAttribute("data-remove-announce") || "");
+        void removeMissionAnnouncement(removeId, removeBtn);
+        return;
+      }
       const btn = event.target.closest("[data-view-announce]");
       if (!btn || !detailsRoot.contains(btn)) return;
       const id = String(btn.getAttribute("data-view-announce") || "");
@@ -2776,6 +2836,12 @@ function isMissionReadOnly(mission, inHistory) {
   }
   // Once admin-verified / published, mission details are locked.
   return isMissionVerifiedForEdit(mission);
+}
+
+function canPostMissionAnnouncement(mission, inHistory) {
+  if (inHistory) return false;
+  const status = String(mission?.status || "").toLowerCase();
+  return !["completed", "history", "closed", "rejected"].includes(status);
 }
 
 function renderOwnerFooterActions(isOwner, editUrl, inHistory, mission = null) {

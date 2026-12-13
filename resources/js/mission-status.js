@@ -65,20 +65,37 @@ function titleCaseStatus(value) {
  * Display status for admin lists/details.
  * Completed schedule wins over stored "Open" / "Approved".
  */
+function isApprovedMission(mission, statusKey) {
+    const workflow = String(mission?.workflowStatus || "").trim().toLowerCase();
+    if (workflow === "approved") return true;
+    return (
+        statusKey === "open" ||
+        statusKey === "ongoing" ||
+        statusKey === "approved" ||
+        statusKey === "published" ||
+        statusKey === "in progress" ||
+        statusKey === "in_progress" ||
+        statusKey === "completed" ||
+        statusKey === "done"
+    );
+}
+
 export function resolveMissionDisplayStatus(mission) {
     const stored = String(
         mission?.status || mission?.workflowStatus || "pending"
     ).trim();
     const key = stored.toLowerCase();
+    const approved = isApprovedMission(mission, key);
 
     if (
-        key === "pending" ||
-        key === "pending_approval" ||
-        key === "submitted" ||
-        key === "rejected" ||
-        key === "cancelled" ||
-        key === "canceled" ||
-        key === "closed"
+        !approved &&
+        (key === "pending" ||
+            key === "pending_approval" ||
+            key === "submitted" ||
+            key === "rejected" ||
+            key === "cancelled" ||
+            key === "canceled" ||
+            key === "closed")
     ) {
         if (key === "submitted" || key === "pending_approval") return "Pending";
         return titleCaseStatus(stored);

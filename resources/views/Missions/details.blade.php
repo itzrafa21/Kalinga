@@ -626,6 +626,30 @@
     .md-announce-view-btn:hover {
       background: #ecfdf3;
     }
+    .md-announce-item-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      margin-left: auto;
+    }
+    .md-announce-remove-btn {
+      border: 1px solid #fecaca;
+      background: #fff;
+      color: #b91c1c;
+      border-radius: 8px;
+      padding: 0.35rem 0.7rem;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .md-announce-remove-btn:hover {
+      background: #fef2f2;
+    }
+    .md-announce-remove-btn:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
     .md-announce-view-modal {
       width: min(560px, 100%);
       max-height: min(82vh, 720px);

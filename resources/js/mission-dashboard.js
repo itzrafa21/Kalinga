@@ -41,6 +41,7 @@ import {
     wireOrgTableRowClick,
     createOrgTablePagination,
 } from "./org-table-behavior.js";
+import { resolveMissionDisplayStatus } from "./mission-status.js";
 
 let CURRENT_USER = null;
 let allDashboardMissions = [];
@@ -199,6 +200,15 @@ onAuthStateChanged(auth, async (user) => {
     const cached = readOrgCache(actor.uid, ORG_CACHE_KEYS.DASHBOARD);
     if (cached?.payload) {
         applyCachedDashboardMissions(cached.payload);
+        void updateMissionStatuses(actor).then(async (updated) => {
+            if (updated > 0) {
+                await refreshMissionDashboard(actor, {
+                    silent: true,
+                    force: true,
+                    syncStatuses: false,
+                });
+            }
+        });
     } else {
         await refreshMissionDashboard(actor, { silent: false, force: true });
     }
@@ -217,6 +227,24 @@ onAuthStateChanged(auth, async (user) => {
     }, 5 * 60 * 1000);
 });
 
+async function missionWithSubmissionStatus(missionId, mission) {
+    if (resolveMissionDisplayStatus(mission) !== "Pending") return mission;
+    try {
+        const subSnap = await getDoc(doc(db, "mission_submissions", missionId));
+        if (!subSnap.exists()) return mission;
+        const sub = subSnap.data() || {};
+        const merged = {
+            ...mission,
+            status: sub.status || mission.status,
+            workflowStatus: sub.workflowStatus || mission.workflowStatus,
+        };
+        return resolveMissionDisplayStatus(merged) === "Pending" ? mission : merged;
+    } catch (err) {
+        console.warn("[WARN] Could not read mission submission status:", missionId, err);
+        return mission;
+    }
+}
+
 async function updateMissionStatuses(user) {
     try {
         console.log("[INFO] Updating mission statuses...");
@@ -227,13 +255,14 @@ async function updateMissionStatuses(user) {
         let updatedCount = 0;
 
         for (const docSnap of snapshot.docs) {
-            const mission = docSnap.data();
+            const stored = docSnap.data();
             const missionId = docSnap.id;
+            const mission = await missionWithSubmissionStatus(missionId, stored);
 
-            const isPending =
-    mission.status === "Pending" || mission.status === "pending";
+            const displayStatus = resolveMissionDisplayStatus(mission);
+            const isPending = displayStatus === "Pending";
 
-// Pending + end time already passed → close and move to History
+// Still waiting for approval. Once the mission is open, follow the schedule.
 if (isPending) {
     const endDate = mission.endDate || mission.date;
     if (!endDate || !mission.endTime) continue;
@@ -307,7 +336,7 @@ if (isPending) {
                 await closePendingApplicationsForMission(missionId);
             }
 
-            if (newStatus !== mission.status) {
+            if (newStatus !== stored.status) {
                 console.log(
                     `[INFO] Updating mission ${missionId}: ${mission.status} → ${newStatus}`
                 );
@@ -772,6 +801,7 @@ async function buildDashboardMission(user, docSnap, today) {
 
     const signedUp = await countApprovedForMission(missionId, user.uid);
     const createdAt = await resolveMissionCreatedAt(missionId, mission);
+    const statusSource = await missionWithSubmissionStatus(missionId, mission);
 
     return normalizeDashboardMission({
         id: missionId,
@@ -779,7 +809,8 @@ async function buildDashboardMission(user, docSnap, today) {
         organizationId: user.uid,
         missionName: mission.missionName || mission.name || "Untitled",
         type: mission.type || "—",
-        status: mission.status || "N/A",
+        status: resolveMissionDisplayStatus(statusSource),
+        workflowStatus: mission.workflowStatus || "",
         volunteersNeeded: mission.volunteers ?? 0,
         volunteers: mission.volunteers ?? 0,
         signedUp,

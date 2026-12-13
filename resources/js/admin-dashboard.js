@@ -1593,14 +1593,52 @@ async function fetchAllAdminMissionsUnion() {
             prev.orgId ||
             prev.organizationId ||
             "";
+        const prevLive = isLiveMissionRecord(prev);
+        const nextPending = isPendingMissionRecord(data);
+        const mergedData =
+            prevLive && nextPending
+                ? {
+                      ...data,
+                      status: prev.status,
+                      workflowStatus: prev.workflowStatus || data.workflowStatus,
+                  }
+                : data;
+        if (data.inHistory && prev.fromLive && prevLive) return;
         byId.set(id, {
             ...prev,
-            ...data,
+            ...mergedData,
             id,
             orgId,
             organizationId: data.organizationId || prev.organizationId || orgId,
+            fromLive: Boolean(prev.fromLive || data.fromLive),
         });
     };
+
+    function isLiveMissionRecord(data) {
+        const status = String(data?.status || "").toLowerCase();
+        const workflow = String(data?.workflowStatus || "").toLowerCase();
+        return (
+            workflow === "approved" ||
+            status === "open" ||
+            status === "ongoing" ||
+            status === "approved" ||
+            status === "published" ||
+            status === "completed"
+        );
+    }
+
+    function isPendingMissionRecord(data) {
+        if (isLiveMissionRecord(data)) return false;
+        const status = String(data?.status || "").toLowerCase();
+        const workflow = String(data?.workflowStatus || "").toLowerCase();
+        return (
+            status === "pending" ||
+            status === "submitted" ||
+            status === "pending_approval" ||
+            workflow === "submitted" ||
+            workflow === "pending"
+        );
+    }
 
     const [subsResult, orgsResult] = await Promise.allSettled([
         getDocs(collection(db, "mission_submissions")),
@@ -1627,6 +1665,7 @@ async function fetchAllAdminMissionsUnion() {
                         upsert(d.id, {
                             ...data,
                             orgId: data.orgId || data.organizationId || orgId,
+                            fromLive: true,
                         });
                     });
                 } else {
