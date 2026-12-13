@@ -395,24 +395,28 @@
     .cmp-modal-actions {
       display: flex;
       gap: 0.6rem;
-      align-items: stretch;
+      align-items: center;
+      justify-content: flex-end;
       flex-wrap: wrap;
       margin-top: 1.15rem;
     }
     .cmp-btn {
       border: none;
-      border-radius: 999px;
-      padding: 0.65rem 1.05rem;
-      font: inherit;
+      border-radius: 10px;
+      height: 40px;
+      padding: 0 1.1rem;
+      font-family: inherit;
       font-size: 0.85rem;
       font-weight: 650;
+      line-height: 1;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       text-decoration: none;
-      flex: 1 1 0;
-      min-width: 120px;
+      flex: 0 0 auto;
+      white-space: nowrap;
+      box-sizing: border-box;
     }
     .cmp-btn--ghost {
       background: #fff;

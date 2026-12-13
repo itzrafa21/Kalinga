@@ -692,16 +692,16 @@
 >
   <div class="level-modal" role="document">
     <div class="level-modal__header">
-      <h2 id="addLevelModalTitle">Add Recognition</h2>
+      <h2 id="addLevelModalTitle">Add volunteer level</h2>
       <button type="button" class="level-modal__close" id="addLevelCloseX" aria-label="Close">&times;</button>
     </div>
-    <p class="level-modal__sub">Create a volunteer level or special achievement badge.</p>
+    <p class="level-modal__sub">Create a volunteer level based on accumulated points.</p>
     <form id="addLevelForm" novalidate>
       <div class="level-modal__body">
         <input type="hidden" id="nl-edit-key" value="">
-        <label class="level-modal-field" id="nlTypeField">
+        <label class="level-modal-field" id="nlTypeField" hidden>
           <span class="level-modal-label">Recognition type <span class="req">*</span></span>
-          <select id="nl-type" name="recognitionType">
+          <select id="nl-type" name="recognitionType" disabled>
             <option value="level" selected>Volunteer Level</option>
             <option value="badge">Special Badge</option>
           </select>
