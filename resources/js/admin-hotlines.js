@@ -35,21 +35,12 @@ let createHotlineMapToken = 0;
 
 document.addEventListener("DOMContentLoaded", () => {
     checkAdminAuth();
+    wireAddHotlineModal();
 
-    document.getElementById("categoryAddBtn")?.addEventListener("click", () =>
-        showAddCategoryForm()
-    );
-    document.getElementById("categoryAddConfirmBtn")?.addEventListener("click", () =>
-        addCategoryFromForm()
-    );
-    document.getElementById("categoryAddCancelBtn")?.addEventListener("click", () =>
-        hideAddCategoryForm()
-    );
     document.getElementById("hotlineSearchInput")?.addEventListener("input", (e) => {
         const q = String(e.target.value || "").trim().toLowerCase();
         document.querySelectorAll("#hotline-categories .hotline-row").forEach((row) => {
             const categoryId = row.dataset.categoryId;
-            const detail = getDetailRow(categoryId);
             const cat = getCategoryById(categoryId);
             if (!q || !cat) {
                 row.hidden = false;
@@ -64,14 +55,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 .filter(Boolean)
                 .join(" ")
                 .toLowerCase();
-            const match = haystack.includes(q);
-            row.hidden = !match;
-            if (detail && !match) {
-                detail.hidden = true;
-                row.classList.remove("is-expanded");
-                const expandBtn = row.querySelector("[data-expand]");
-                if (expandBtn) expandBtn.setAttribute("aria-expanded", "false");
-            }
+            row.hidden = !haystack.includes(q);
         });
     });
 });
@@ -126,24 +110,118 @@ function uniqueCategoryId(base) {
     return id;
 }
 
-function uniqueNumberId(category, base) {
-    let id = base;
-    let n = 1;
-    const ids = new Set((category.numbers || []).map((num) => num.id));
-    while (ids.has(id)) id = `${base}-${n++}`;
-    return id;
-}
-
 function telHref(number) {
     return `tel:${String(number).replace(/[^\d+]/g, "")}`;
 }
 
+function sanitizeContactNumber(value) {
+    return String(value || "").replace(/\D+/g, "");
+}
+
 function contactValueHtml(num) {
-    const number = String(num.number || "").trim();
+    const number = sanitizeContactNumber(num.number);
     if (number) {
         return `<a href="${telHref(number)}" class="number-value">${escapeHtml(number)}</a>`;
     }
     return `<span class="number-value number-missing">No number yet</span>`;
+}
+
+function contactsCellHtml(cat) {
+    const numbers = [...(cat?.numbers || [])]
+        .filter(hotlineContactHasValue)
+        .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    if (!numbers.length) {
+        return `<span class="number-value number-missing">No number yet</span>`;
+    }
+    return `<div class="hotline-number-list">${numbers
+        .map((num) => {
+            const label = String(num.label || "").trim();
+            return `<div class="hotline-number-item">
+          ${label ? `<span class="number-label">${escapeHtml(label)}</span>` : ""}
+          ${contactValueHtml(num)}
+        </div>`;
+        })
+        .join("")}</div>`;
+}
+
+function uniqueNumberId(categoryNumbers, base) {
+    let id = base || `contact-${Date.now()}`;
+    let n = 1;
+    const ids = new Set((categoryNumbers || []).map((num) => num.id));
+    while (ids.has(id)) id = `${base}-${n++}`;
+    return id;
+}
+
+function renderModalContactRows(contacts = [{ id: "", label: "Main line", number: "" }]) {
+    const list = document.getElementById("nc-contacts-list");
+    if (!list) return;
+    const rows = contacts.length
+        ? contacts
+        : [{ id: "", label: "Main line", number: "" }];
+    list.innerHTML = rows
+        .map((contact, index) => {
+            const label = String(
+                contact.label || (index === 0 ? "Main line" : `Contact ${index + 1}`)
+            );
+            const number = String(contact.number || "");
+            const canRemove = rows.length > 1;
+            return `<div class="hotline-contact-row" data-contact-row>
+          <input type="text" data-contact-label placeholder="Label (optional)" value="${escapeHtml(label)}" aria-label="Contact label" autocomplete="off">
+          <input type="text" data-contact-number inputmode="numeric" pattern="[0-9]*" placeholder="Contact number" value="${escapeHtml(sanitizeContactNumber(number))}" aria-label="Contact number" autocomplete="off" required>
+          <button type="button" class="hotline-contact-remove" data-remove-contact ${canRemove ? "" : "disabled"} aria-label="Remove contact">
+            <i class="ti ti-trash" style="font-size:14px" aria-hidden="true"></i>
+          </button>
+        </div>`;
+        })
+        .join("");
+    syncModalContactRemoveState();
+}
+
+function syncModalContactRemoveState() {
+    const rows = document.querySelectorAll("#nc-contacts-list [data-contact-row]");
+    rows.forEach((row) => {
+        const btn = row.querySelector("[data-remove-contact]");
+        if (btn) btn.disabled = rows.length <= 1;
+    });
+}
+
+function collectModalContacts() {
+    return Array.from(document.querySelectorAll("#nc-contacts-list [data-contact-row]"))
+        .map((row, index) => {
+            const label =
+                row.querySelector("[data-contact-label]")?.value.trim() ||
+                (index === 0 ? "Main line" : `Contact ${index + 1}`);
+            const number = sanitizeContactNumber(
+                row.querySelector("[data-contact-number]")?.value || ""
+            );
+            return {
+                label,
+                number,
+                active: true,
+                sortOrder: index,
+            };
+        })
+        .filter((c) => c.number);
+}
+
+function addModalContactRow() {
+    const current = Array.from(
+        document.querySelectorAll("#nc-contacts-list [data-contact-row]")
+    ).map((row, index) => ({
+        label:
+            row.querySelector("[data-contact-label]")?.value.trim() ||
+            (index === 0 ? "Main line" : `Contact ${index + 1}`),
+        number: sanitizeContactNumber(
+            row.querySelector("[data-contact-number]")?.value || ""
+        ),
+    }));
+    current.push({
+        label: `Contact ${current.length + 1}`,
+        number: "",
+    });
+    renderModalContactRows(current);
+    const rows = document.querySelectorAll("#nc-contacts-list [data-contact-row]");
+    rows[rows.length - 1]?.querySelector("[data-contact-number]")?.focus();
 }
 
 function sortCategories(categories) {
@@ -176,46 +254,6 @@ function getHotlineType(cat) {
     return String(primary?.label || "").trim() || "—";
 }
 
-function getDetailRow(categoryId) {
-    if (!categoryId) return null;
-    return document.querySelector(
-        `#hotline-categories .hotline-detail-row[data-category-id="${CSS.escape(categoryId)}"]`
-    );
-}
-
-function setRowExpanded(categoryId, expanded) {
-    const row = document.getElementById("cat-" + categoryId);
-    const detail = getDetailRow(categoryId);
-    if (!row || !detail) return;
-    row.classList.toggle("is-expanded", expanded);
-    detail.hidden = !expanded;
-    const expandBtn = row.querySelector("[data-expand]");
-    if (expandBtn) expandBtn.setAttribute("aria-expanded", expanded ? "true" : "false");
-}
-
-function toggleRowExpand(categoryId) {
-    const row = document.getElementById("cat-" + categoryId);
-    if (!row) return;
-    setRowExpanded(categoryId, !row.classList.contains("is-expanded"));
-}
-
-function createNumberRowHtml(categoryId, num) {
-    const isActive = num.active !== false;
-    return `
-      <div class="number-row" data-category-id="${escapeHtml(categoryId)}" data-number-id="${escapeHtml(num.id)}">
-        <div class="number-main">
-          <span class="number-label">${escapeHtml(num.label)}</span>
-          <div class="number-contacts">${contactValueHtml(num)}</div>
-        </div>
-        <div class="cfg-right">
-          <span class="badge-pill ${isActive ? "bp-green" : "bp-gray"} num-status-pill">${isActive ? "Shown" : "Hidden"}</span>
-          <div class="toggle num-toggle ${isActive ? "on" : ""}" role="switch" aria-checked="${isActive}" tabindex="0"></div>
-          <button type="button" class="btn btn-edit btn-sm" data-edit-number aria-label="Edit contact"><i class="ti ti-pencil" style="font-size:12px"></i></button>
-          <button type="button" class="btn btn-r btn-sm" data-remove-number aria-label="Remove contact"><i class="ti ti-trash" style="font-size:12px"></i></button>
-        </div>
-      </div>`;
-}
-
 function updateMainStatusPills(categoryId) {
     const row = document.getElementById("cat-" + categoryId);
     const cat = getCategoryById(categoryId);
@@ -229,192 +267,39 @@ function updateMainStatusPills(categoryId) {
         catPill.classList.toggle("bp-gray", !isActive);
     }
 
-    const primary = getPrimaryNumber(cat);
-    const shown = primary ? primary.active !== false : false;
-    const shownPill = row.querySelector(".num-shown-pill");
-    if (shownPill) {
-        shownPill.textContent = shown ? "Shown" : "Hidden";
-        shownPill.classList.toggle("bp-green", shown);
-        shownPill.classList.toggle("bp-gray", !shown);
-    }
-
     const typeEl = row.querySelector(".hotline-type");
-    if (typeEl && !row.classList.contains("is-editing-cat")) {
-        typeEl.textContent = getHotlineType(cat);
-    }
+    if (typeEl) typeEl.textContent = getHotlineType(cat);
 
     const numberCell = row.querySelector(".hotline-number-cell");
-    if (numberCell && !row.classList.contains("is-editing-cat")) {
-        numberCell.innerHTML = primary
-            ? contactValueHtml(primary)
-            : `<span class="number-value number-missing">[Number]</span>`;
-    }
-}
-
-function mapFieldIds(categoryId) {
-    return {
-        map: `hotline-map-${categoryId}`,
-        search: `hotline-search-${categoryId}`,
-        suggestions: `hotline-suggestions-${categoryId}`,
-        location: `hotline-location-${categoryId}`,
-        latitude: `hotline-lat-${categoryId}`,
-        longitude: `hotline-lng-${categoryId}`,
-    };
-}
-
-function destroyHotlineMap(categoryId) {
-    const api = hotlineMapApis.get(categoryId);
-    if (!api) return;
-    try {
-        if (typeof api.destroy === "function") api.destroy();
-        else api.map?.remove();
-    } catch {
-        /* ignore */
-    }
-    hotlineMapApis.delete(categoryId);
+    if (numberCell) numberCell.innerHTML = contactsCellHtml(cat);
 }
 
 function destroyHotlineMaps() {
-    Array.from(hotlineMapApis.keys()).forEach((id) => destroyHotlineMap(id));
-}
-
-function categoryMapBlockHtml(cat) {
-    const ids = mapFieldIds(cat.id);
-    const coords = parseHotlineCoords(cat.latitude, cat.longitude);
-    const latValue = coords.latitude != null ? String(coords.latitude) : "";
-    const lngValue = coords.longitude != null ? String(coords.longitude) : "";
-    return `
-    <div class="hotline-map-block" data-edit-map-block hidden>
-      <div class="hotline-map-title"><i class="ti ti-map-pin" aria-hidden="true"></i> Pin location</div>
-      <div class="map-search-wrap">
-        <input
-          type="text"
-          id="${escapeHtml(ids.search)}"
-          class="hotline-map-search"
-          placeholder="Search place, barangay, landmark…"
-          autocomplete="off"
-          aria-label="Search hotline location"
-        />
-        <ul id="${escapeHtml(ids.suggestions)}" class="hotline-map-suggestions" role="listbox" aria-label="Location suggestions"></ul>
-      </div>
-      <input type="hidden" id="${escapeHtml(ids.location)}" value="${escapeHtml(cat.location || "")}" />
-      <input type="hidden" id="${escapeHtml(ids.latitude)}" value="${escapeHtml(latValue)}" />
-      <input type="hidden" id="${escapeHtml(ids.longitude)}" value="${escapeHtml(lngValue)}" />
-      <div class="map-wrap">
-        <div id="${escapeHtml(ids.map)}" class="hotline-map" aria-label="Hotline location map for ${escapeHtml(cat.name)}"></div>
-      </div>
-      <div class="add-category-actions" style="margin-top:10px;border-top:1px solid #eef2f0;padding-top:10px;">
-        <button type="button" class="btn btn-g btn-sm" data-save-category>Save</button>
-        <button type="button" class="btn btn-sm" data-cancel-category>Cancel</button>
-      </div>
-    </div>`;
-}
-
-function syncCategoryLocationFromInputs(categoryId) {
-    const cat = getCategoryById(categoryId);
-    if (!cat) return;
-
-    const ids = mapFieldIds(categoryId);
-    const location = document.getElementById(ids.location)?.value.trim() || "";
-    const coords = parseHotlineCoords(
-        document.getElementById(ids.latitude)?.value,
-        document.getElementById(ids.longitude)?.value
-    );
-
-    if (location) cat.location = location;
-    cat.latitude = coords.latitude;
-    cat.longitude = coords.longitude;
-
-    const row = document.getElementById("cat-" + categoryId);
-    const locEl = row?.querySelector(".category-location");
-    if (locEl) {
-        locEl.textContent = cat.location || "";
-        locEl.hidden = !cat.location;
-    } else if (cat.location && row && !row.classList.contains("is-editing-cat")) {
-        const agencyText = row.querySelector(".hotline-agency-text");
-        if (agencyText && !agencyText.querySelector(".category-location")) {
-            const p = document.createElement("p");
-            p.className = "category-location";
-            p.textContent = cat.location;
-            agencyText.appendChild(p);
+    Array.from(hotlineMapApis.keys()).forEach((categoryId) => {
+        const api = hotlineMapApis.get(categoryId);
+        if (!api) return;
+        try {
+            if (typeof api.destroy === "function") api.destroy();
+            else api.map?.remove();
+        } catch {
+            /* ignore */
         }
-    }
-
-    persistHotlines();
-}
-
-function bindHotlineMapPersistence(categoryId) {
-    const ids = mapFieldIds(categoryId);
-    const locationEl = document.getElementById(ids.location);
-    if (!locationEl || locationEl.dataset.mapBound === "1") return;
-    locationEl.dataset.mapBound = "1";
-    locationEl.addEventListener("change", () => {
-        syncCategoryLocationFromInputs(categoryId);
-    });
-}
-
-async function initSingleHotlineMap(categoryId) {
-    if (hotlineMapApis.has(categoryId)) return;
-    const ids = mapFieldIds(categoryId);
-    if (!document.getElementById(ids.map)) return;
-
-    destroyCreateHotlineMap();
-    // Keep only this edit map alive so WebGL contexts do not pile up.
-    Array.from(hotlineMapApis.keys())
-        .filter((id) => id !== categoryId)
-        .forEach((id) => destroyHotlineMap(id));
-
-    const ready = await ensureMapbox();
-    if (!ready) {
-        console.error("[ERROR] mapboxgl is not loaded for admin hotlines");
-        return;
-    }
-    if (hotlineMapApis.has(categoryId) || !document.getElementById(ids.map)) return;
-
-    const api = initLocationMap({
-        map: ids.map,
-        search: ids.search,
-        suggestions: ids.suggestions,
-        location: ids.location,
-        latitude: ids.latitude,
-        longitude: ids.longitude,
-        restoreGlobalName: `restoreHotlineMapPin_${categoryId}`,
-        autoInit: false,
-    });
-    if (!api) return;
-
-    hotlineMapApis.set(categoryId, api);
-    bindHotlineMapPersistence(categoryId);
-    requestAnimationFrame(() => {
-        api.resize();
-        void api.restorePin?.();
+        hotlineMapApis.delete(categoryId);
     });
 }
 
 function createCategoryCardElement(cat) {
     const isActive = cat.active !== false;
-    const numbers = cat.numbers || [];
-    const primary = getPrimaryNumber(cat);
     const typeLabel = getHotlineType(cat);
-    const shown = primary ? primary.active !== false : false;
-    const fragment = document.createDocumentFragment();
 
     const row = document.createElement("tr");
     row.className = "hotline-row";
     row.id = "cat-" + cat.id;
     row.dataset.categoryId = cat.id;
 
-    const numbersHtml =
-        numbers.length > 0
-            ? numbers.map((n) => createNumberRowHtml(cat.id, n)).join("")
-            : `<p class="numbers-empty">No contacts yet. Add a phone number for this organization.</p>`;
-
     row.innerHTML = `
       <td>
         <div class="hotline-agency">
-          <button type="button" class="hotline-expand-btn" data-expand aria-expanded="false" aria-label="Show contacts">
-            <i class="ti ti-chevron-right" aria-hidden="true"></i>
-          </button>
           <div class="hotline-agency-text">
             <div class="category-name">${escapeHtml(cat.name)}</div>
             ${cat.location ? `<p class="category-location">${escapeHtml(cat.location)}</p>` : `<p class="category-location" hidden></p>`}
@@ -422,54 +307,21 @@ function createCategoryCardElement(cat) {
         </div>
       </td>
       <td class="hotline-type">${escapeHtml(typeLabel)}</td>
-      <td class="hotline-number-cell">${
-          primary
-              ? contactValueHtml(primary)
-              : `<span class="number-value number-missing">[Number]</span>`
-      }</td>
-      <td>
+      <td class="hotline-number-cell">${contactsCellHtml(cat)}</td>
+      <td class="td-status">
         <div class="hotline-status">
           <span class="badge-pill ${isActive ? "bp-green" : "bp-gray"} cat-status-pill">${isActive ? "Active" : "Hidden"}</span>
-          <span class="badge-pill ${shown ? "bp-green" : "bp-gray"} num-shown-pill">${shown ? "Shown" : "Hidden"}</span>
         </div>
       </td>
       <td class="hotline-controls">
         <div class="cfg-right">
-          <div class="toggle cat-toggle ${isActive ? "on" : ""}" role="switch" aria-checked="${isActive}" tabindex="0" aria-label="Toggle organization active"></div>
-          <button type="button" class="btn btn-edit btn-sm" data-edit-category aria-label="Edit organization"><i class="ti ti-pencil" style="font-size:12px"></i></button>
-          <button type="button" class="btn btn-r btn-sm" data-remove-category aria-label="Remove organization"><i class="ti ti-trash" style="font-size:12px"></i></button>
+          <div class="toggle cat-toggle ${isActive ? "on" : ""}" role="switch" aria-checked="${isActive}" tabindex="0" aria-label="Toggle agency active"></div>
+          <button type="button" class="btn btn-edit btn-sm" data-edit-category aria-label="Edit agency"><i class="ti ti-pencil" style="font-size:12px"></i></button>
+          <button type="button" class="btn btn-r btn-sm" data-remove-category aria-label="Remove agency"><i class="ti ti-trash" style="font-size:12px"></i></button>
         </div>
       </td>`;
 
-    const detail = document.createElement("tr");
-    detail.className = "hotline-detail-row";
-    detail.dataset.categoryId = cat.id;
-    detail.hidden = true;
-    detail.innerHTML = `
-      <td colspan="5">
-        <div class="hotline-detail">
-          <div class="numbers-block">
-            <div class="numbers-head">
-              <span class="numbers-title">Contacts</span>
-              <button type="button" class="btn btn-g btn-sm" data-add-number>
-                <i class="ti ti-plus" style="font-size:12px"></i> Add contact
-              </button>
-            </div>
-            <div class="numbers-list">${numbersHtml}</div>
-            <div class="add-number-form" data-add-number-form hidden>
-              <div class="add-row">
-                <input type="text" class="an-label" placeholder="Label (e.g. Hospital)" aria-label="Contact label" />
-                <input type="text" class="an-number" placeholder="Phone number" aria-label="Phone number" />
-                <button type="button" class="btn btn-g btn-sm" data-confirm-add-number>Add</button>
-                <button type="button" class="btn btn-sm" data-cancel-add-number>Cancel</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </td>`;
-
-    fragment.append(row, detail);
-    return fragment;
+    return row;
 }
 
 function renderHotlineCategories(categories) {
@@ -502,11 +354,6 @@ function getCategoryById(id) {
 
 function bindCategoryCard(card) {
     const categoryId = card.dataset.categoryId;
-    const detail = getDetailRow(categoryId);
-
-    card.querySelector("[data-expand]")?.addEventListener("click", () =>
-        toggleRowExpand(categoryId)
-    );
 
     card.querySelector(".cat-toggle")?.addEventListener("click", (e) => {
         const toggle = e.currentTarget;
@@ -524,49 +371,6 @@ function bindCategoryCard(card) {
     );
     card.querySelector("[data-remove-category]")?.addEventListener("click", () =>
         removeCategory(categoryId)
-    );
-    detail?.querySelector("[data-add-number]")?.addEventListener("click", () => {
-        setRowExpanded(categoryId, true);
-        showAddNumberForm(detail);
-    });
-
-    detail
-        ?.querySelectorAll(".number-row")
-        .forEach((row) => bindNumberRow(detail, row));
-
-    const confirmAdd = detail?.querySelector("[data-confirm-add-number]");
-    const cancelAdd = detail?.querySelector("[data-cancel-add-number]");
-    confirmAdd?.addEventListener("click", () => confirmAddNumber(detail, categoryId));
-    cancelAdd?.addEventListener("click", () => hideAddNumberForm(detail));
-}
-
-function bindNumberRow(scope, row) {
-    const categoryId = row.dataset.categoryId;
-    const numberId = row.dataset.numberId;
-
-    row.querySelector(".num-toggle")?.addEventListener("click", (e) => {
-        const toggle = e.currentTarget;
-        toggle.classList.toggle("on");
-        const on = toggle.classList.contains("on");
-        toggle.setAttribute("aria-checked", on ? "true" : "false");
-        const pill = row.querySelector(".num-status-pill");
-        if (pill) {
-            pill.textContent = on ? "Shown" : "Hidden";
-            pill.classList.toggle("bp-green", on);
-            pill.classList.toggle("bp-gray", !on);
-        }
-        const cat = getCategoryById(categoryId);
-        const num = cat?.numbers?.find((n) => n.id === numberId);
-        if (num) num.active = on;
-        updateMainStatusPills(categoryId);
-        persistHotlines();
-    });
-
-    row.querySelector("[data-edit-number]")?.addEventListener("click", () =>
-        toggleNumberEdit(categoryId, numberId)
-    );
-    row.querySelector("[data-remove-number]")?.addEventListener("click", () =>
-        removeNumber(categoryId, numberId)
     );
 }
 
@@ -623,44 +427,163 @@ async function initCreateHotlineMap() {
     });
 }
 
-function showAddCategoryForm() {
-    // Close any open edit maps first so WebGL contexts stay free.
-    destroyHotlineMaps();
-    document
-        .querySelectorAll("#hotline-categories .hotline-row.is-editing-cat")
-        .forEach((card) => {
-            const id = card.dataset.categoryId;
-            if (id) cancelCategoryEdit(id);
-        });
+function setAddHotlineError(message = "") {
+    const el = document.getElementById("addHotlineError");
+    if (el) el.textContent = message || "";
+}
 
-    const form = document.getElementById("add-category-form");
-    if (form) {
-        form.hidden = false;
-        document.getElementById("nc-name")?.focus();
-        // Wait a tick so the map container has layout before Mapbox init.
-        requestAnimationFrame(() => {
-            void initCreateHotlineMap();
-        });
+function resetHotlineModalFields() {
+    document.getElementById("addHotlineForm")?.reset();
+    ["nc-edit-key", "nc-name", "nc-search", "nc-location", "nc-lat", "nc-lng"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+    });
+    renderModalContactRows([{ id: "", label: "Main line", number: "" }]);
+    setAddHotlineError("");
+}
+
+function setHotlineModalChrome({ editing = false } = {}) {
+    const title = document.getElementById("addHotlineModalTitle");
+    const sub = document.getElementById("addHotlineModalSub");
+    const submit = document.getElementById("categoryAddConfirmBtn");
+    if (title) title.textContent = editing ? "Edit emergency hotline" : "Add emergency hotline";
+    if (sub) {
+        sub.textContent = editing
+            ? "Update this agency’s contact numbers and map pin."
+            : "Add an agency with contact numbers and a map pin.";
     }
+    if (submit) submit.textContent = editing ? "Save changes" : "Add emergency hotline";
+}
+
+function openHotlineModal() {
+    const overlay = document.getElementById("addHotlineModal");
+    if (!overlay) return;
+    destroyHotlineMaps();
+    overlay.hidden = false;
+    overlay.classList.add("is-open");
+    document.getElementById("nc-name")?.focus();
+    requestAnimationFrame(() => {
+        void initCreateHotlineMap();
+    });
+}
+
+function showAddCategoryForm() {
+    resetHotlineModalFields();
+    setHotlineModalChrome({ editing: false });
+    openHotlineModal();
+}
+
+function showEditCategoryForm(categoryId) {
+    const cat = getCategoryById(categoryId);
+    if (!cat) return;
+
+    resetHotlineModalFields();
+    setHotlineModalChrome({ editing: true });
+
+    const coords = parseHotlineCoords(cat.latitude, cat.longitude);
+    const editKey = document.getElementById("nc-edit-key");
+    const nameEl = document.getElementById("nc-name");
+    const locationEl = document.getElementById("nc-location");
+    const latEl = document.getElementById("nc-lat");
+    const lngEl = document.getElementById("nc-lng");
+    const searchEl = document.getElementById("nc-search");
+
+    if (editKey) editKey.value = categoryId;
+    if (nameEl) nameEl.value = cat.name || "";
+    if (locationEl) locationEl.value = cat.location || "";
+    if (latEl) latEl.value = coords.latitude != null ? String(coords.latitude) : "";
+    if (lngEl) lngEl.value = coords.longitude != null ? String(coords.longitude) : "";
+    if (searchEl) searchEl.value = cat.location || "";
+
+    const contacts = [...(cat.numbers || [])]
+        .filter(hotlineContactHasValue)
+        .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    renderModalContactRows(
+        contacts.length
+            ? contacts
+            : [{ id: "", label: "Main line", number: "" }]
+    );
+
+    openHotlineModal();
 }
 
 function hideAddCategoryForm() {
     destroyCreateHotlineMap();
-    const form = document.getElementById("add-category-form");
-    if (form) form.hidden = true;
-    ["nc-name", "nc-label", "nc-phone", "nc-search", "nc-location", "nc-lat", "nc-lng"].forEach(
-        (id) => {
-            const el = document.getElementById(id);
-            if (el) el.value = "";
-        }
+    const overlay = document.getElementById("addHotlineModal");
+    if (overlay) {
+        overlay.classList.remove("is-open");
+        overlay.hidden = true;
+    }
+    resetHotlineModalFields();
+    setHotlineModalChrome({ editing: false });
+}
+
+function wireAddHotlineModal() {
+    const overlay = document.getElementById("addHotlineModal");
+    const form = document.getElementById("addHotlineForm");
+    if (!overlay || overlay.dataset.wired === "1") return;
+    overlay.dataset.wired = "1";
+
+    document.getElementById("categoryAddBtn")?.addEventListener("click", () =>
+        showAddCategoryForm()
     );
+    document.getElementById("categoryAddCancelBtn")?.addEventListener("click", () =>
+        hideAddCategoryForm()
+    );
+    document.getElementById("addHotlineCloseX")?.addEventListener("click", () =>
+        hideAddCategoryForm()
+    );
+    document.getElementById("ncAddContactBtn")?.addEventListener("click", () =>
+        addModalContactRow()
+    );
+    document.getElementById("nc-contacts-list")?.addEventListener("click", (e) => {
+        const removeBtn = e.target.closest("[data-remove-contact]");
+        if (!removeBtn || removeBtn.disabled) return;
+        const row = removeBtn.closest("[data-contact-row]");
+        row?.remove();
+        syncModalContactRemoveState();
+    });
+    document.getElementById("nc-contacts-list")?.addEventListener("input", (e) => {
+        const input = e.target.closest("[data-contact-number]");
+        if (!input) return;
+        const cleaned = sanitizeContactNumber(input.value);
+        if (input.value !== cleaned) input.value = cleaned;
+    });
+    document.getElementById("nc-contacts-list")?.addEventListener("paste", (e) => {
+        const input = e.target.closest("[data-contact-number]");
+        if (!input) return;
+        e.preventDefault();
+        const pasted = sanitizeContactNumber(
+            e.clipboardData?.getData("text") || ""
+        );
+        const start = input.selectionStart ?? input.value.length;
+        const end = input.selectionEnd ?? input.value.length;
+        const next = sanitizeContactNumber(
+            input.value.slice(0, start) + pasted + input.value.slice(end)
+        );
+        input.value = next;
+        const cursor = Math.min(start + pasted.length, next.length);
+        input.setSelectionRange(cursor, cursor);
+    });
+    overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) hideAddCategoryForm();
+    });
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && overlay.classList.contains("is-open")) {
+            hideAddCategoryForm();
+        }
+    });
+    form?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        void addCategoryFromForm();
+    });
+    renderModalContactRows([{ id: "", label: "Main line", number: "" }]);
 }
 
 async function addCategoryFromForm() {
+    const editKey = document.getElementById("nc-edit-key")?.value?.trim() || "";
     const name = document.getElementById("nc-name")?.value.trim();
-    const label =
-        document.getElementById("nc-label")?.value.trim() || "Main line";
-    const phone = document.getElementById("nc-phone")?.value.trim() || "";
+    const contacts = collectModalContacts();
     const location = document.getElementById("nc-location")?.value.trim() || "";
     const coords = parseHotlineCoords(
         document.getElementById("nc-lat")?.value,
@@ -668,25 +591,58 @@ async function addCategoryFromForm() {
     );
 
     if (!name) {
-        await adminAlert(
-            "Organization name is required (e.g. NDRRMC, Philippine Red Cross).",
-            { title: "Missing name" }
-        );
+        setAddHotlineError("Agency name is required.");
+        document.getElementById("nc-name")?.focus();
         return;
     }
-    if (!phone) {
-        await adminAlert("Phone number is required.", { title: "Missing phone" });
+    if (!contacts.length) {
+        setAddHotlineError("Add at least one contact number.");
+        document
+            .querySelector("#nc-contacts-list [data-contact-number]")
+            ?.focus();
         return;
     }
     if (coords.latitude == null || coords.longitude == null) {
-        await adminAlert("Pin the hotline location on the map.", {
-            title: "Location required",
-        });
+        setAddHotlineError("Pin the hotline location on the map.");
+        document.getElementById("nc-search")?.focus();
+        return;
+    }
+
+    // Keep contact ids unique within this agency.
+    const usedIds = new Set();
+    const numbers = contacts.map((contact, index) => {
+        let id = slugId(contact.label) || `contact-${index + 1}`;
+        if (usedIds.has(id)) id = uniqueNumberId([...usedIds].map((x) => ({ id: x })), id);
+        usedIds.add(id);
+        return {
+            id,
+            label: contact.label,
+            number: contact.number,
+            active: true,
+            sortOrder: index,
+        };
+    });
+
+    if (editKey) {
+        const cat = getCategoryById(editKey);
+        if (!cat) {
+            setAddHotlineError("Hotline not found.");
+            return;
+        }
+        cat.name = name;
+        cat.location = location;
+        cat.latitude = coords.latitude;
+        cat.longitude = coords.longitude;
+        cat.numbers = numbers;
+        delete cat.description;
+        renderHotlineCategories(hotlineCategories);
+        hideAddCategoryForm();
+        persistHotlines();
+        flashSaved();
         return;
     }
 
     const id = uniqueCategoryId(slugId(name));
-    const contactId = slugId(label) || "main-line";
     hotlineCategories.push({
         id,
         name,
@@ -695,15 +651,7 @@ async function addCategoryFromForm() {
         longitude: coords.longitude,
         active: true,
         sortOrder: hotlineCategories.length,
-        numbers: [
-            {
-                id: contactId,
-                label,
-                number: phone,
-                active: true,
-                sortOrder: 0,
-            },
-        ],
+        numbers,
     });
     renderHotlineCategories(hotlineCategories);
     hideAddCategoryForm();
@@ -727,199 +675,17 @@ async function removeCategory(categoryId) {
 }
 
 function startCategoryEdit(categoryId) {
-    const card = document.getElementById("cat-" + categoryId);
-    const detail = getDetailRow(categoryId);
-    const cat = getCategoryById(categoryId);
-    if (!card || !detail || !cat || card.classList.contains("is-editing-cat")) return;
-
-    const agencyText = card.querySelector(".hotline-agency-text");
-    if (!agencyText) return;
-
-    agencyText.innerHTML = `
-      <input type="text" class="cat-name-in" value="${escapeHtml(cat.name)}" aria-label="Organization name" />`;
-
-    setRowExpanded(categoryId, true);
-
-    const detailRoot = detail.querySelector(".hotline-detail");
-    let mapBlock = detail.querySelector("[data-edit-map-block]");
-    if (!mapBlock && detailRoot) {
-        detailRoot.insertAdjacentHTML("afterbegin", categoryMapBlockHtml(cat));
-        mapBlock = detail.querySelector("[data-edit-map-block]");
-    }
-    if (mapBlock) mapBlock.hidden = false;
-
-    card.classList.add("is-editing-cat");
-    const cfgRight = card.querySelector(".hotline-controls .cfg-right");
-    if (cfgRight) cfgRight.hidden = true;
-
-    mapBlock
-        ?.querySelector("[data-save-category]")
-        ?.addEventListener("click", () => saveCategoryEdit(categoryId));
-    mapBlock
-        ?.querySelector("[data-cancel-category]")
-        ?.addEventListener("click", () => cancelCategoryEdit(categoryId));
-
-    card.querySelector(".cat-name-in")?.focus();
-    requestAnimationFrame(() => {
-        void initSingleHotlineMap(categoryId);
-    });
+    showEditCategoryForm(categoryId);
 }
 
 function cancelCategoryEdit(categoryId) {
-    destroyHotlineMap(categoryId);
-    renderHotlineCategories(hotlineCategories);
-}
-
-async function saveCategoryEdit(categoryId) {
-    const card = document.getElementById("cat-" + categoryId);
-    const cat = getCategoryById(categoryId);
-    if (!card || !cat) return;
-
-    const name = card.querySelector(".cat-name-in")?.value.trim();
-    if (!name) {
-        await adminAlert("Organization name is required.", { title: "Missing name" });
-        return;
+    if (document.getElementById("nc-edit-key")?.value === categoryId) {
+        hideAddCategoryForm();
     }
-
-    const ids = mapFieldIds(categoryId);
-    const location = document.getElementById(ids.location)?.value.trim() || "";
-    const coords = parseHotlineCoords(
-        document.getElementById(ids.latitude)?.value,
-        document.getElementById(ids.longitude)?.value
-    );
-    if (coords.latitude == null || coords.longitude == null) {
-        await adminAlert("Pin the hotline location on the map.", {
-            title: "Location required",
-        });
-        return;
-    }
-
-    cat.name = name;
-    cat.location = location;
-    cat.latitude = coords.latitude;
-    cat.longitude = coords.longitude;
-    delete cat.description;
-    destroyHotlineMap(categoryId);
-    renderHotlineCategories(hotlineCategories);
-    persistHotlines();
-    flashSaved();
 }
 
 function toggleCategoryEdit(categoryId) {
-    const card = document.getElementById("cat-" + categoryId);
-    if (!card) return;
-    if (card.classList.contains("is-editing-cat")) return;
-    startCategoryEdit(categoryId);
-}
-
-function showAddNumberForm(card) {
-    const form = card.querySelector("[data-add-number-form]");
-    if (form) {
-        form.hidden = false;
-        form.querySelector(".an-label")?.focus();
-    }
-}
-
-function hideAddNumberForm(card) {
-    const form = card.querySelector("[data-add-number-form]");
-    if (!form) return;
-    form.hidden = true;
-    form.querySelector(".an-label").value = "";
-    form.querySelector(".an-number").value = "";
-}
-
-async function confirmAddNumber(card, categoryId) {
-    const form = card.querySelector("[data-add-number-form]");
-    const label = form?.querySelector(".an-label")?.value.trim();
-    const number = form?.querySelector(".an-number")?.value.trim() || "";
-    if (!label) {
-        await adminAlert("Label is required.", { title: "Missing label" });
-        return;
-    }
-    if (!number) {
-        await adminAlert("Phone number is required.", { title: "Missing phone" });
-        return;
-    }
-    const cat = getCategoryById(categoryId);
-    if (!cat) return;
-    if (!cat.numbers) cat.numbers = [];
-    cat.numbers.push({
-        id: uniqueNumberId(cat, slugId(label)),
-        label,
-        number,
-        active: true,
-        sortOrder: cat.numbers.length,
-    });
-    renderHotlineCategories(hotlineCategories);
-    hideAddNumberForm(card);
-    persistHotlines();
-    flashSaved();
-}
-
-async function removeNumber(categoryId, numberId) {
-    const ok = await adminConfirm("Remove this contact?", {
-        title: "Remove contact",
-        confirmLabel: "Remove",
-        danger: true,
-    });
-    if (!ok) return;
-    const cat = getCategoryById(categoryId);
-    if (!cat?.numbers) return;
-    cat.numbers = cat.numbers.filter((n) => n.id !== numberId);
-    renderHotlineCategories(hotlineCategories);
-    persistHotlines();
-}
-
-function startNumberEdit(categoryId, numberId) {
-    const row = document.querySelector(
-        `.number-row[data-category-id="${categoryId}"][data-number-id="${numberId}"]`
-    );
-    const cat = getCategoryById(categoryId);
-    const num = cat?.numbers?.find((n) => n.id === numberId);
-    if (!row || !num || row.classList.contains("is-editing-num")) return;
-
-    row.querySelector(".number-main").innerHTML = `
-      <input type="text" class="num-label-in" value="${escapeHtml(num.label)}" aria-label="Label" />
-      <input type="text" class="num-value-in" value="${escapeHtml(num.number || "")}" aria-label="Phone number" placeholder="Phone number" />`;
-    row.classList.add("is-editing-num");
-    const btn = row.querySelector("[data-edit-number]");
-    if (btn) btn.innerHTML = '<i class="ti ti-check" style="font-size:12px"></i>';
-    row.querySelector(".num-label-in")?.focus();
-}
-
-async function saveNumberEdit(categoryId, numberId) {
-    const row = document.querySelector(
-        `.number-row[data-category-id="${categoryId}"][data-number-id="${numberId}"]`
-    );
-    const cat = getCategoryById(categoryId);
-    const num = cat?.numbers?.find((n) => n.id === numberId);
-    if (!row || !num) return;
-
-    const label = row.querySelector(".num-label-in")?.value.trim();
-    const number = row.querySelector(".num-value-in")?.value.trim() || "";
-    if (!label) {
-        await adminAlert("Label is required.", { title: "Missing label" });
-        return;
-    }
-    if (!number) {
-        await adminAlert("Phone number is required.", { title: "Missing phone" });
-        return;
-    }
-    num.label = label;
-    num.number = number;
-    delete num.email;
-    renderHotlineCategories(hotlineCategories);
-    persistHotlines();
-    flashSaved();
-}
-
-function toggleNumberEdit(categoryId, numberId) {
-    const row = document.querySelector(
-        `.number-row[data-category-id="${categoryId}"][data-number-id="${numberId}"]`
-    );
-    if (!row) return;
-    if (row.classList.contains("is-editing-num")) saveNumberEdit(categoryId, numberId);
-    else startNumberEdit(categoryId, numberId);
+    showEditCategoryForm(categoryId);
 }
 
 function normalizeCategory(cat, i) {
@@ -936,7 +702,7 @@ function normalizeCategory(cat, i) {
                 const { email: _email, ...rest } = num;
                 return {
                     ...rest,
-                    number: String(num.number || "").trim(),
+                    number: sanitizeContactNumber(num.number),
                     sortOrder: j,
                 };
             })

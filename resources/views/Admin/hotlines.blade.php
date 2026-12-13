@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Hotlines - Kalinga Admin</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
   @vite(['resources/css/app.css', 'resources/js/admin-hotlines.js'])
@@ -62,26 +63,35 @@
     .saved-flash:not([hidden]) { display: inline-flex; }
 
     .content {
-      flex: 1; overflow: hidden; display: flex; flex-direction: column;
+      flex: 1; overflow: auto; display: flex; flex-direction: column;
       padding: 16px 20px 20px; background: #f8faf9;
     }
-    .section-panel {
-      background: #fff; border: 1px solid var(--color-border);
-      border-radius: 12px; display: flex; flex-direction: column;
-      flex: 1; min-height: 0; overflow: hidden;
+    .admin-card {
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      margin-bottom: 14px;
+      background: transparent;
     }
-    .section-head {
-      padding: 16px 20px; border-bottom: 1px solid #e5efe9;
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 12px; flex-wrap: wrap;
-      flex-shrink: 0; background: #fff;
+    .admin-card .card-header {
+      background: transparent;
+      border-bottom: none;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 0 0 1rem;
+    }
+    .admin-card > .card-body {
+      padding: 0;
+      background: transparent;
     }
     .section-head-actions {
       display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      margin-left: auto;
     }
     .hotline-filter-input {
-      height: 36px; min-width: 220px; padding: 0 12px 0 34px;
-      font-size: 13px; border: 1px solid #cbd5e1; border-radius: 10px;
+      height: 36px; width: 340px; min-width: 280px; max-width: 100%;
+      padding: 0 12px 0 34px;
+      font-size: 13px; border: 1px solid #e5e7eb; border-radius: 8px;
       background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='%2394a3b8' viewBox='0 0 16 16'%3E%3Cpath d='M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z'/%3E%3C/svg%3E") no-repeat 12px center;
       color: #0f172a;
     }
@@ -89,63 +99,18 @@
       outline: none; border-color: #386b57;
       box-shadow: 0 0 0 3px rgba(56, 107, 87, 0.14);
     }
-    .section-title {
-      font-size: 18px; font-weight: 700; color: #1e3a2f;
-    }
-    .section-body { padding: 18px 20px 22px; overflow-y: auto; flex: 1; background: #f8faf9; }
-
-    .hotline-table-wrap {
-      background: #fff;
-      border: 1px solid #e2eee7;
-      border-radius: 12px;
-      overflow: hidden;
-    }
-    .hotline-table {
-      width: 100%;
-      border-collapse: collapse;
-      background: #fff;
-    }
-    .hotline-table thead th {
-      text-align: left;
-      font-size: 12px;
-      font-weight: 700;
-      color: #64748b;
-      letter-spacing: 0.02em;
-      padding: 12px 14px;
-      border-bottom: 1px solid #e2eee7;
-      background: #f8fbf9;
-      white-space: nowrap;
-    }
-    .hotline-table thead th:last-child { text-align: right; }
-    .hotline-row > td {
-      padding: 14px;
-      border-bottom: 1px solid #eef2f0;
-      vertical-align: middle;
-      font-size: 13px;
-      color: #334155;
-    }
-    .hotline-row:hover > td { background: #f8fbf9; }
-    .hotline-row.is-expanded > td { background: #f3faf6; border-bottom-color: transparent; }
-    .hotline-row.is-editing-cat > td { background: #f0fdf4; }
+    .table-responsive { border-radius: 10px; overflow: hidden; }
+    .hotline-table thead th.th-status,
+    .hotline-table thead th.th-controls { text-align: center; }
+    .hotline-table tbody td { vertical-align: middle; }
+    .hotline-table tbody td.td-status,
+    .hotline-table tbody td.hotline-controls { text-align: center; }
     .hotline-agency {
       display: flex;
       align-items: flex-start;
       gap: 8px;
       min-width: 220px;
     }
-    .hotline-expand-btn {
-      width: 28px; height: 28px; flex-shrink: 0;
-      display: inline-flex; align-items: center; justify-content: center;
-      border: 1px solid #d8e8df; border-radius: 8px;
-      background: #fff; color: #386b57; cursor: pointer;
-      margin-top: 1px;
-    }
-    .hotline-expand-btn:hover { background: #eff8f3; }
-    .hotline-expand-btn i {
-      font-size: 16px;
-      transition: transform 0.15s ease;
-    }
-    .hotline-row.is-expanded .hotline-expand-btn i { transform: rotate(90deg); }
     .hotline-agency-text { min-width: 0; flex: 1; }
     .category-name {
       font-size: 14px; font-weight: 700; color: #163d30;
@@ -168,56 +133,9 @@
       font-size: 12px; font-weight: 500; color: var(--color-muted);
     }
     .hotline-status {
-      display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+      display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center;
     }
-    .hotline-controls .cfg-right { justify-content: flex-end; }
-    .hotline-detail-row > td {
-      padding: 0 14px 16px;
-      border-bottom: 1px solid #eef2f0;
-      background: #f8fbf9;
-    }
-    .hotline-detail {
-      border: 1px solid #d8e8df;
-      border-radius: 10px;
-      background: #fff;
-      overflow: hidden;
-    }
-    .cat-name-in, .cat-location-in {
-      width: 100%; max-width: 420px; height: 34px; padding: 0 10px;
-      font-size: 13px; border: 1px solid #cbd5e1; border-radius: 8px;
-      margin-bottom: 6px; background: #fff;
-    }
-
-    .numbers-block { padding: 14px 16px 16px; background: #fff; }
-    .numbers-head {
-      display: flex; align-items: center; justify-content: space-between;
-      margin-bottom: 10px; gap: 8px;
-    }
-    .numbers-title {
-      font-size: 11px; font-weight: 700; color: #386b57;
-      text-transform: uppercase; letter-spacing: 0.05em;
-    }
-    .numbers-list { display: flex; flex-direction: column; gap: 8px; }
-    .numbers-empty {
-      font-size: 12px; color: var(--color-muted);
-      padding: 8px 0; font-style: italic;
-    }
-
-    .number-row {
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 10px; padding: 10px 12px;
-      background: #f8fbf9; border: 1px solid #e2eee7; border-radius: 10px;
-      transition: border-color 0.15s ease, background 0.15s ease;
-    }
-    .number-row:hover { border-color: #9fd0b6; background: #f2f9f5; }
-    .number-main { flex: 1; min-width: 0; }
-    .number-label {
-      display: block; font-size: 12px; font-weight: 600; color: #334155;
-      margin-bottom: 2px;
-    }
-    .number-contacts {
-      display: flex; flex-direction: column; gap: 2px;
-    }
+    .hotline-controls .cfg-right { justify-content: center; }
     a.number-value {
       font-size: 14px; font-weight: 700; color: #166534;
       text-decoration: none;
@@ -225,12 +143,6 @@
     }
     a.number-value:hover { text-decoration: underline; color: #14532d; }
     .number-missing { font-size: 12px; font-weight: 500; color: var(--color-muted); }
-    .num-label-in, .num-value-in {
-      display: block; width: 100%; max-width: 280px;
-      height: 32px; padding: 0 10px; margin-bottom: 6px;
-      font-size: 12px; border: 1px solid #cbd5e1; border-radius: 8px;
-      background: #fff;
-    }
 
     .cfg-right {
       display: flex; align-items: center; gap: 8px;
@@ -270,39 +182,127 @@
     .btn-edit { color: #2563eb; border-color: #bfdbfe; background: #fff; }
     .btn-edit:hover { background: #eff6ff; }
 
-    .add-category-form-wrap { margin-bottom: 18px; }
-    .add-category-panel {
-      padding: 18px; background: #ffffff;
-      border: 1px solid #b7d8c6; border-radius: 14px;
-      box-shadow: 0 4px 16px rgba(56, 107, 87, 0.08);
-      display: flex; flex-direction: column; gap: 12px;
+    .hotline-modal-overlay {
+      position: fixed; inset: 0; background: rgba(15, 36, 25, 0.55);
+      display: none; align-items: center; justify-content: center;
+      z-index: 4200; padding: 1rem;
     }
-    .add-category-panel .add-row {
-      display: flex; gap: 10px; flex-wrap: wrap;
-      padding: 0; background: transparent; border: none; border-radius: 0;
+    .hotline-modal-overlay.is-open { display: flex; }
+    .hotline-modal-overlay[hidden] { display: none !important; }
+    .hotline-modal {
+      width: min(100%, 640px); max-height: min(92vh, 820px);
+      background: #fff; border-radius: 16px;
+      padding: 1.25rem 1.3rem 1.15rem; box-shadow: 0 18px 48px rgba(15, 23, 42, 0.22);
+      display: flex; flex-direction: column; overflow: hidden;
     }
-    .add-row, .add-category-form-wrap .add-row {
-      display: flex; gap: 8px; flex-wrap: wrap;
-      padding: 12px; background: #f8fbf9;
-      border: 1px dashed #b7d8c6; border-radius: 10px;
+    .hotline-modal__header {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem;
+      margin-bottom: 0.15rem; flex-shrink: 0;
     }
-    .add-row input {
-      flex: 1; min-width: 160px; height: 36px; padding: 0 12px;
-      font-size: 13px; border: 1px solid #cbd5e1; border-radius: 8px;
-      background: #fff;
+    .hotline-modal h2 {
+      margin: 0; font-size: 1.2rem; color: #0f172a;
+      font-weight: 700; letter-spacing: -0.02em;
     }
-    .add-row input:focus {
-      outline: none; border-color: #386b57;
-      box-shadow: 0 0 0 3px rgba(56, 107, 87, 0.14);
+    .hotline-modal__close {
+      width: 32px; height: 32px; border: none; border-radius: 50%;
+      background: #f3f4f6; color: #6b7280; font-size: 1.15rem; line-height: 1;
+      cursor: pointer; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
     }
-    .add-category-actions {
-      display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end;
-      padding-top: 6px; border-top: 1px solid #eef2f0;
+    .hotline-modal__close:hover { background: #e5e7eb; color: #111827; }
+    .hotline-modal__sub {
+      margin: 0.2rem 0 1rem; font-size: 0.875rem; font-weight: 500;
+      color: #64748b; line-height: 1.45; flex-shrink: 0;
     }
-    .add-category-panel .hotline-map-block {
-      padding: 0; border-bottom: none;
+    #addHotlineForm {
+      display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden;
     }
-    .add-number-form { margin-top: 10px; }
+    .hotline-modal__body {
+      overflow-y: auto; flex: 1; min-height: 0; padding-right: 0.35rem;
+      overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    }
+    .hotline-modal-field { display: block; margin-bottom: 0.9rem; }
+    .hotline-modal-field > .hotline-modal-label {
+      display: block; font-size: 0.8125rem; font-weight: 700;
+      color: #334155; margin-bottom: 0.35rem;
+    }
+    .hotline-modal-field .req { color: #dc2626; }
+    .hotline-modal-field input[type="text"] {
+      width: 100%; height: 42px; padding: 0 0.75rem; border: 1px solid #d1d5db;
+      border-radius: 10px; font: inherit; font-size: 0.9rem; color: #111827; background: #fff;
+      box-sizing: border-box;
+    }
+    .hotline-modal-field input:focus {
+      outline: none; border-color: #166534;
+      box-shadow: 0 0 0 3px rgba(22, 101, 52, 0.15);
+    }
+    .hotline-contacts-block { margin-bottom: 0.9rem; }
+    .hotline-contacts-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 0.45rem;
+    }
+    .hotline-contacts-head .hotline-modal-label { margin: 0; }
+    .hotline-contacts-list { display: flex; flex-direction: column; gap: 8px; }
+    .hotline-contact-row {
+      display: grid; grid-template-columns: 1fr 1.2fr auto; gap: 8px; align-items: center;
+    }
+    .hotline-contact-row input {
+      width: 100%; height: 40px; padding: 0 0.75rem; border: 1px solid #d1d5db;
+      border-radius: 10px; font: inherit; font-size: 0.9rem; color: #111827; background: #fff;
+      box-sizing: border-box;
+    }
+    .hotline-contact-row input:focus {
+      outline: none; border-color: #166534;
+      box-shadow: 0 0 0 3px rgba(22, 101, 52, 0.15);
+    }
+    .hotline-contact-remove {
+      width: 40px; height: 40px; border: 1px solid #fecaca; border-radius: 10px;
+      background: #fff; color: #dc2626; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .hotline-contact-remove:hover { background: #fef2f2; }
+    .hotline-contact-remove:disabled {
+      opacity: 0.35; cursor: not-allowed; background: #f8fafc; border-color: #e2e8f0; color: #94a3b8;
+    }
+    @media (max-width: 560px) {
+      .hotline-contact-row { grid-template-columns: 1fr auto; }
+      .hotline-contact-row input[data-contact-label] { grid-column: 1 / -1; }
+    }
+    .hotline-number-list {
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .hotline-number-item {
+      display: flex; flex-direction: column; gap: 1px; min-width: 0;
+    }
+    .hotline-number-item .number-label {
+      font-size: 11px; font-weight: 600; color: #64748b; line-height: 1.2;
+    }
+    .hotline-modal .hotline-map-block {
+      padding: 0; border-bottom: none; margin-bottom: 0.5rem;
+    }
+    .hotline-modal .hotline-map {
+      height: 220px;
+    }
+    .hotline-modal-error {
+      margin: 0 0 0.75rem; font-size: 0.82rem; color: #b91c1c; min-height: 1rem;
+    }
+    .hotline-modal-actions {
+      display: flex; justify-content: flex-end; gap: 0.55rem; flex-wrap: wrap;
+      padding-top: 0.75rem; margin-top: 0.15rem; flex-shrink: 0;
+      border-top: 1px solid #f3f4f6;
+    }
+    .hotline-modal-actions .btn-cancel-hotline {
+      border: 1px solid #d1d5db; background: #fff; color: #374151;
+      border-radius: 10px; height: 40px; padding: 0 1rem; font: inherit; font-weight: 600;
+      cursor: pointer;
+    }
+    .hotline-modal-actions .btn-cancel-hotline:hover { background: #f9fafb; }
+    .hotline-modal-actions .btn-add-hotline {
+      border: none; background: #166534; color: #fff;
+      border-radius: 10px; height: 40px; padding: 0 1.1rem; font: inherit; font-weight: 700;
+      cursor: pointer;
+    }
+    .hotline-modal-actions .btn-add-hotline:hover { background: #14532d; }
     .hotline-empty {
       text-align: center; padding: 3rem 1.5rem; color: #64748b; font-size: 14px;
       background: #fff; border: 1px dashed #cbd5e1; border-radius: 14px;
@@ -314,15 +314,11 @@
     .info-hint i { color: #386b57; margin-right: 4px; }
 
     .hotline-map-block {
-      padding: 0 16px 14px;
-      border-bottom: 1px solid #e2eee7;
-      background: #fff;
-    }
-    .hotline-detail > .hotline-map-block {
-      padding: 12px 16px 14px;
+      padding: 0;
+      border-bottom: none;
+      background: transparent;
     }
     @media (max-width: 900px) {
-      .hotline-table-wrap { overflow-x: auto; }
       .hotline-table { min-width: 760px; }
     }
     .hotline-map-title {
@@ -402,11 +398,8 @@
     ])
 
     <div class="content">
-      <section class="section-panel" aria-labelledby="hotlines-heading">
-        <div class="section-head">
-          <div>
-            <div class="section-title" id="hotlines-heading">Emergency Hotlines</div>
-          </div>
+      <div class="card admin-card">
+        <div class="card-header d-flex justify-content-end align-items-center">
           <div class="section-head-actions">
             <input
               type="search"
@@ -420,67 +413,89 @@
             </button>
           </div>
         </div>
-        <div class="section-body">
-          <div id="add-category-form" class="add-category-form-wrap" hidden>
-            <div class="add-category-panel">
-              <div class="add-row">
-                <input id="nc-name" type="text" placeholder="Organization name (e.g. NDRRMC)" aria-label="Organization name" />
-                <input id="nc-label" type="text" placeholder="Type / contact label (e.g. Hospital)" aria-label="Contact label" />
-              </div>
-              <div class="add-row">
-                <input id="nc-phone" type="text" placeholder="Phone number" aria-label="Phone number" />
-              </div>
-              <div class="hotline-map-block">
-                <div class="hotline-map-title"><i class="ti ti-map-pin" aria-hidden="true"></i> Pin location</div>
-                <div class="map-search-wrap">
-                  <input
-                    type="text"
-                    id="nc-search"
-                    class="hotline-map-search"
-                    placeholder="Search place, barangay, landmark…"
-                    autocomplete="off"
-                    aria-label="Search hotline location"
-                  />
-                  <ul id="nc-suggestions" class="hotline-map-suggestions" role="listbox" aria-label="Location suggestions"></ul>
-                </div>
-                <input type="hidden" id="nc-location" value="" />
-                <input type="hidden" id="nc-lat" value="" />
-                <input type="hidden" id="nc-lng" value="" />
-                <div class="map-wrap">
-                  <div id="nc-map" class="hotline-map" aria-label="New hotline location map"></div>
-                </div>
-              </div>
-              <div class="add-category-actions">
-                <button type="button" class="btn btn-g btn-sm" id="categoryAddConfirmBtn">Add emergency hotline</button>
-                <button type="button" class="btn btn-sm" id="categoryAddCancelBtn">Cancel</button>
-              </div>
-            </div>
-          </div>
+        <div class="card-body">
           <div id="hotline-empty" class="hotline-empty" hidden>
-            No organizations yet. Add one with a phone number and map pin.
+            No agencies yet. Add one with contact numbers and a map pin.
           </div>
-          <div class="hotline-table-wrap">
-            <table class="hotline-table">
+          <div class="table-responsive hotline-table-wrap">
+            <table class="table table-hover hotline-table">
               <thead>
                 <tr>
                   <th>Agency</th>
                   <th>Type</th>
-                  <th>Number</th>
-                  <th>Status</th>
-                  <th>Controls</th>
+                  <th>Contact numbers</th>
+                  <th class="th-status">Status</th>
+                  <th class="th-controls">Controls</th>
                 </tr>
               </thead>
               <tbody id="hotline-categories"></tbody>
             </table>
           </div>
-          <p class="info-hint">
-            Each row can expand to show more contact numbers.
-          </p>
         </div>
-      </section>
+      </div>
     </div>
   </div>
 </div>
+<div
+  id="addHotlineModal"
+  class="hotline-modal-overlay"
+  hidden
+  aria-modal="true"
+  role="dialog"
+  aria-labelledby="addHotlineModalTitle"
+>
+  <div class="hotline-modal" role="document">
+    <div class="hotline-modal__header">
+      <h2 id="addHotlineModalTitle">Add emergency hotline</h2>
+      <button type="button" class="hotline-modal__close" id="addHotlineCloseX" aria-label="Close">&times;</button>
+    </div>
+    <p class="hotline-modal__sub" id="addHotlineModalSub">Add an agency with contact numbers and a map pin.</p>
+    <form id="addHotlineForm" novalidate>
+      <div class="hotline-modal__body">
+        <input type="hidden" id="nc-edit-key" value="">
+        <label class="hotline-modal-field">
+          <span class="hotline-modal-label">Agency name <span class="req">*</span></span>
+          <input id="nc-name" type="text" placeholder="e.g. NDRRMC" autocomplete="off" required>
+        </label>
+        <div class="hotline-contacts-block">
+          <div class="hotline-contacts-head">
+            <span class="hotline-modal-label">Contact numbers <span class="req">*</span></span>
+            <button type="button" class="btn btn-g btn-sm" id="ncAddContactBtn">
+              <i class="ti ti-plus" style="font-size:12px" aria-hidden="true"></i> Add number
+            </button>
+          </div>
+          <div id="nc-contacts-list" class="hotline-contacts-list" aria-label="Contact numbers"></div>
+        </div>
+        <div class="hotline-map-block">
+          <div class="hotline-map-title"><i class="ti ti-map-pin" aria-hidden="true"></i> Pin location <span class="req">*</span></div>
+          <div class="map-search-wrap">
+            <input
+              type="text"
+              id="nc-search"
+              class="hotline-map-search"
+              placeholder="Search place, barangay, landmark…"
+              autocomplete="off"
+              aria-label="Search hotline location"
+            />
+            <ul id="nc-suggestions" class="hotline-map-suggestions" role="listbox" aria-label="Location suggestions"></ul>
+          </div>
+          <input type="hidden" id="nc-location" value="" />
+          <input type="hidden" id="nc-lat" value="" />
+          <input type="hidden" id="nc-lng" value="" />
+          <div class="map-wrap">
+            <div id="nc-map" class="hotline-map" aria-label="New hotline location map"></div>
+          </div>
+        </div>
+        <p class="hotline-modal-error" id="addHotlineError" role="alert"></p>
+      </div>
+      <div class="hotline-modal-actions">
+        <button type="button" class="btn-cancel-hotline" id="categoryAddCancelBtn">Cancel</button>
+        <button type="submit" class="btn-add-hotline" id="categoryAddConfirmBtn">Add emergency hotline</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 @include('partials.admin-logout-modal')
 </body>
 </html>

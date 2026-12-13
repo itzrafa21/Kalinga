@@ -636,13 +636,29 @@ html[data-theme="dark"] body.admin-app .success-modal h2 {
 }
 
 /* Hotlines extras */
-html[data-theme="dark"] body.admin-app .numbers-empty,
 html[data-theme="dark"] body.admin-app .hotline-empty,
-html[data-theme="dark"] body.admin-app .add-number-form,
-html[data-theme="dark"] body.admin-app .add-category-form,
 html[data-theme="dark"] body.admin-app .hotline-map-suggestions {
   background: #0f172a !important;
   border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+html[data-theme="dark"] body.admin-app .hotline-modal {
+  background: #1e293b !important;
+  color: #e2e8f0 !important;
+}
+html[data-theme="dark"] body.admin-app .hotline-modal h2 {
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] body.admin-app .hotline-modal__sub,
+html[data-theme="dark"] body.admin-app .hotline-modal-field > .hotline-modal-label {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] body.admin-app .hotline-modal-actions {
+  border-top-color: #334155 !important;
+}
+html[data-theme="dark"] body.admin-app .hotline-modal-actions .btn-cancel-hotline {
+  background: #334155 !important;
+  border-color: #475569 !important;
   color: #e2e8f0 !important;
 }
 /* Keep Mapbox on the light streets look in dark mode (no theme tinting) */
