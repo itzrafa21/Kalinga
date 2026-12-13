@@ -210,7 +210,7 @@ function fillProfileForm(data, user) {
   setValue("completeAddress", data.completeAddress || data.address || "");
   setSelectValue("orgScope", data.orgScope || "");
   setValue("username", normalizeUsername(data.username));
-  setValue("email", user.email || data.email || "");
+  setValue("email", data.email || user.email || "");
   {
     const months = Number(data.inactivityDeactivateMonths);
     setSelectValue(
@@ -722,7 +722,7 @@ function updateProfileHeader(data, user) {
     const hasPhoto = document.getElementById("profileAvatar")?.classList.contains("has-photo");
     avatarInitial.style.display = hasPhoto ? "none" : "";
   }
-  if (profileEmail) profileEmail.textContent = user.email || "No email";
+  if (profileEmail) profileEmail.textContent = data.email || user.email || "No email";
   updateTypeBadge(data.orgType || document.getElementById("orgType")?.value || "");
   updateSidebarUser(data, user);
 }
@@ -1082,7 +1082,7 @@ function initializeFormHandlers() {
         orgScope: readValue("orgScope"),
         phone: orgContactNumber,
         address: completeAddress,
-        email: currentUser.email,
+        email: String(existingSnap.data()?.email || "").trim() || currentUser.email,
         representative: (() => {
           const firstName = readValue("repFirstName");
           const lastName = readValue("repLastName");

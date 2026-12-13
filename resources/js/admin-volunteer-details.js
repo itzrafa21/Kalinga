@@ -31,7 +31,7 @@ import {
   readAdminCache,
   writeAdminCache,
 } from "./admin-data-cache.js";
-import { openDocumentForView } from "./cloudinary-upload.js";
+import { openDocumentForView, uploadImageToCloudinary } from "./cloudinary-upload.js";
 import { setAdminLastUpdated } from "./admin-detail-meta.js";
 import {
   compareDateMs,
@@ -282,6 +282,13 @@ function wireVolunteerDetailUi(root) {
   if (root.dataset.volAvatarWired !== "1") {
     root.dataset.volAvatarWired = "1";
     root.addEventListener("click", (event) => {
+      const editBtn = event.target.closest("[data-vol-avatar-edit]");
+      if (editBtn && root.contains(editBtn)) {
+        if (event.target.closest("input[type='file']")) return;
+        event.preventDefault();
+        editBtn.querySelector("[data-vol-avatar-file]")?.click();
+        return;
+      }
       const btn = event.target.closest(".vol-hero-avatar--view[data-vol-avatar-url]");
       if (!btn || !root.contains(btn)) return;
       const url = String(btn.getAttribute("data-vol-avatar-url") || "").trim();
@@ -291,6 +298,13 @@ function wireVolunteerDetailUi(root) {
         btn.getAttribute("data-vol-avatar-name") || "Volunteer photo"
       ).trim();
       openDocumentForView(url, name);
+    });
+    root.addEventListener("change", (event) => {
+      const input = event.target.closest("[data-vol-avatar-file]");
+      if (!input || !root.contains(input)) return;
+      const file = input.files?.[0] || null;
+      input.value = "";
+      if (file) void uploadVolunteerPhoto(file);
     });
   }
 
@@ -1144,8 +1158,24 @@ function renderVolunteer(volunteer) {
   const initials = escapeHtml(volInitials(volunteer.name));
   const photoUrl = String(volunteer.photoUrl || "").trim();
   const photoLabel = `${volunteer.name || "Volunteer"} photo`;
-  const avatarHtml = photoUrl
+  const avatarImg = photoUrl
+    ? `<img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(photoLabel)}" class="vol-hero-avatar__img" loading="lazy" onerror="this.style.display='none';if(this.parentElement){this.parentElement.classList.remove('has-photo');this.parentElement.classList.remove('vol-hero-avatar--view');this.parentElement.removeAttribute('data-vol-avatar-url');}">`
+    : "";
+  const avatarHtml = volunteerEditing
     ? `<button
+        type="button"
+        class="vol-hero-avatar vol-hero-avatar--edit${photoUrl ? " has-photo" : ""}"
+        data-vol-avatar-edit="1"
+        title="Change photo"
+        aria-label="Change volunteer photo"
+      >
+        ${avatarImg}
+        <span class="vol-hero-avatar__initials" aria-hidden="true">${initials}</span>
+        <span class="vol-hero-avatar__edit" aria-hidden="true"><i class="fas fa-camera"></i></span>
+        <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-vol-avatar-file hidden>
+      </button>`
+    : photoUrl
+      ? `<button
         type="button"
         class="vol-hero-avatar has-photo vol-hero-avatar--view"
         data-vol-avatar-url="${escapeHtml(photoUrl)}"
@@ -1153,10 +1183,10 @@ function renderVolunteer(volunteer) {
         title="View photo"
         aria-label="View volunteer photo"
       >
-        <img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(photoLabel)}" class="vol-hero-avatar__img" loading="lazy" onerror="this.style.display='none';if(this.parentElement){this.parentElement.classList.remove('has-photo');this.parentElement.classList.remove('vol-hero-avatar--view');this.parentElement.removeAttribute('data-vol-avatar-url');}">
+        ${avatarImg}
         <span class="vol-hero-avatar__initials" aria-hidden="true">${initials}</span>
       </button>`
-    : `<div class="vol-hero-avatar" aria-hidden="true"><span class="vol-hero-avatar__initials">${initials}</span></div>`;
+      : `<div class="vol-hero-avatar" aria-hidden="true"><span class="vol-hero-avatar__initials">${initials}</span></div>`;
 
   return `
     <div class="vol-overview">
@@ -1232,6 +1262,40 @@ function paintVolunteer(volunteer) {
     volunteer?.joinedAt
   );
   persistVolunteerDetail(volunteer);
+}
+
+async function uploadVolunteerPhoto(file) {
+  if (!volunteerId || !file) return;
+  if (!String(file.type || "").startsWith("image/")) {
+    await adminAlert("Please select an image file.", { title: "Invalid file" });
+    return;
+  }
+  const button = document.querySelector("[data-vol-avatar-edit]");
+  if (button) button.disabled = true;
+  try {
+    const url = await uploadImageToCloudinary(file, {
+      folder: "kalinga/volunteers",
+      publicId: `${volunteerId}/avatar`,
+      tags: ["volunteer", "avatar", volunteerId],
+    });
+    await updateDoc(doc(db, "users", volunteerId), {
+      photoUrl: url,
+      photoURL: url,
+      updatedAt: new Date().toISOString(),
+    });
+    currentVolunteerRaw = {
+      ...(currentVolunteerRaw || {}),
+      photoUrl: url,
+      photoURL: url,
+    };
+    paintVolunteer(buildVolunteerFromDoc(volunteerId, currentVolunteerRaw, volunteerGlobal));
+  } catch (error) {
+    console.error("[ERROR] uploadVolunteerPhoto:", error);
+    await adminAlert(error?.message || "Could not update the volunteer photo.", {
+      title: "Upload failed",
+    });
+    if (button) button.disabled = false;
+  }
 }
 
 async function saveVolunteerEdits() {

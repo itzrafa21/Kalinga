@@ -16,8 +16,11 @@ import {
     getDoc,
     getDocs,
     query,
+    updateDoc,
     where,
 } from "firebase/firestore";
+import { orgAlert } from "./org-dialog.js";
+import { uploadImageToCloudinary } from "./cloudinary-upload.js";
 import {
     STORAGE_MISSIONS_SUB,
     STORAGE_USERS_SUB,
@@ -1323,6 +1326,58 @@ function wireVolunteerDetailUi() {
     activate(volunteerDetailTab);
 }
 
+function wireVolunteerPhotoEdit() {
+    const wrap = document.getElementById("applicantAvatarWrap");
+    const input = document.getElementById("applicantAvatarFile");
+    if (!wrap || !input || wrap.dataset.photoWired === "1") return;
+    wrap.dataset.photoWired = "1";
+    wrap.addEventListener("click", (event) => {
+        if (event.target.closest("input[type='file']")) return;
+        input.click();
+    });
+    input.addEventListener("change", () => {
+        const file = input.files?.[0] || null;
+        input.value = "";
+        if (file) void uploadVolunteerPhoto(file);
+    });
+}
+
+async function uploadVolunteerPhoto(file) {
+    if (!applicantUserId || !file) return;
+    if (!String(file.type || "").startsWith("image/")) {
+        await orgAlert("Please select an image file.", { title: "Invalid file" });
+        return;
+    }
+    const wrap = document.getElementById("applicantAvatarWrap");
+    if (wrap) wrap.disabled = true;
+    try {
+        const url = await uploadImageToCloudinary(file, {
+            folder: "kalinga/volunteers",
+            publicId: `${applicantUserId}/avatar`,
+            tags: ["volunteer", "avatar", applicantUserId],
+        });
+        await updateDoc(doc(db, "users", applicantUserId), {
+            photoUrl: url,
+            photoURL: url,
+            updatedAt: new Date().toISOString(),
+        });
+        cachedVolunteerProfile = {
+            ...(cachedVolunteerProfile || {}),
+            photoUrl: url,
+        };
+        renderProfile(cachedVolunteerProfile);
+        const orgId = auth.currentUser?.uid;
+        if (orgId) saveVolunteerDetailCache(orgId, applicantUserId);
+    } catch (error) {
+        console.error("[ERROR] uploadVolunteerPhoto:", error);
+        await orgAlert(error?.message || "Could not update the volunteer photo.", {
+            title: "Upload failed",
+        });
+    } finally {
+        if (wrap) wrap.disabled = false;
+    }
+}
+
 function renderProfile(profile) {
     const nameEl = document.getElementById("applicantName");
     const avatarWrap = document.getElementById("applicantAvatarWrap");
@@ -1410,6 +1465,7 @@ function renderProfile(profile) {
             avatarWrap.classList.remove("has-photo");
         }
     }
+    wireVolunteerPhotoEdit();
 }
 
 function renderVolunteerStats() {

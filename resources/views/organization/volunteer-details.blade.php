@@ -86,6 +86,34 @@
       position: relative;
       z-index: 1;
     }
+    button.vol-hero-avatar {
+      cursor: pointer;
+      font: inherit;
+      font-size: 34px;
+      font-weight: 700;
+      color: #166534;
+      padding: 0.4rem;
+    }
+    button.vol-hero-avatar:hover {
+      box-shadow: 0 0 0 2px rgba(22, 101, 52, 0.2);
+    }
+    .vol-hero-avatar__edit {
+      position: absolute;
+      right: 6px;
+      bottom: 6px;
+      z-index: 2;
+      width: 26px;
+      height: 26px;
+      border-radius: 999px;
+      background: #166534;
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      line-height: 1;
+      pointer-events: none;
+    }
     .vol-hero-avatar__img[hidden] { display: none !important; }
     .vol-hero-avatar__initials {
       position: absolute;
@@ -508,10 +536,12 @@
     <div id="detailContent" class="vol-overview">
       <div class="vol-top-row">
         <section class="vol-hero-card" aria-label="Volunteer profile">
-          <div class="vol-hero-avatar" id="applicantAvatarWrap">
+          <button type="button" class="vol-hero-avatar" id="applicantAvatarWrap" title="Change photo" aria-label="Change volunteer photo">
             <img id="applicantAvatarImg" class="vol-hero-avatar__img" alt="" hidden>
             <span id="applicantAvatarInitial" class="vol-hero-avatar__initials">?</span>
-          </div>
+            <span class="vol-hero-avatar__edit" aria-hidden="true"><i class="bi bi-camera"></i></span>
+            <input type="file" id="applicantAvatarFile" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+          </button>
           <div class="vol-hero-copy">
             <h2 class="vol-hero-name" id="applicantName">Volunteer</h2>
             <div class="vol-hero-pills">

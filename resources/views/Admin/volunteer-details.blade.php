@@ -164,6 +164,24 @@
     button.vol-hero-avatar:hover {
       box-shadow: 0 0 0 2px rgba(22, 101, 52, 0.2);
     }
+    .vol-hero-avatar--edit { cursor: pointer; }
+    .vol-hero-avatar__edit {
+      position: absolute;
+      right: 6px;
+      bottom: 6px;
+      z-index: 2;
+      width: 26px;
+      height: 26px;
+      border-radius: 999px;
+      background: #166534;
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      line-height: 1;
+      pointer-events: none;
+    }
     .vol-hero-avatar__img {
       width: 100%;
       height: 100%;

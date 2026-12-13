@@ -1,7 +1,7 @@
 import { auth, db } from "./firebase.js";
 import "./admin-theme.js";
 import { adminAlert } from "./admin-dialog.js";
-import { onAuthStateChanged } from "firebase/auth";
+import { fetchSignInMethodsForEmail, onAuthStateChanged } from "firebase/auth";
 import {
     collection,
     deleteDoc,
@@ -467,6 +467,7 @@ function overlayPendingOrgEdits() {
         completeAddress: address,
         address,
         username: sanitizeUsername(readEditValue("username")),
+        email: normalizeSignInEmail(readEditValue("signInEmail")),
         inactivityDeactivateMonths: Number(
             readEditValue("inactivityDeactivateMonths") ||
                 orgInactivityMonths(currentOrgData)
@@ -485,6 +486,84 @@ function overlayPendingOrgEdits() {
             };
         })(),
     };
+}
+
+const SIGN_IN_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function normalizeSignInEmail(value) {
+    return String(value || "").trim().toLowerCase();
+}
+
+function orgEmailRegistryId(email) {
+    const clean = normalizeSignInEmail(email).replace(/[^a-z0-9._@+-]+/g, "_");
+    return `email_${clean}`.slice(0, 700);
+}
+
+async function storedOrgAuthEmail(signInEmail) {
+    const current = normalizeSignInEmail(signInEmail);
+    if (!current) return "";
+    try {
+        const snap = await getDoc(doc(db, "org_registry", orgEmailRegistryId(current)));
+        const stored = normalizeSignInEmail(snap.data()?.authEmail);
+        return stored || current;
+    } catch (err) {
+        console.warn("[WARN] org sign-in email lookup failed:", err);
+        return current;
+    }
+}
+
+async function isAdminOrgSignInEmailTaken(email, currentOrgId, previousEmail) {
+    const clean = normalizeSignInEmail(email);
+    if (!clean) return false;
+    const ownAuthEmail = await storedOrgAuthEmail(previousEmail);
+    if (clean === ownAuthEmail) return false;
+
+    try {
+        const regSnap = await getDoc(doc(db, "org_registry", orgEmailRegistryId(clean)));
+        if (regSnap.exists()) {
+            const owner = String(regSnap.data()?.uid || "").trim();
+            if (owner && owner !== currentOrgId) return true;
+            if (owner === currentOrgId) return false;
+        }
+    } catch (err) {
+        console.warn("[WARN] org_registry email lookup failed:", err);
+    }
+
+    try {
+        const snap = await getDocs(
+            query(collection(db, "organizations"), where("email", "==", clean), limit(2))
+        );
+        if (snap.docs.some((d) => d.id !== currentOrgId)) return true;
+    } catch (err) {
+        console.warn("[WARN] organization email lookup failed:", err);
+    }
+
+    try {
+        const methods = await fetchSignInMethodsForEmail(auth, clean);
+        if (Array.isArray(methods) && methods.length > 0) return true;
+    } catch (err) {
+        console.warn("[WARN] sign-in email methods lookup failed:", err);
+    }
+    return false;
+}
+
+async function syncOrgSignInEmailRegistry(orgIdValue, previousEmail, nextEmail) {
+    const prev = normalizeSignInEmail(previousEmail);
+    const next = normalizeSignInEmail(nextEmail);
+    if (!next || prev === next) return;
+    const authEmail = (await storedOrgAuthEmail(prev)) || next;
+    const now = new Date().toISOString();
+    await setDoc(doc(db, "org_registry", orgEmailRegistryId(next)), {
+        type: "email",
+        value: next,
+        authEmail,
+        uid: orgIdValue,
+        createdAt: now,
+        updatedAt: now,
+    });
+    if (prev) {
+        await deleteDoc(doc(db, "org_registry", orgEmailRegistryId(prev))).catch(() => {});
+    }
 }
 
 function orgUsernameRegistryId(username) {
@@ -727,6 +806,18 @@ function logoHtml(data) {
         String(logoDoc?.name || "").trim() ||
         (previewSrc ? "Organization logo" : "");
 
+    if (orgEditing) {
+        const image = previewSrc
+            ? `<img class="org-logo-preview" src="${escapeHtml(previewSrc)}" alt="Organization logo">`
+            : `<span class="org-identity-fallback" aria-hidden="true"><i class="fas fa-building"></i></span>`;
+        return `
+            <button type="button" class="org-identity-logo org-identity-logo--edit" data-org-logo-edit="1" title="Change logo" aria-label="Change organization logo">
+              ${image}
+              <span class="org-identity-logo__edit" aria-hidden="true"><i class="fas fa-camera"></i></span>
+            </button>
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-org-doc-key="logo" hidden>`;
+    }
+
     if (!previewSrc) return "";
     return clickableImageHtml(
         previewSrc,
@@ -737,7 +828,10 @@ function logoHtml(data) {
 
 function orgIdentityCardHtml(data, name, statusKey, statusLabel) {
     const logo = logoHtml(data);
-    const hasLogo = Boolean(logo);
+    const hasLogo = Boolean(
+        resolveOrgLogoSrc(data, { forDownload: false }) ||
+            resolveOrgLogoSrc(data, { forDownload: true })
+    );
     const mark =
         logo ||
         `<div class="org-identity-fallback" aria-hidden="true"><i class="fas fa-building"></i></div>`;
@@ -749,14 +843,14 @@ function orgIdentityCardHtml(data, name, statusKey, statusLabel) {
     const aboutHtml = orgEditing
         ? editControl("orgDescription", description, { multiline: true })
         : `<p>${description ? escapeHtml(description) : "—"}</p>`;
-    const logoUploadHtml = orgEditing
-        ? documentUploadControlsHtml("logo", { hasFile: hasLogo, imageOnly: true })
-        : !hasLogo
-          ? documentUploadControlsHtml("logo", { hasFile: false, imageOnly: true })
-          : "";
+    const logoUploadHtml =
+        !orgEditing && !hasLogo
+            ? documentUploadControlsHtml("logo", { hasFile: false, imageOnly: true })
+            : "";
 
     return `
         <div class="org-identity-card">
+            <span class="org-status-badge ${escapeHtml(statusKey)}">${escapeHtml(statusLabel)}</span>
             <div class="org-identity-top">
                 <div class="org-identity-logo-wrap">
                   ${mark}
@@ -764,19 +858,16 @@ function orgIdentityCardHtml(data, name, statusKey, statusLabel) {
                 </div>
                 <div class="org-identity-copy">
                     ${nameHtml}
-                    <div class="org-identity-status-row">
-                      <span class="org-status-badge ${escapeHtml(statusKey)}">${escapeHtml(statusLabel)}</span>
-                      ${
-                          inactivityNote
-                              ? `<span class="org-inactivity-note">${escapeHtml(inactivityNote)}</span>`
-                              : ""
-                      }
+                    ${
+                        inactivityNote
+                            ? `<div class="org-identity-status-row"><span class="org-inactivity-note">${escapeHtml(inactivityNote)}</span></div>`
+                            : ""
+                    }
+                    <div class="org-identity-description">
+                        <span class="org-identity-label">About</span>
+                        ${aboutHtml}
                     </div>
                 </div>
-            </div>
-            <div class="org-identity-description">
-                <span class="org-identity-label">About</span>
-                ${aboutHtml}
             </div>
         </div>`;
 }
@@ -872,7 +963,12 @@ function organizationPanelHtml(data, name, address, statusKey, statusLabel) {
                 ? editControl("username", data.username || "")
                 : showText(data.username)
         ),
-        orgInfoRow("Sign-in email", showText(data.email)),
+        orgInfoRow(
+            "Sign-in email",
+            orgEditing
+                ? editControl("signInEmail", data.email || "", { type: "email" })
+                : showText(data.email)
+        ),
         orgInfoRow(
             "Inactivity period",
             orgEditing
@@ -1117,6 +1213,15 @@ function wireOrganizationDocumentUploads(root) {
     root.dataset.docUploadWired = "1";
 
     root.addEventListener("click", (event) => {
+        const logoBtn = event.target.closest("[data-org-logo-edit]");
+        if (logoBtn && root.contains(logoBtn)) {
+            if (event.target.closest("input[type='file']")) return;
+            event.preventDefault();
+            logoBtn.parentElement
+                ?.querySelector("input[data-org-doc-key='logo']")
+                ?.click();
+            return;
+        }
         const trigger = event.target.closest("[data-org-doc-trigger]");
         if (!trigger || !root.contains(trigger)) return;
         const key = trigger.getAttribute("data-org-doc-trigger") || "";
@@ -2221,6 +2326,8 @@ async function saveOrganizationEdits() {
     const yearEstablished = readEditValue("yearEstablished");
     const username = sanitizeUsername(readEditValue("username"));
     const previousUsername = sanitizeUsername(currentOrgData?.username);
+    const previousEmail = normalizeSignInEmail(currentOrgData?.email);
+    const signInEmail = normalizeSignInEmail(readEditValue("signInEmail"));
     const inactivityMonthsRaw = Number(readEditValue("inactivityDeactivateMonths"));
     const inactivityDeactivateMonths = ORG_INACTIVITY_MONTH_OPTIONS.includes(
         inactivityMonthsRaw
@@ -2250,6 +2357,19 @@ async function saveOrganizationEdits() {
         });
         return;
     }
+    if (!SIGN_IN_EMAIL_RE.test(signInEmail)) {
+        await adminAlert("Enter a valid sign-in email.", { title: "Invalid email" });
+        return;
+    }
+    if (
+        signInEmail !== previousEmail &&
+        (await isAdminOrgSignInEmailTaken(signInEmail, orgId, previousEmail))
+    ) {
+        await adminAlert("This sign-in email is already used. Choose another.", {
+            title: "Email taken",
+        });
+        return;
+    }
 
     const previousName = String(
         currentOrgData?.name || currentOrgData?.orgName || ""
@@ -2262,6 +2382,7 @@ async function saveOrganizationEdits() {
         orgScope,
         yearEstablished,
         username,
+        email: signInEmail,
         inactivityDeactivateMonths,
         orgWebsite: websites[0] || "",
         orgWebsites: websites,
@@ -2291,6 +2412,7 @@ async function saveOrganizationEdits() {
     const button = document.getElementById("orgSaveBtn");
     if (button) button.disabled = true;
     try {
+        await syncOrgSignInEmailRegistry(orgId, previousEmail, signInEmail);
         await updateDoc(doc(db, "organizations", orgId), payload);
         await syncOrgUsernameRegistry(orgId, previousUsername, username);
         if (name !== previousName) {

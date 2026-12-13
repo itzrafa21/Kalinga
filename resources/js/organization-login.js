@@ -1,4 +1,4 @@
-import { auth } from "./firebase.js";
+import { auth, db } from "./firebase.js";
 import {
     browserLocalPersistence,
     sendPasswordResetEmail,
@@ -6,6 +6,7 @@ import {
     signInWithEmailAndPassword,
     signOut,
 } from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
 import {
     fetchOrgVerification,
     getVerificationBlockMessageForData,
@@ -18,6 +19,45 @@ import {
     normalizeAccessRights,
 } from "./org-team.js";
 import { writeCachedOrgSession } from "./org-session.js";
+
+function orgEmailRegistryId(email) {
+    const clean = String(email || "")
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9._@+-]+/g, "_");
+    return `email_${clean}`.slice(0, 700);
+}
+
+async function lookupOrgAuthEmail(signInEmail) {
+    const typed = String(signInEmail || "").trim().toLowerCase();
+    if (!typed.includes("@")) return "";
+    try {
+        const snap = await getDoc(doc(db, "org_registry", orgEmailRegistryId(typed)));
+        if (!snap.exists()) return "";
+        return String(snap.data()?.authEmail || "").trim().toLowerCase();
+    } catch (err) {
+        console.warn("[WARN] org sign-in email lookup failed:", err);
+        return "";
+    }
+}
+
+async function signInWithOrgEmail(signInEmail, password) {
+    try {
+        return await signInWithEmailAndPassword(auth, signInEmail, password);
+    } catch (error) {
+        const code = error?.code || "";
+        const canRetry =
+            code === "auth/user-not-found" ||
+            code === "auth/invalid-credential" ||
+            code === "auth/wrong-password";
+        if (!canRetry) throw error;
+        const authEmail = await lookupOrgAuthEmail(signInEmail);
+        if (!authEmail || authEmail === String(signInEmail || "").trim().toLowerCase()) {
+            throw error;
+        }
+        return await signInWithEmailAndPassword(auth, authEmail, password);
+    }
+}
 
 function getLoginErrorMessage(error) {
     const code = error?.code || "";
@@ -118,7 +158,10 @@ function initForgotPassword() {
         }
 
         try {
-            await sendPasswordResetEmail(auth, email);
+            const authEmail = email.includes("@")
+                ? await lookupOrgAuthEmail(email)
+                : "";
+            await sendPasswordResetEmail(auth, authEmail || email);
             openLoginErrorModal(
                 "If that email is registered, a password reset link is on the way. Check your inbox.",
                 "Check your email"
@@ -195,11 +238,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 email = teamIndex.email;
             }
 
-            const userCredential = await signInWithEmailAndPassword(
-                auth,
-                email,
-                password
-            );
+            const userCredential = await signInWithOrgEmail(email, password);
             const user = userCredential.user;
 
             if (teamIndex?.orgId) {

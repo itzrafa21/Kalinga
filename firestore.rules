@@ -313,10 +313,11 @@ service cloud.firestore {
     match /org_registry/{entryId} {
       allow read: if true;
       allow create: if signedIn()
-        && request.resource.data.uid == request.auth.uid
         && request.resource.data.type in ['username', 'email']
         && request.resource.data.value is string
-        && request.resource.data.value.size() > 0;
+        && request.resource.data.value.size() > 0
+        && request.resource.data.uid is string
+        && (isAdmin() || request.resource.data.uid == request.auth.uid);
       allow update, delete: if isAdmin();
     }
 

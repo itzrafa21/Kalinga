@@ -274,6 +274,7 @@
       }
     }
     .org-identity-card {
+      position: relative;
       display: flex;
       flex-direction: column;
       align-items: stretch;
@@ -285,10 +286,16 @@
       box-shadow: 0 1px 4px rgba(56, 107, 87, 0.05);
       min-width: 0;
     }
+    .org-identity-card > .org-status-badge {
+      position: absolute;
+      top: 1rem;
+      right: 1.1rem;
+      z-index: 2;
+    }
     .org-identity-top {
       display: flex;
-      align-items: center;
-      gap: 1rem;
+      align-items: flex-start;
+      gap: 1.15rem;
       min-width: 0;
     }
     .org-identity-status-row {
@@ -303,6 +310,8 @@
       flex-direction: column;
       gap: 0.3rem;
       min-width: 0;
+      width: 100%;
+      margin-top: 1.25rem;
     }
     .org-identity-description p {
       margin: 0;
@@ -314,10 +323,11 @@
       word-break: break-word;
     }
     .org-identity-logo {
+      position: relative;
       flex-shrink: 0;
-      width: 64px;
-      height: 64px;
-      padding: 0.35rem;
+      width: 160px;
+      height: 160px;
+      padding: 0.55rem;
       border-radius: 12px;
       border: 1px solid #dbe4dc;
       background: #fff;
@@ -344,10 +354,32 @@
       display: block;
       margin: 0;
     }
+    .org-identity-logo--edit .org-identity-fallback {
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+    .org-identity-logo__edit {
+      position: absolute;
+      right: -6px;
+      bottom: -6px;
+      z-index: 2;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: #166534;
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      line-height: 1;
+      pointer-events: none;
+    }
     .org-identity-fallback {
       flex-shrink: 0;
-      width: 64px;
-      height: 64px;
+      width: 160px;
+      height: 160px;
       border-radius: 12px;
       border: 1px solid #dbe4dc;
       background: #e8f5ee;
@@ -355,7 +387,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 20px;
+      font-size: 48px;
     }
     .org-identity-fallback--missing {
       background: #f8fafc;
@@ -589,6 +621,7 @@
       flex-direction: column;
       align-items: flex-start;
       gap: 0.15rem;
+      padding-right: 7.5rem;
     }
     .org-identity-copy > input.org-edit-input[name="name"] {
       width: min(100%, 520px);
