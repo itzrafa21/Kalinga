@@ -29,7 +29,7 @@ import {
 } from "./platform-config.js";
 import {
     computeGlobalVolunteerStats,
-    readStoredProfileStats,
+    persistVolunteerLiveTotals,
     buildGlobalVolunteerStatsIndex,
     normalizePersonName,
 } from "./volunteer-stats.js";
@@ -2174,22 +2174,12 @@ async function createVolunteerRow(userId, data, globalStats = null) {
         data.name || data.displayName || data.fullName || "Volunteer"
     );
     const email = data.email || "—";
-    const totalPoints = Number(data.totalPoints) || 0;
-
-    const stored = readStoredProfileStats(data);
     const global =
         globalStats || (await computeGlobalVolunteerStats(userId));
-
-    const missionsJoined = Math.max(
-        Number(data.missionsCompleted ?? data.missionsJoined) || 0,
-        stored.missionsCompleted,
-        global.missionsCompleted
-    );
-    const hoursVolunteered = Math.max(
-        Number(data.totalVolunteerHours ?? data.hoursVolunteered) || 0,
-        stored.totalHours,
-        global.totalHours
-    );
+    const synced = await persistVolunteerLiveTotals(userId, data, global);
+    const totalPoints = Number(synced.totalPoints) || 0;
+    const missionsJoined = Number(synced.missionsJoined) || 0;
+    const hoursVolunteered = Number(synced.hoursVolunteered) || 0;
 
     const levelMeta = resolveVolunteerLevel({
         totalPoints,
@@ -2418,7 +2408,7 @@ async function loadVolunteersData({ force = false } = {}) {
                         let stats = statsIndex.get(id) || EMPTY_STATS;
                         const profileMissions = Math.max(
                             Number(data.missionsCompleted ?? data.missionsJoined) || 0,
-                            Number(readStoredProfileStats(data).missionsCompleted) || 0
+                            Number(stats.missionsJoined || stats.missionsCompleted) || 0
                         );
                         // If missions exist but batch hours stayed 0, resolve per-user.
                         if (

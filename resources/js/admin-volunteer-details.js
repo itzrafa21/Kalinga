@@ -21,6 +21,7 @@ import {
 } from "./platform-config.js";
 import {
   computeGlobalVolunteerStats,
+  persistVolunteerLiveTotals,
   readStoredProfileStats,
   normalizePersonName,
 } from "./volunteer-stats.js";
@@ -37,6 +38,7 @@ import {
   compareDateMs,
   wireDateSortHeader,
 } from "./table-date-sort.js";
+import { calculateMissionScheduleStatus } from "./mission-status.js";
 
 const volunteerId = document.body.dataset.volunteerId || "";
 
@@ -412,6 +414,40 @@ function isActivityParticipationStatus(status) {
   return s === "approved" || s === "accepted" || s === "completed";
 }
 
+/** True when a joined mission has not started and is not finished. */
+function missionIsStillUpcoming(mission, app = {}) {
+  const appStatus = String(app.status || "").toLowerCase();
+  if (
+    appStatus === "completed" ||
+    app.attended === true ||
+    app.missionCompleted === true
+  ) {
+    return false;
+  }
+  if (!mission || mission.__activityInHistory) return false;
+
+  const stored = String(mission.status || mission.workflowStatus || "").toLowerCase();
+  if (
+    stored === "completed" ||
+    stored === "done" ||
+    stored === "history" ||
+    mission.movedToHistoryAt != null ||
+    mission.pointsAwarded === true
+  ) {
+    return false;
+  }
+
+  const scheduled = calculateMissionScheduleStatus(mission);
+  if (scheduled === "Open") return true;
+  if (scheduled === "Ongoing" || scheduled === "Completed") return false;
+
+  const startKey = String(mission.date || mission.endDate || "").trim();
+  if (!startKey) return false;
+  const start = new Date(`${startKey}T00:00:00`);
+  if (Number.isNaN(start.getTime())) return false;
+  return start.getTime() > Date.now();
+}
+
 function hoursFromActivityRecord(data = {}, mission = null) {
   const fromRecord = Number(
     data.durationHours ?? data.missionDurationHours ?? data.hours ?? data.totalHours
@@ -437,7 +473,13 @@ async function resolveActivityMissionDoc(missionId, orgId = "") {
   for (const ref of refs) {
     try {
       const snap = await getDoc(ref);
-      if (snap.exists()) return snap.data() || {};
+      if (snap.exists()) {
+        const data = snap.data() || {};
+        if (String(ref.path || "").includes("/history/")) {
+          data.__activityInHistory = true;
+        }
+        return data;
+      }
     } catch {
       /* try next */
     }
@@ -616,7 +658,7 @@ async function buildMissionActivityItems(userId) {
       data.createdAt ||
       null;
 
-    if (!missionName || hours <= 0 || !(points > 0) || !description) {
+    if (!missionName || hours <= 0 || !(points > 0) || !description || !existing) {
       mission = await resolveActivityMissionDoc(missionId, orgId);
       if (mission) {
         missionName =
@@ -630,6 +672,10 @@ async function buildMissionActivityItems(userId) {
         if (!description) description = mission.description || "";
       }
     }
+
+    // Joined applications stay off Activity until the mission has started or finished.
+    // Ledger rows are already earned, so those stay.
+    if (!existing && missionIsStillUpcoming(mission, data)) continue;
 
     const orgName = await resolveActivityOrgName(
       orgId,
@@ -912,9 +958,12 @@ function buildVolunteerFromDoc(userId, data, global = null) {
     data.name || data.displayName || data.fullName || "Volunteer"
   );
   const email = data.email || "—";
-  const totalPoints = Number(data.totalPoints) || 0;
+  const totalPoints = Math.max(
+    Number(data.totalPoints) || 0,
+    Number(global?.totalPoints) || 0
+  );
   const stored = readStoredProfileStats(data);
-  const globalMissions = Number(global?.missionsCompleted) || 0;
+  const globalMissions = Number(global?.missionsJoined || global?.missionsCompleted) || 0;
   const globalHours = Number(global?.totalHours) || 0;
 
   const missionsJoined = Math.max(
@@ -1385,9 +1434,8 @@ async function loadVolunteer() {
     }
 
     const data = snap.data() || {};
-    currentVolunteerRaw = data;
 
-    // Same path as admin volunteers table: wait for global stats, then paint once.
+    // Recount finished and joined missions, then save any missing totals.
     let global = null;
     try {
       global = await computeGlobalVolunteerStats(volunteerId);
@@ -1395,9 +1443,11 @@ async function loadVolunteer() {
       console.warn("[WARN] volunteer stats:", statsErr);
       global = cachedGlobal;
     }
+    const synced = await persistVolunteerLiveTotals(volunteerId, data, global || {});
+    currentVolunteerRaw = synced;
     volunteerGlobal = global;
 
-    paintVolunteer(buildVolunteerFromDoc(volunteerId, data, volunteerGlobal));
+    paintVolunteer(buildVolunteerFromDoc(volunteerId, synced, volunteerGlobal));
     void loadVolunteerActivity(volunteerId);
   } catch (error) {
     console.error("[ERROR] loadVolunteer:", error);

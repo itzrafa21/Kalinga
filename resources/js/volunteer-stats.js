@@ -6,6 +6,7 @@ import {
     getDoc,
     getDocs,
     query,
+    updateDoc,
     where,
 } from "firebase/firestore";
 import {
@@ -14,8 +15,11 @@ import {
 } from "./application-storage.js";
 import {
     computeMissionDurationHours,
+    getLevelForPoints,
     loadPlatformConfig,
+    resolveMissionPoints,
 } from "./platform-config.js";
+import { calculateMissionScheduleStatus } from "./mission-status.js";
 
 const missionHoursCache = new Map();
 
@@ -38,22 +42,80 @@ export function normalizePersonName(name) {
 }
 
 function isParticipationStatus(status) {
-    const s = (status || "").toLowerCase();
+    const s = String(status || "").trim().toLowerCase();
     return (
         s === "approved" ||
         s === "accepted" ||
-        s === "completed"
+        s === "completed" ||
+        s === "attended" ||
+        s === "joined" ||
+        s === "active" ||
+        s === "present"
     );
+}
+
+function timestampToMs(value) {
+    if (!value) return 0;
+    if (typeof value?.toMillis === "function") return value.toMillis() || 0;
+    if (typeof value?.seconds === "number") return value.seconds * 1000;
+    const t = new Date(value).getTime();
+    return Number.isFinite(t) ? t : 0;
+}
+
+function pickAttendanceStamp(data = {}, kind = "in") {
+    if (kind === "out") {
+        return (
+            data.timeOutAt ||
+            data.checkOutAt ||
+            data.checkedOutAt ||
+            data.time_out ||
+            data.checkoutAt ||
+            null
+        );
+    }
+    return (
+        data.timeInAt ||
+        data.checkInAt ||
+        data.checkedInAt ||
+        data.time_in ||
+        data.timeIn ||
+        data.checkinAt ||
+        data.check_in_at ||
+        null
+    );
+}
+
+function hoursStayed(data = {}) {
+    const start = timestampToMs(pickAttendanceStamp(data, "in"));
+    const end = timestampToMs(pickAttendanceStamp(data, "out"));
+    if (!start || !end || end <= start) return 0;
+    return Math.round(((end - start) / (1000 * 60 * 60)) * 10) / 10;
+}
+
+function pointsFromRecord(data = {}, mission = null) {
+    const stored =
+        Number(data?.points) ||
+        Number(data?.missionPointsAwarded) ||
+        Number(data?.missionPoints) ||
+        Number(data?.rewardPoints) ||
+        0;
+    if (stored > 0) return stored;
+    return Number(resolveMissionPoints(mission)) || 0;
 }
 
 function isMissionDataCompleted(mission) {
     if (!mission) return false;
     const st = (mission.status || "").toLowerCase();
-    return (
+    if (
         st === "completed" ||
+        st === "done" ||
+        st === "history" ||
         mission.movedToHistoryAt != null ||
         mission.pointsAwarded === true
-    );
+    ) {
+        return true;
+    }
+    return calculateMissionScheduleStatus(mission) === "Completed";
 }
 
 function normalizeMissionDoc(data, fallbackOrgId = "") {
@@ -158,6 +220,8 @@ function userIdFromApplicationPath(refPath = "") {
 }
 
 function hoursFromApplicationOrMission(data, mission) {
+    const stayed = hoursStayed(data);
+    if (stayed > 0) return stayed;
     const fromApp = Number(
         data?.durationHours ??
             data?.missionDurationHours ??
@@ -314,23 +378,35 @@ export async function computeGlobalVolunteerStats(
     userId,
     coordinatorOrgId = null
 ) {
+    await loadPlatformConfig();
     const hoursByMission = new Map();
+    const pointsByMission = new Map();
+    const joinedIds = new Set();
     const orgHints = new Set();
     if (coordinatorOrgId) orgHints.add(coordinatorOrgId);
 
     const pending = [];
 
-    const queueHours = (missionId, hours) => {
-        if (!missionId || hoursByMission.has(missionId)) return;
-        hoursByMission.set(missionId, Number(hours) || 0);
+    const queueHours = (missionId, hours, points = 0) => {
+        if (!missionId) return;
+        joinedIds.add(missionId);
+        const nextHours = Number(hours) || 0;
+        if (!hoursByMission.has(missionId) || (!(hoursByMission.get(missionId) > 0) && nextHours > 0)) {
+            hoursByMission.set(missionId, nextHours);
+        }
+        const nextPoints = Number(points) || 0;
+        if (nextPoints > (pointsByMission.get(missionId) || 0)) {
+            pointsByMission.set(missionId, nextPoints);
+        }
     };
 
     const queueOrQueue = (missionId, orgId, data) => {
         if (!missionId || hoursByMission.has(missionId)) return;
         if (orgId) orgHints.add(orgId);
         const direct = directHoursFromRecord(data);
+        const points = pointsFromRecord(data);
         if (direct > 0) {
-            queueHours(missionId, direct);
+            queueHours(missionId, direct, points);
             return;
         }
         pending.push({ missionId, orgId: orgId || "", data });
@@ -348,8 +424,10 @@ export async function computeGlobalVolunteerStats(
 
     for (const ledgerDoc of ledgerSnap.docs || []) {
         const data = ledgerDoc.data() || {};
+        const missionId = ledgerDoc.id;
+        if (missionId) joinedIds.add(missionId);
         queueOrQueue(
-            ledgerDoc.id,
+            missionId,
             data.orgId || data.organizationId || "",
             data
         );
@@ -368,7 +446,12 @@ export async function computeGlobalVolunteerStats(
                 docSnap.ref.path
             );
             if (!missionId && docSnap.id) missionId = docSnap.id;
-            if (!missionId || hoursByMission.has(missionId)) return;
+            if (!missionId) return;
+            joinedIds.add(missionId);
+            if (hoursByMission.has(missionId)) {
+                queueHours(missionId, 0, pointsFromRecord(data));
+                return;
+            }
 
             const orgId = data.orgId || data.organizationId || "";
             const direct = directHoursFromRecord(data);
@@ -396,7 +479,8 @@ export async function computeGlobalVolunteerStats(
             if (!applicationCountsAsCompleted(data, mission)) return;
             if (orgId) orgHints.add(orgId);
             const hours = hoursFromApplicationOrMission(data, mission);
-            if (hours > 0) queueHours(missionId, hours);
+            const points = pointsFromRecord(data, mission);
+            if (hours > 0) queueHours(missionId, hours, points);
             else queueOrQueue(missionId, orgId, data);
         })
     );
@@ -410,21 +494,38 @@ export async function computeGlobalVolunteerStats(
                 orgId,
                 hintList
             );
-            queueHours(missionId, hours || directHoursFromRecord(data));
+            queueHours(
+                missionId,
+                hours || directHoursFromRecord(data),
+                pointsFromRecord(data)
+            );
         })
     );
 
-    return finalizeHoursMap(hoursByMission);
+    return finalizeHoursMap(hoursByMission, pointsByMission, joinedIds);
 }
 
-function finalizeHoursMap(hoursByMission) {
+function finalizeHoursMap(hoursByMission, pointsByMission = null, joinedIds = null) {
     let totalHours = 0;
     for (const hours of hoursByMission.values()) {
         totalHours += hours;
     }
+    let totalPoints = 0;
+    if (pointsByMission) {
+        for (const points of pointsByMission.values()) {
+            totalPoints += Number(points) || 0;
+        }
+    }
+    const missionsCompleted = hoursByMission.size;
+    const missionsJoined = Math.max(
+        missionsCompleted,
+        joinedIds?.size || 0
+    );
     return {
-        missionsCompleted: hoursByMission.size,
+        missionsCompleted,
+        missionsJoined,
         totalHours: Math.round(totalHours * 10) / 10,
+        totalPoints,
     };
 }
 
@@ -433,19 +534,36 @@ function finalizeHoursMap(hoursByMission) {
  * @returns {Map<string, { missionsCompleted: number, totalHours: number }>}
  */
 export async function buildGlobalVolunteerStatsIndex(userIds = []) {
+    await loadPlatformConfig();
     const filterSet =
         userIds.length > 0 ? new Set(userIds) : null;
     const hoursByUser = new Map();
+    const pointsByUser = new Map();
+    const joinedByUser = new Map();
 
     const ensureMap = (uid) => {
         if (!hoursByUser.has(uid)) hoursByUser.set(uid, new Map());
         return hoursByUser.get(uid);
     };
+    const markJoined = (uid, missionId) => {
+        if (!uid || !missionId) return;
+        if (!joinedByUser.has(uid)) joinedByUser.set(uid, new Set());
+        joinedByUser.get(uid).add(missionId);
+    };
+    const rememberPoints = (uid, missionId, points) => {
+        const next = Number(points) || 0;
+        if (!uid || !missionId || !(next > 0)) return;
+        if (!pointsByUser.has(uid)) pointsByUser.set(uid, new Map());
+        const byMission = pointsByUser.get(uid);
+        if (next > (byMission.get(missionId) || 0)) byMission.set(missionId, next);
+    };
 
     const recordForUser = async (uid, missionId, orgId, data, mission) => {
         if (!uid || !missionId) return;
+        markJoined(uid, missionId);
+        rememberPoints(uid, missionId, pointsFromRecord(data, mission));
         const hoursByMission = ensureMap(uid);
-        if (hoursByMission.has(missionId)) return;
+        if (hoursByMission.has(missionId) && hoursByMission.get(missionId) > 0) return;
         let hours = hoursFromApplicationOrMission(data, mission);
         if (!(hours > 0)) {
             hours = await resolveMissionDurationHours(missionId, orgId, []);
@@ -472,6 +590,7 @@ export async function buildGlobalVolunteerStatsIndex(userIds = []) {
                 );
                 if (!missionId && docSnap.id) missionId = docSnap.id;
                 if (!missionId) return;
+                markJoined(uid, missionId);
 
                 const orgId = data.orgId || data.organizationId || "";
                 const mission = await fetchMissionDocExpanded(
@@ -501,6 +620,7 @@ export async function buildGlobalVolunteerStatsIndex(userIds = []) {
                 for (const ledgerDoc of ledgerSnap.docs) {
                     const data = ledgerDoc.data();
                     const missionId = ledgerDoc.id;
+                    markJoined(uid, missionId);
                     const orgId = data.orgId || data.organizationId || "";
                     const mission = await fetchMissionDocExpanded(
                         missionId,
@@ -516,15 +636,74 @@ export async function buildGlobalVolunteerStatsIndex(userIds = []) {
     );
 
     const index = new Map();
-    for (const [uid, hoursByMission] of hoursByUser) {
-        index.set(uid, finalizeHoursMap(hoursByMission));
-    }
     for (const uid of idsToScan) {
-        if (!index.has(uid)) {
-            index.set(uid, { missionsCompleted: 0, totalHours: 0 });
-        }
+        index.set(
+            uid,
+            finalizeHoursMap(
+                hoursByUser.get(uid) || new Map(),
+                pointsByUser.get(uid) || new Map(),
+                joinedByUser.get(uid) || new Set()
+            )
+        );
     }
     return index;
+}
+
+/**
+ * Write missions, hours, and points onto the user when the live count is higher.
+ * Returns the totals that should be shown.
+ */
+export async function persistVolunteerLiveTotals(userId, data = {}, live = {}) {
+    const missionsJoined = Math.max(
+        Number(data.missionsCompleted ?? data.missionsJoined) || 0,
+        Number(live.missionsJoined || live.missionsCompleted) || 0
+    );
+    const hours = Math.max(
+        Number(data.totalVolunteerHours ?? data.hoursVolunteered) || 0,
+        Number(live.totalHours) || 0
+    );
+    const points = Math.max(
+        Number(data.totalPoints) || 0,
+        Number(live.totalPoints) || 0
+    );
+    const roundedHours = Math.round(hours * 10) / 10;
+    const storedMissions = Number(data.missionsCompleted ?? data.missionsJoined) || 0;
+    const storedHours = Number(data.totalVolunteerHours ?? data.hoursVolunteered) || 0;
+    const storedPoints = Number(data.totalPoints) || 0;
+    const next = {
+        ...data,
+        missionsCompleted: missionsJoined,
+        missionsJoined,
+        totalVolunteerHours: roundedHours,
+        hoursVolunteered: roundedHours,
+        totalPoints: points,
+    };
+    if (
+        !userId ||
+        (missionsJoined === storedMissions &&
+            roundedHours === storedHours &&
+            points === storedPoints)
+    ) {
+        return next;
+    }
+    try {
+        await loadPlatformConfig();
+        const level = getLevelForPoints(points);
+        const volunteerLevel = level.name || data.volunteerLevel || "";
+        await updateDoc(doc(db, "users", userId), {
+            missionsCompleted: missionsJoined,
+            missionsJoined,
+            totalVolunteerHours: roundedHours,
+            hoursVolunteered: roundedHours,
+            totalPoints: points,
+            volunteerLevel,
+            updatedAt: new Date().toISOString(),
+        });
+        next.volunteerLevel = volunteerLevel;
+    } catch (err) {
+        console.warn("[WARN] persist volunteer live totals:", userId, err);
+    }
+    return next;
 }
 
 function missionBelongsToOrg(missionId, data, mission, orgId, orgMissionById) {
