@@ -807,15 +807,9 @@
                   </button>
                 </li>
                 <li>
-                  <button type="button" class="recog-select__option" data-value="first_donation" role="option" aria-selected="false">
+                  <button type="button" class="recog-select__option" data-value="donation" role="option" aria-selected="false">
                     <i class="ti ti-check recog-select__check" aria-hidden="true"></i>
-                    <span>First donation</span>
-                  </button>
-                </li>
-                <li>
-                  <button type="button" class="recog-select__option" data-value="most_donations" role="option" aria-selected="false">
-                    <i class="ti ti-check recog-select__check" aria-hidden="true"></i>
-                    <span>Most donations</span>
+                    <span>Donation</span>
                   </button>
                 </li>
                 <li>
@@ -844,12 +838,6 @@
               <span class="level-modal-label">Required missions in category <span class="req">*</span></span>
               <input type="number" id="nb-category-count" name="categoryCount" min="1" value="1">
             </label>
-          </div>
-          <div class="nb-trigger-fields" id="nbFirstDonationFields" hidden>
-            <p class="info-hint"><i class="ti ti-info-circle"></i> Awarded automatically after a user's first successful donation.</p>
-          </div>
-          <div class="nb-trigger-fields" id="nbMostDonationsFields" hidden>
-            <p class="info-hint"><i class="ti ti-info-circle"></i> Awarded automatically to the user with the most successful donations. If several users are tied, each of them receives it.</p>
           </div>
           <div class="nb-trigger-fields" id="nbLeaderboardFields" hidden>
             <label class="level-modal-field">

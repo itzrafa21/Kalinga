@@ -526,22 +526,19 @@ function specialBadgeUnlocked(badge, userStats, alreadyHas) {
     const earlyCheckins = Number(userStats?.earlyCheckins);
     const orgCount = Number(userStats?.differentOrganizations);
     const donationCount = Number(userStats?.donationCount);
-    const donationRank = Number(userStats?.donationRank);
 
     if (trigger === "manual_recognition" || trigger === "leaderboard_ranking") {
         return alreadyHas;
     }
-    if (trigger === "first_donation") {
+    if (trigger === "donation") {
         if (userStats?.donationCount == null || userStats.donationCount === "") {
             return alreadyHas;
         }
-        return Number.isFinite(donationCount) && donationCount >= 1;
-    }
-    if (trigger === "most_donations") {
-        if (userStats?.donationRank == null || userStats.donationRank === "") {
-            return alreadyHas;
-        }
-        return Number.isFinite(donationRank) && donationRank === 1;
+        return (
+            Number.isFinite(requiredValue) &&
+            Number.isFinite(donationCount) &&
+            donationCount >= requiredValue
+        );
     }
     if (trigger === "completed_missions") {
         return Number.isFinite(requiredValue) && missionsCompleted >= requiredValue;
@@ -595,6 +592,14 @@ function specialBadgeUnlocked(badge, userStats, alreadyHas) {
     return alreadyHas;
 }
 
+function isFirstMissionLevelName(value) {
+    const key = String(value || "")
+        .trim()
+        .toLowerCase()
+        .replace(/[\s_-]+/g, "");
+    return key === "firstmission";
+}
+
 export function evaluateBadgeUnlocks(userStats, badges = null) {
     const levels = Array.isArray(cachedConfig?.levels) ? cachedConfig.levels : [];
     const recognition = getRecognitionBadges();
@@ -620,13 +625,23 @@ export function evaluateBadgeUnlocks(userStats, badges = null) {
             typeof b === "string" ? b : b.id || b.name
         )
     );
+    const catalogKeys = new Set();
+    recognition.forEach((badge) => {
+        [badge.id, badge.name].forEach((value) => {
+            const key = String(value || "").trim().toLowerCase();
+            if (key) catalogKeys.add(key);
+        });
+    });
     const totalPoints = Number(userStats?.totalPoints) || 0;
     const levelName = (userStats?.volunteerLevel || "").toLowerCase();
 
-    const unlocked = [...existing];
+    const unlocked = [...existing].filter((id) => {
+        const key = String(id || "").trim().toLowerCase();
+        return key && catalogKeys.has(key) && !isFirstMissionLevelName(id);
+    });
 
     const add = (id) => {
-        if (!id || unlocked.includes(id)) return;
+        if (!id || isFirstMissionLevelName(id) || unlocked.includes(id)) return;
         unlocked.push(id);
     };
 
@@ -639,9 +654,13 @@ export function evaluateBadgeUnlocks(userStats, badges = null) {
         const requiredPoints = Number(badge.requiredPoints ?? badge.min);
 
         if (type === "special") {
-            if (specialBadgeUnlocked(badge, userStats, alreadyHas)) add(id);
+            if (!specialBadgeUnlocked(badge, userStats, alreadyHas)) return;
+            if (!id || unlocked.includes(id)) return;
+            unlocked.push(id);
             return;
         }
+
+        if (isFirstMissionLevelName(id) || isFirstMissionLevelName(badge.name)) return;
 
         if (Number.isFinite(requiredPoints) && totalPoints >= requiredPoints) {
             add(id);
@@ -653,11 +672,15 @@ export function evaluateBadgeUnlocks(userStats, badges = null) {
 
     // Also unlock every level whose min the volunteer has reached.
     levels.forEach((lv) => {
+        if (isFirstMissionLevelName(lv.id) || isFirstMissionLevelName(lv.name)) return;
         const min = Number(lv.min) || 0;
         if (totalPoints >= min) add(lv.id || lv.name);
     });
 
-    return unlocked;
+    return unlocked.filter((id) => {
+        const key = String(id || "").trim().toLowerCase();
+        return catalogKeys.has(key);
+    });
 }
 
 /** Map unlocked badge ids to display cards (level + special). */
@@ -668,39 +691,34 @@ export function resolveUnlockedBadges(userStats = {}) {
     catalog.forEach((badge) => {
         const id = String(badge.id || "").trim();
         const name = String(badge.name || "").trim();
-        if (id) byId.set(id, badge);
-        if (name) byId.set(name, badge);
+        if (id) {
+            byId.set(id, badge);
+            byId.set(id.toLowerCase(), badge);
+        }
+        if (name) {
+            byId.set(name, badge);
+            byId.set(name.toLowerCase(), badge);
+        }
     });
 
     return unlockedIds
         .map((raw) => {
             const key = String(raw || "").trim();
             if (!key) return null;
-            const badge = byId.get(key);
-            if (badge) {
-                return {
-                    id: badge.id || key,
-                    name: badge.name || key,
-                    description: badge.description || "",
-                    type:
-                        String(badge.type || "").toLowerCase() === "special"
-                            ? "special"
-                            : "level",
-                    rarity: badge.rarity || "",
-                    color: badge.color || "#94a3b8",
-                    imageUrl: badge.imageUrl || "",
-                    triggerType: badge.triggerType || "",
-                };
-            }
+            const badge = byId.get(key) || byId.get(key.toLowerCase());
+            if (!badge) return null;
             return {
-                id: key,
-                name: key,
-                description: "",
-                type: "level",
-                rarity: "",
-                color: "#94a3b8",
-                imageUrl: "",
-                triggerType: "",
+                id: badge.id || key,
+                name: badge.name || key,
+                description: badge.description || "",
+                type:
+                    String(badge.type || "").toLowerCase() === "special"
+                        ? "special"
+                        : "level",
+                rarity: badge.rarity || "",
+                color: badge.color || "#94a3b8",
+                imageUrl: badge.imageUrl || "",
+                triggerType: badge.triggerType || "",
             };
         })
         .filter(Boolean);

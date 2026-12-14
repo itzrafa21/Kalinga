@@ -34,6 +34,7 @@ import {
     campaignAcceptsMoney,
     campaignDisplayStatus,
     campaignStatusLabel,
+    campaignWasDeactivatedByReport,
     donationModeLabel,
     escapeHtml,
     formatCentavos,
@@ -664,10 +665,17 @@ function paintCampaignChrome(c, { skipOwnershipCheck = false } = {}) {
             ?.addEventListener("click", submitForApproval);
     }
 
+    const deactivated = campaignDisplayStatus(c) === CAMPAIGN_STATUS.DEACTIVATED;
     const addBtn = document.getElementById("addCampaignUpdateBtn");
-    if (addBtn) addBtn.hidden = false;
+    if (addBtn) addBtn.hidden = deactivated;
 
-    if (c.status === CAMPAIGN_STATUS.REJECTED && c.rejectionReason) {
+    if (deactivated) {
+        const reason = String(c.closedReason || c.rejectionReason || "").trim();
+        setMessage(
+            reason ? `Deactivated: ${reason}` : "This campaign has been deactivated.",
+            true
+        );
+    } else if (c.status === CAMPAIGN_STATUS.REJECTED && c.rejectionReason) {
         setMessage(`Rejected: ${c.rejectionReason}`, true);
     }
 
@@ -716,13 +724,78 @@ function tryEarlyCampaignDetailPaint() {
     return false;
 }
 
+async function campaignClosedByReport(ownerOrgId, id) {
+    if (!ownerOrgId || !id) return false;
+    try {
+        const snap = await getDocs(
+            query(collection(db, "reports"), where("orgId", "==", ownerOrgId))
+        );
+        return snap.docs.some((reportDoc) => {
+            const data = reportDoc.data() || {};
+            const decision = String(data.decision || "").trim().toLowerCase();
+            if (decision !== "deactivate" && decision !== "deactivated") return false;
+            const kind = String(data.targetType || data.type || "")
+                .trim()
+                .toLowerCase()
+                .replace(/[\s_-]/g, "");
+            if (
+                kind &&
+                kind !== "campaign" &&
+                kind !== "donation" &&
+                kind !== "donationcampaign"
+            ) {
+                return false;
+            }
+            return String(data.targetId || "").trim() === id;
+        });
+    } catch (err) {
+        console.warn("[WARN] campaign report status:", err);
+        return false;
+    }
+}
+
+/** Show and store Deactivated when an admin closed this campaign from a report. */
+async function applyDeactivatedCampaignStatus(campaign) {
+    if (campaignWasDeactivatedByReport(campaign)) {
+        return {
+            ...campaign,
+            status: CAMPAIGN_STATUS.DEACTIVATED,
+            reportEnforcement: campaign.reportEnforcement || "deactivate",
+        };
+    }
+    const ownerOrgId = campaign.orgId || orgId;
+    if (!(await campaignClosedByReport(ownerOrgId, campaign.id || campaignId))) {
+        return campaign;
+    }
+    const payload = {
+        status: CAMPAIGN_STATUS.DEACTIVATED,
+        reportEnforcement: "deactivate",
+        closedReason:
+            campaign.closedReason || "Deactivated by an admin from a report.",
+        updatedAt: serverTimestamp(),
+    };
+    try {
+        await updateDoc(doc(db, "donation_campaigns", campaign.id || campaignId), payload);
+        if (orgId) {
+            invalidateOrgCache(orgId, ORG_CACHE_KEYS.DONATIONS);
+            invalidateOrgCache(orgId, ORG_CACHE_KEYS.CAMPAIGN_HISTORY);
+        }
+    } catch (err) {
+        console.warn("[WARN] persist deactivated campaign status:", err);
+    }
+    return { ...campaign, ...payload, status: CAMPAIGN_STATUS.DEACTIVATED };
+}
+
 async function loadCampaign() {
     const snap = await getDoc(doc(db, "donation_campaigns", campaignId));
     if (!snap.exists()) {
         setMessage("Campaign not found.", true);
         return;
     }
-    const c = { id: campaignId, ...(snap.data() || {}) };
+    const c = await applyDeactivatedCampaignStatus({
+        id: campaignId,
+        ...(snap.data() || {}),
+    });
     if (!paintCampaignChrome(c)) return;
     persistCampaignDetailCache(c);
     await Promise.all([loadTransactions(), loadCampaignUpdates()]);

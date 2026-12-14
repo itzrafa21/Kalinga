@@ -739,14 +739,10 @@ const BADGE_TRIGGER_META = {
         panel: "leaderboard",
         awarding: "automatic",
     },
-    first_donation: {
-        label: "First donation",
-        panel: "firstDonation",
-        awarding: "automatic",
-    },
-    most_donations: {
-        label: "Most donations",
-        panel: "mostDonations",
+    donation: {
+        label: "Donation",
+        thresholdLabel: "Required donations",
+        panel: "count",
         awarding: "automatic",
     },
     manual_recognition: {
@@ -827,8 +823,6 @@ function syncBadgeTriggerUi() {
     const count = document.getElementById("nbCountFields");
     const category = document.getElementById("nbCategoryFields");
     const board = document.getElementById("nbLeaderboardFields");
-    const firstDonation = document.getElementById("nbFirstDonationFields");
-    const mostDonations = document.getElementById("nbMostDonationsFields");
     const thresholdLabel = document.getElementById("nbThresholdLabel");
     const award = document.getElementById("nbAwardingMethod");
     const awardIcon = document.getElementById("nbAwardingIcon");
@@ -837,8 +831,6 @@ function syncBadgeTriggerUi() {
     if (count) count.hidden = meta.panel !== "count";
     if (category) category.hidden = meta.panel !== "category";
     if (board) board.hidden = meta.panel !== "leaderboard";
-    if (firstDonation) firstDonation.hidden = meta.panel !== "firstDonation";
-    if (mostDonations) mostDonations.hidden = meta.panel !== "mostDonations";
     if (thresholdLabel && meta.thresholdLabel) {
         thresholdLabel.innerHTML = `${escapeHtml(meta.thresholdLabel)} <span class="req">*</span>`;
     }
@@ -1341,13 +1333,11 @@ async function addSpecialBadgeFromModal() {
         triggerType,
         missionCategory: triggerType === "mission_category" ? missionCategory : "",
         leaderboardPeriod,
-        requiredRank: triggerType === "most_donations" ? 1 : requiredRank,
+        requiredRank,
         requiredValue:
             meta.panel === "count" || meta.panel === "category"
                 ? requiredValue
-                : triggerType === "first_donation"
-                  ? 1
-                  : null,
+                : null,
         rarity,
         awardingMethod,
         color: "#8b5cf6",

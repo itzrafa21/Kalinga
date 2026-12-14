@@ -41,6 +41,7 @@ import {
   computeMissionDurationHours,
   parseMissionDateTime,
 } from "./mission-type-points.js";
+import { resolveMissionDisplayStatus } from "./mission-status.js";
 import {
   loadOrgMissionDocument,
   orgMissionAnnouncementsCol,
@@ -1748,9 +1749,12 @@ function wireRejectModal(missionId) {
 }
 
 function rosterRowHtml(v, mission, missionPoints, durationHours, isOwner, slotInfo = {}) {
-  const st = volunteerStatusBadge(v.status);
+  const missionDeactivated = resolveMissionDisplayStatus(mission) === "Deactivated";
+  const st = missionDeactivated
+    ? { cls: "md-b-red", label: "Deactivated" }
+    : volunteerStatusBadge(v.status);
   const norm = (v.status || "").toLowerCase();
-  const showActions = isOwner && norm === "pending";
+  const showActions = isOwner && norm === "pending" && !missionDeactivated;
   const isConfirmed = norm === "approved" || norm === "accepted";
   const showAttendance = isOwner && isConfirmed;
   const hasTimedIn = Boolean(v.timeInAt);
@@ -1779,7 +1783,7 @@ function rosterRowHtml(v, mission, missionPoints, durationHours, isOwner, slotIn
     : "";
 
   const statusBadge =
-    norm === "pending"
+    norm === "pending" && !missionDeactivated
       ? ""
       : `<span class="md-badge ${st.cls}">${escapeHtml(st.label)}</span>`;
 
@@ -2118,7 +2122,7 @@ function renderMissionFrame(
   inHistory = false,
   announcements = []
 ) {
-  const status = mission.status || "N/A";
+  const status = resolveMissionDisplayStatus(mission);
   const statusLower = status.toLowerCase();
   const needed = Math.max(0, parseInt(mission.volunteers, 10) || 0);
   const pct =
@@ -2831,8 +2835,9 @@ function isMissionVerifiedForEdit(mission) {
 
 function isMissionReadOnly(mission, inHistory) {
   if (inHistory) return true;
+  if (resolveMissionDisplayStatus(mission) === "Deactivated") return true;
   const status = (mission?.status || "").toLowerCase();
-  if (["completed", "history", "closed", "rejected"].includes(status)) {
+  if (["completed", "history", "closed", "rejected", "deactivated"].includes(status)) {
     return true;
   }
   // Once admin-verified / published, mission details are locked.
@@ -2841,8 +2846,9 @@ function isMissionReadOnly(mission, inHistory) {
 
 function canPostMissionAnnouncement(mission, inHistory) {
   if (inHistory) return false;
+  if (resolveMissionDisplayStatus(mission) === "Deactivated") return false;
   const status = String(mission?.status || "").toLowerCase();
-  return !["completed", "history", "closed", "rejected"].includes(status);
+  return !["completed", "history", "closed", "rejected", "deactivated"].includes(status);
 }
 
 function renderOwnerFooterActions(isOwner, editUrl, inHistory, mission = null) {
@@ -2934,6 +2940,87 @@ function tryEarlyMissionDetailPaint() {
   });
 }
 
+function missionRecordDeactivated(data = {}) {
+  return resolveMissionDisplayStatus(data) === "Deactivated";
+}
+
+async function missionClosedByReport(orgId, missionId) {
+  if (!orgId || !missionId) return false;
+  try {
+    const snap = await getDocs(
+      query(collection(db, "reports"), where("orgId", "==", orgId))
+    );
+    return snap.docs.some((reportDoc) => {
+      const data = reportDoc.data() || {};
+      const decision = String(data.decision || "").trim().toLowerCase();
+      if (decision !== "deactivate" && decision !== "deactivated") return false;
+      const kind = String(data.targetType || data.type || "").trim().toLowerCase();
+      if (kind && !kind.includes("mission")) return false;
+      return String(data.targetId || "").trim() === missionId;
+    });
+  } catch (err) {
+    console.warn("[WARN] mission report status:", err);
+    return false;
+  }
+}
+
+/** Keep the details status in step with an admin deactivation. */
+async function applyDeactivatedMissionStatus(mission, missionId, orgId, inHistory) {
+  let next = { ...mission };
+  try {
+    const subSnap = await getDoc(doc(db, "mission_submissions", missionId));
+    if (subSnap.exists() && missionRecordDeactivated(subSnap.data() || {})) {
+      const sub = subSnap.data() || {};
+      next = {
+        ...next,
+        status: "deactivated",
+        workflowStatus: "deactivated",
+        reportEnforcement: sub.reportEnforcement || next.reportEnforcement || "deactivate",
+        closedReason: sub.closedReason || next.closedReason || "",
+      };
+    }
+  } catch (err) {
+    console.warn("[WARN] mission submission status:", err);
+  }
+
+  if (!missionRecordDeactivated(next) && (await missionClosedByReport(orgId, missionId))) {
+    next = {
+      ...next,
+      status: "deactivated",
+      workflowStatus: "deactivated",
+      reportEnforcement: next.reportEnforcement || "deactivate",
+      closedReason: next.closedReason || "Deactivated by an admin from a report.",
+    };
+  }
+
+  if (!missionRecordDeactivated(next)) return next;
+
+  next.status = "deactivated";
+  next.workflowStatus = "deactivated";
+  if (String(mission.status || "").toLowerCase() === "deactivated") return next;
+
+  const payload = {
+    status: "deactivated",
+    workflowStatus: "deactivated",
+    reportEnforcement: next.reportEnforcement || "deactivate",
+    closedReason: next.closedReason || "Deactivated by an admin from a report.",
+  };
+  const target = inHistory
+    ? doc(db, "organizations", orgId, "history", missionId)
+    : doc(db, "organizations", orgId, "missions", missionId);
+  try {
+    if (orgId) await updateDoc(target, payload);
+  } catch (err) {
+    console.warn("[WARN] persist deactivated mission status:", err);
+  }
+  try {
+    await updateDoc(doc(db, "mission_submissions", missionId), payload);
+  } catch (err) {
+    console.warn("[WARN] persist deactivated submission status:", err);
+  }
+  return next;
+}
+
 async function refreshMissionDetails({ refresh = true, background = false } = {}) {
   const container = document.getElementById("detailsContainer");
   const missionId = getMissionIdFromUrl();
@@ -2971,11 +3058,17 @@ async function refreshMissionDetails({ refresh = true, background = false } = {}
       container.innerHTML = `<p class="md-error">Mission not found.</p>`;
         return;
       }
-      const mission = loaded.mission;
+      let mission = loaded.mission;
     const inHistory = Boolean(loaded.inHistory);
     const orgId =
       mission.orgId || mission.organizationId || user?.uid || "";
-      const status = (mission.status || "").toLowerCase();
+    mission = await applyDeactivatedMissionStatus(
+      mission,
+      missionId,
+      orgId,
+      inHistory
+    );
+      const status = resolveMissionDisplayStatus(mission).toLowerCase();
 
       if (status === "rejected") {
       renderRejectedMissionPage(container, mission, missionId, user, inHistory);
@@ -3018,7 +3111,12 @@ async function refreshMissionDetails({ refresh = true, background = false } = {}
     ]);
 
     let volunteers = volunteersRaw;
-    if (isOwner && !inHistory && missionHasAutoAccept(mission)) {
+    if (
+      isOwner &&
+      !inHistory &&
+      missionHasAutoAccept(mission) &&
+      resolveMissionDisplayStatus(mission) !== "Deactivated"
+    ) {
       // Mutates volunteer statuses in place — avoid a second full reload.
       await autoAcceptPendingMissionApplications(
         missionId,
