@@ -603,11 +603,6 @@
       min-width: 160px;
     }
     .btn-reports-primary:hover { background: #15803d; color: #fff; }
-    .btn-reports-review {
-      background: #2563eb;
-      color: #fff;
-    }
-    .btn-reports-review:hover { background: #1d4ed8; color: #fff; }
     .btn-reports-warning {
       background: #d97706;
       color: #fff;
@@ -624,13 +619,6 @@
       color: #334155;
     }
     .btn-reports-secondary:hover { background: #e2e8f0; color: #0f172a; }
-    .btn-reports-close {
-      width: 100%;
-      background: #fff;
-      color: #334155;
-      border: 1px solid #cbd5e1;
-    }
-    .btn-reports-close:hover { background: #f8fafc; color: #0f172a; }
     .btn-reports[hidden] { display: none !important; }
     .reports-submodal-overlay[hidden] { display: none !important; }
 
@@ -689,14 +677,6 @@
     .reports-form-field textarea {
       min-height: 96px;
       resize: vertical;
-    }
-    .reports-form-check {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      font-size: 0.88rem;
-      color: #334155;
-      margin: 0.25rem 0 0.85rem;
     }
     .reports-form-error {
       min-height: 1.1rem;

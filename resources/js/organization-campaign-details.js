@@ -373,22 +373,51 @@ function campaignRecentDonations() {
         }));
 }
 
-const donorProfileNameCache = new Map();
+const donorProfileCache = new Map();
 
-async function resolveDonorProfileName(userId) {
+function normalizeDonorPhotoUrl(value) {
+    let raw = String(value ?? "").trim();
+    if (!raw) return "";
+    if (raw.startsWith("//")) return `https:${raw}`;
+    if (/^https?:\/\//i.test(raw)) return raw;
+    if (/cloudinary\.com/i.test(raw)) return `https://${raw.replace(/^\/+/, "")}`;
+    return raw;
+}
+
+function donorPhotoFromUser(data = {}) {
+    const candidates = [
+        data.photoUrl,
+        data.photoURL,
+        data.profilePictureURL,
+        data.profilePictureUrl,
+        data.avatarURL,
+        data.avatarUrl,
+    ];
+    for (const value of candidates) {
+        const url = normalizeDonorPhotoUrl(value);
+        if (url) return url;
+    }
+    return "";
+}
+
+async function resolveDonorProfile(userId) {
     const id = String(userId || "").trim();
-    if (!id) return "";
-    if (donorProfileNameCache.has(id)) return donorProfileNameCache.get(id);
+    if (!id) return { name: "", photoUrl: "" };
+    if (donorProfileCache.has(id)) return donorProfileCache.get(id);
     try {
         const snap = await getDoc(doc(db, "users", id));
         const data = snap.exists() ? snap.data() || {} : {};
-        const name = normalizePersonName(data.name || data.displayName || "");
-        donorProfileNameCache.set(id, name);
-        return name;
+        const profile = {
+            name: normalizePersonName(data.name || data.displayName || ""),
+            photoUrl: donorPhotoFromUser(data),
+        };
+        donorProfileCache.set(id, profile);
+        return profile;
     } catch (err) {
-        console.warn("[WARN] donor profile name:", id, err);
-        donorProfileNameCache.set(id, "");
-        return "";
+        console.warn("[WARN] donor profile:", id, err);
+        const empty = { name: "", photoUrl: "" };
+        donorProfileCache.set(id, empty);
+        return empty;
     }
 }
 
@@ -404,14 +433,15 @@ async function enrichDonationDonorNames(rows = []) {
                 ),
             };
         }
-        const liveName = await resolveDonorProfileName(userId);
+        const profile = await resolveDonorProfile(userId);
         return {
             ...row,
             volunteerName:
-                liveName ||
+                profile.name ||
                 normalizePersonName(
                     row.volunteerName || row.donorName || row.name || ""
                 ),
+            photoUrl: profile.photoUrl || row.photoUrl || "",
         };
     });
     return Promise.all(jobs);
@@ -454,8 +484,14 @@ function renderDonationRows(rows) {
             const initial = anonymous
                 ? "?"
                 : displayName.charAt(0).toUpperCase();
+            const photoUrl = anonymous
+                ? ""
+                : normalizeDonorPhotoUrl(d.photoUrl || d.photoURL || "");
+            const photo = photoUrl
+                ? `<img class="donor-avatar__img" src="${escapeHtml(photoUrl)}" alt="" loading="lazy" onerror="this.remove()">`
+                : "";
             return `<li class="donation-row">
-        <span class="donor-avatar${anonymous ? " is-anon" : ""}" aria-hidden="true">${escapeHtml(initial)}</span>
+        <span class="donor-avatar${anonymous ? " is-anon" : ""}" aria-hidden="true">${escapeHtml(initial)}${photo}</span>
         <div class="donor-copy">
           <strong>${escapeHtml(displayName)}</strong>
           <span>${escapeHtml(donationWhen(d))}</span>

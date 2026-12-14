@@ -2,7 +2,17 @@ import { auth, db } from "./firebase.js";
 import "./admin-theme.js";
 import { adminAlert } from "./admin-dialog.js";
 import { onAuthStateChanged } from "firebase/auth";
-import { doc, getDoc, serverTimestamp, updateDoc } from "firebase/firestore";
+import {
+    collection,
+    doc,
+    getDoc,
+    getDocs,
+    limit,
+    query,
+    serverTimestamp,
+    updateDoc,
+    where,
+} from "firebase/firestore";
 import {
     CAMPAIGN_STATUS,
     campaignAcceptsGoods,
@@ -11,6 +21,7 @@ import {
     donationModeLabel,
     escapeHtml,
     formatCentavos,
+    formatInKindSummary,
     formatPesoInputValue,
     normalizeInKindItems,
     pesosToCentavos,
@@ -33,6 +44,7 @@ const campaignId = document.body.dataset.campaignId || "";
 /** @type {Record<string, any>|null} */
 let currentCampaignData = null;
 let campaignEditing = false;
+let donorLoadToken = 0;
 
 const CAMPAIGN_CATEGORIES = [
     "Medical Mission",
@@ -238,11 +250,11 @@ function moneyProgressHtml(c) {
     return `
       <div class="camp-money">
         <div class="camp-money-top">
-          <div class="camp-money-raised">${escapeHtml(formatCentavos(raised))}</div>
-          <div class="camp-money-meta">of ${escapeHtml(formatCentavos(target))} · ${escapeHtml(donorLabel)}</div>
+          <div class="camp-money-raised" id="campaignRaisedAmount">${escapeHtml(formatCentavos(raised))}</div>
+          <div class="camp-money-meta" id="campaignMoneyMeta">of ${escapeHtml(formatCentavos(target))} · ${escapeHtml(donorLabel)}</div>
         </div>
         <div class="camp-money-bar" aria-hidden="true">
-          <span class="camp-money-bar__fill" style="width:${pct}%"></span>
+          <span class="camp-money-bar__fill" id="campaignRaisedFill" style="width:${pct}%"></span>
         </div>
       </div>`;
 }
@@ -375,10 +387,16 @@ function renderCampaign(c) {
               )
             : "",
         campaignAcceptsMoney(c)
-            ? campInfoRow("Raised so far", escapeHtml(formatCentavos(c.raisedAmountCentavos)))
+            ? campInfoRow(
+                  "Raised so far",
+                  `<span id="campaignRaisedSoFar">${escapeHtml(formatCentavos(c.raisedAmountCentavos))}</span>`
+              )
             : "",
         campaignAcceptsMoney(c)
-            ? campInfoRow("Donors", escapeHtml(String(Number(c.donorCount) || 0)))
+            ? campInfoRow(
+                  "Donors",
+                  `<span id="campaignDonorCount">${escapeHtml(String(Number(c.donorCount) || 0))}</span>`
+              )
             : "",
     ]
         .filter(Boolean)
@@ -410,6 +428,12 @@ function renderCampaign(c) {
                 }</div>
               </section>
             </div>
+            <section class="camp-card camp-donors">
+              <h3 class="camp-card__title">Donors</h3>
+              <div class="camp-card__body" id="campaignDonorsBody">
+                <p class="camp-card__empty">Loading donors…</p>
+              </div>
+            </section>
           </div>`;
         body.hidden = false;
     }
@@ -443,6 +467,216 @@ function renderCampaign(c) {
         c?.submittedAt
     );
     persistCampaignDetail(c);
+    void loadAdminCampaignDonors(c);
+}
+
+function donorAmountCentavos(data = {}) {
+    return (
+        Number(data.amountCentavos) ||
+        (Number(data.amount) ? Math.round(Number(data.amount) * 100) : 0)
+    );
+}
+
+function normalizeAdminDonor(id, data = {}) {
+    return {
+        id: String(id || "").trim(),
+        name: String(data.volunteerName || data.donorName || data.name || "").trim(),
+        email: String(data.volunteerEmail || data.donorEmail || data.email || "").trim(),
+        userId: String(data.userId || data.volunteerId || "").trim(),
+        amountCentavos: donorAmountCentavos(data),
+        inKindItems: data.inKindItems || [],
+        status: String(data.status || "paid"),
+        anonymous: Boolean(data.anonymous),
+        at: data.paidAt || data.donatedAt || data.createdAt || null,
+    };
+}
+
+function isPaidDonor(row) {
+    const status = String(row?.status || "paid").toLowerCase();
+    return (
+        !status ||
+        status === "paid" ||
+        status === "completed" ||
+        status === "success" ||
+        status === "successful" ||
+        status === "payment_success"
+    );
+}
+
+function mergeAdminDonors(rows) {
+    const byId = new Map();
+    rows.forEach((row) => {
+        if (!row?.id) return;
+        const prev = byId.get(row.id);
+        if (!prev) {
+            byId.set(row.id, row);
+            return;
+        }
+        byId.set(row.id, {
+            ...prev,
+            ...row,
+            name: row.name || prev.name,
+            email: row.email || prev.email,
+            userId: row.userId || prev.userId,
+            amountCentavos: row.amountCentavos || prev.amountCentavos,
+            inKindItems:
+                Array.isArray(row.inKindItems) && row.inKindItems.length
+                    ? row.inKindItems
+                    : prev.inKindItems,
+            at: row.at || prev.at,
+        });
+    });
+    return [...byId.values()];
+}
+
+function uniqueDonorCount(rows) {
+    const ids = new Set();
+    rows.forEach((row) => {
+        const name = row.name.toLowerCase();
+        const anonymous =
+            row.anonymous || name === "anonymous" || (!row.name && !row.email);
+        if (anonymous) ids.add(`anon:${row.id}`);
+        else if (row.userId) ids.add(row.userId);
+        else if (row.email) ids.add(row.email.toLowerCase());
+        else ids.add(row.id);
+    });
+    return ids.size;
+}
+
+function formatDonorWhen(value) {
+    const date = parseCampaignDate(value);
+    if (!date) return "—";
+    return date.toLocaleString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+    });
+}
+
+async function fetchAdminCampaignDonors(campaign) {
+    let liveCampaign = campaign;
+    try {
+        const snap = await getDoc(doc(db, "donation_campaigns", campaignId));
+        if (snap.exists()) liveCampaign = { id: snap.id, ...snap.data() };
+    } catch (error) {
+        console.warn("[WARN] admin campaign totals:", error);
+    }
+
+    const rows = [];
+    const pushSnap = (snap) => {
+        snap.docs.forEach((donorDoc) => {
+            rows.push(normalizeAdminDonor(donorDoc.id, donorDoc.data() || {}));
+        });
+    };
+    const jobs = [
+        getDocs(collection(db, "donation_campaigns", campaignId, "donors"))
+            .then(pushSnap)
+            .catch((error) => console.warn("[WARN] admin campaign donors:", error)),
+        getDocs(collection(db, "donation_campaigns", campaignId, "transactions"))
+            .then(pushSnap)
+            .catch((error) => console.warn("[WARN] admin campaign transactions:", error)),
+        getDocs(
+            query(collection(db, "donations"), where("campaignId", "==", campaignId), limit(100))
+        )
+            .then(pushSnap)
+            .catch((error) => console.warn("[WARN] admin campaign donations:", error)),
+    ];
+    await Promise.all(jobs);
+
+    const recent = Array.isArray(liveCampaign?.recentDonations)
+        ? liveCampaign.recentDonations
+        : [];
+    recent.forEach((item, index) => {
+        if (!item || typeof item !== "object") return;
+        rows.push(normalizeAdminDonor(String(item.id || `recent-${index}`), item));
+    });
+
+    const paid = mergeAdminDonors(rows)
+        .filter(isPaidDonor)
+        .sort((a, b) => {
+            const aTime = parseCampaignDate(a.at)?.getTime() || 0;
+            const bTime = parseCampaignDate(b.at)?.getTime() || 0;
+            return bTime - aTime;
+        });
+    return { paid, campaign: liveCampaign };
+}
+
+function paintAdminMoneyTotals(campaign, rows, count) {
+    const shownDonors = Math.max(0, Number(count) || 0, Number(campaign?.donorCount) || 0);
+    const fetchedRaised = rows.reduce(
+        (sum, row) => sum + (Number(row.amountCentavos) || 0),
+        0
+    );
+    const raised = Math.max(fetchedRaised, Number(campaign?.raisedAmountCentavos) || 0);
+    const target = Math.max(0, Number(campaign?.targetAmountCentavos) || 0);
+    const pct = target > 0 ? Math.min(100, Math.round((raised / target) * 100)) : 0;
+    const raisedLabel = formatCentavos(raised);
+
+    const countEl = document.getElementById("campaignDonorCount");
+    if (countEl) countEl.textContent = String(shownDonors);
+    const raisedEl = document.getElementById("campaignRaisedAmount");
+    if (raisedEl) raisedEl.textContent = raisedLabel;
+    const raisedRow = document.getElementById("campaignRaisedSoFar");
+    if (raisedRow) raisedRow.textContent = raisedLabel;
+    const fill = document.getElementById("campaignRaisedFill");
+    if (fill) fill.style.width = `${pct}%`;
+    const meta = document.getElementById("campaignMoneyMeta");
+    if (meta && campaignAcceptsMoney(campaign)) {
+        const donorLabel = shownDonors === 1 ? "1 donor" : `${shownDonors} donors`;
+        meta.textContent = `of ${formatCentavos(target)} · ${donorLabel}`;
+    }
+}
+
+function paintAdminDonorList(rows, storedCount) {
+    const host = document.getElementById("campaignDonorsBody");
+    if (!host) return;
+    if (!rows.length) {
+        host.innerHTML = storedCount
+            ? `<p class="camp-card__empty">Totals show ${storedCount} donor(s), but no donor records were saved for those payments.</p>`
+            : `<p class="camp-card__empty">No donors yet.</p>`;
+        return;
+    }
+    host.innerHTML = `<ul class="camp-donor-list">${rows
+        .map((row) => {
+            const anonymous =
+                row.anonymous ||
+                row.name.toLowerCase() === "anonymous" ||
+                (!row.name && !row.email);
+            const label = anonymous ? "Anonymous" : row.name || row.email || "Donor";
+            const when = formatDonorWhen(row.at);
+            const goods = formatInKindSummary(row.inKindItems);
+            const amountLabel = row.amountCentavos
+                ? formatCentavos(row.amountCentavos)
+                : goods || formatCentavos(0);
+            return `<li class="camp-donor-row">
+              <div class="camp-donor-copy">
+                <strong>${escapeHtml(label)}</strong>
+                <span>${escapeHtml(when)}</span>
+              </div>
+              <span class="camp-donor-amount">${escapeHtml(amountLabel)}</span>
+            </li>`;
+        })
+        .join("")}</ul>`;
+}
+
+async function loadAdminCampaignDonors(campaign) {
+    const host = document.getElementById("campaignDonorsBody");
+    if (!host || !campaignId) return;
+    const token = ++donorLoadToken;
+    host.innerHTML = `<p class="camp-card__empty">Loading donors…</p>`;
+    try {
+        const { paid, campaign: liveCampaign } = await fetchAdminCampaignDonors(campaign);
+        if (token !== donorLoadToken) return;
+        const count = uniqueDonorCount(paid);
+        paintAdminMoneyTotals(liveCampaign, paid, count);
+        paintAdminDonorList(paid, Number(liveCampaign?.donorCount) || 0);
+    } catch (error) {
+        console.warn("[WARN] admin campaign donors:", error);
+        if (token !== donorLoadToken) return;
+        host.innerHTML = `<p class="camp-card__empty">Could not load donors.</p>`;
+    }
 }
 
 async function loadCampaign({ force = false } = {}) {

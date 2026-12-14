@@ -289,6 +289,44 @@
       color: #64748b;
       font-size: 14px;
     }
+    .camp-donor-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    .camp-donor-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.7rem 0;
+      border-top: 1px solid #eef2f0;
+    }
+    .camp-donor-row:first-child {
+      border-top: 0;
+      padding-top: 0;
+    }
+    .camp-donor-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      min-width: 0;
+    }
+    .camp-donor-copy strong {
+      color: #1e3a2f;
+      font-size: 14px;
+      font-weight: 650;
+    }
+    .camp-donor-copy span {
+      color: #64748b;
+      font-size: 12px;
+    }
+    .camp-donor-amount {
+      color: #166534;
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
     .camp-info-row {
       display: flex;
       align-items: flex-start;

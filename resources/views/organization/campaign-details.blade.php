@@ -316,6 +316,7 @@
     }
     .donation-row:last-child { border-bottom: none; }
     .donor-avatar {
+      position: relative;
       width: 40px;
       height: 40px;
       border-radius: 999px;
@@ -323,10 +324,19 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
+      overflow: hidden;
       background: #e7f6ec;
       color: #166534;
       font-weight: 700;
       font-size: 0.95rem;
+    }
+    .donor-avatar__img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: inherit;
     }
     .donor-avatar.is-anon {
       background: #f3f4f6;
