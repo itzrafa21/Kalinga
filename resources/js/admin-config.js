@@ -722,12 +722,6 @@ const BADGE_TRIGGER_META = {
         panel: "count",
         awarding: "automatic",
     },
-    early_checkins: {
-        label: "Early check-ins",
-        thresholdLabel: "Required early check-ins",
-        panel: "count",
-        awarding: "automatic",
-    },
     different_organizations: {
         label: "Different organizations",
         thresholdLabel: "Required organizations",

@@ -523,7 +523,6 @@ function specialBadgeUnlocked(badge, userStats, alreadyHas) {
     const totalPoints = Number(userStats?.totalPoints) || 0;
     const attendanceRate = Number(userStats?.attendanceRate);
     const consecutive = Number(userStats?.consecutiveMissions);
-    const earlyCheckins = Number(userStats?.earlyCheckins);
     const orgCount = Number(userStats?.differentOrganizations);
     const donationCount = Number(userStats?.donationCount);
 
@@ -558,13 +557,6 @@ function specialBadgeUnlocked(badge, userStats, alreadyHas) {
             Number.isFinite(requiredValue) &&
             Number.isFinite(consecutive) &&
             consecutive >= requiredValue
-        );
-    }
-    if (trigger === "early_checkins") {
-        return (
-            Number.isFinite(requiredValue) &&
-            Number.isFinite(earlyCheckins) &&
-            earlyCheckins >= requiredValue
         );
     }
     if (trigger === "different_organizations") {

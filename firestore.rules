@@ -83,6 +83,21 @@ service cloud.firestore {
           request.resource.data.get('settledAmountCentavos', 0) ==
             resource.data.get('settledAmountCentavos', 0)
         ) ||
+        // Detail pages persist an admin report deactivation onto the campaign document.
+        (signedIn() &&
+          (
+            resource.data.orgId == request.auth.uid ||
+            isOrgTeamOf(resource.data.orgId)
+          ) &&
+          request.resource.data.status == 'deactivated' &&
+          request.resource.data.reportEnforcement in ['deactivate', 'deactivated'] &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'reportEnforcement', 'closedReason', 'updatedAt']) &&
+          request.resource.data.raisedAmountCentavos == resource.data.raisedAmountCentavos &&
+          request.resource.data.donorCount == resource.data.donorCount &&
+          request.resource.data.get('settledAmountCentavos', 0) ==
+            resource.data.get('settledAmountCentavos', 0)
+        ) ||
         // Donor (or payment confirmation client) may only bump totals + recentDonations.
         (signedIn() &&
           resource.data.status == 'published' &&
@@ -319,6 +334,54 @@ service cloud.firestore {
         && request.resource.data.uid is string
         && (isAdmin() || request.resource.data.uid == request.auth.uid);
       allow update, delete: if isAdmin();
+    }
+
+    function deactivationStatusWrite() {
+      return request.resource.data.status == 'deactivated'
+        && request.resource.data.workflowStatus == 'deactivated'
+        && request.resource.data.reportEnforcement in ['deactivate', 'deactivated']
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly([
+            'status',
+            'workflowStatus',
+            'reportEnforcement',
+            'closedReason',
+            'lastStatusUpdate'
+          ]);
+    }
+
+    // Detail pages copy an admin deactivation onto the mission copies that still say Open.
+    match /organizations/{orgId}/missions/{missionId} {
+      allow update: if signedIn() &&
+        (isAdmin() || request.auth.uid == orgId || isOrgTeamOf(orgId)) &&
+        deactivationStatusWrite();
+    }
+
+    match /organizations/{orgId}/history/{missionId} {
+      allow update: if signedIn() &&
+        (isAdmin() || request.auth.uid == orgId || isOrgTeamOf(orgId)) &&
+        deactivationStatusWrite();
+    }
+
+    match /mission_submissions/{missionId} {
+      allow update: if signedIn() && deactivationStatusWrite() && (
+        isAdmin() ||
+        (
+          resource.data.keys().hasAll(['orgId']) &&
+          resource.data.orgId is string &&
+          resource.data.orgId.size() > 0 &&
+          (request.auth.uid == resource.data.orgId || isOrgTeamOf(resource.data.orgId))
+        ) ||
+        (
+          resource.data.keys().hasAll(['organizationId']) &&
+          resource.data.organizationId is string &&
+          resource.data.organizationId.size() > 0 &&
+          (
+            request.auth.uid == resource.data.organizationId ||
+            isOrgTeamOf(resource.data.organizationId)
+          )
+        )
+      );
     }
 
     // Legacy top-level missions announcements (read-only; new writes go under org missions).

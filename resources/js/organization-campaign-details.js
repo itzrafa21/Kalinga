@@ -756,22 +756,26 @@ async function campaignClosedByReport(ownerOrgId, id) {
 
 /** Show and store Deactivated when an admin closed this campaign from a report. */
 async function applyDeactivatedCampaignStatus(campaign) {
-    if (campaignWasDeactivatedByReport(campaign)) {
-        return {
-            ...campaign,
-            status: CAMPAIGN_STATUS.DEACTIVATED,
-            reportEnforcement: campaign.reportEnforcement || "deactivate",
-        };
-    }
     const ownerOrgId = campaign.orgId || orgId;
-    if (!(await campaignClosedByReport(ownerOrgId, campaign.id || campaignId))) {
-        return campaign;
-    }
-    const payload = {
+    const reported =
+        campaignWasDeactivatedByReport(campaign) ||
+        (await campaignClosedByReport(ownerOrgId, campaign.id || campaignId));
+    if (!reported) return campaign;
+
+    const storedStatus = String(campaign.status || "").toLowerCase();
+    const next = {
+        ...campaign,
         status: CAMPAIGN_STATUS.DEACTIVATED,
-        reportEnforcement: "deactivate",
+        reportEnforcement: campaign.reportEnforcement || "deactivate",
         closedReason:
             campaign.closedReason || "Deactivated by an admin from a report.",
+    };
+    if (storedStatus === CAMPAIGN_STATUS.DEACTIVATED) return next;
+
+    const payload = {
+        status: CAMPAIGN_STATUS.DEACTIVATED,
+        reportEnforcement: next.reportEnforcement,
+        closedReason: next.closedReason,
         updatedAt: serverTimestamp(),
     };
     try {
@@ -783,7 +787,7 @@ async function applyDeactivatedCampaignStatus(campaign) {
     } catch (err) {
         console.warn("[WARN] persist deactivated campaign status:", err);
     }
-    return { ...campaign, ...payload, status: CAMPAIGN_STATUS.DEACTIVATED };
+    return { ...next, ...payload, status: CAMPAIGN_STATUS.DEACTIVATED };
 }
 
 async function loadCampaign() {

@@ -2997,27 +2997,31 @@ async function applyDeactivatedMissionStatus(mission, missionId, orgId, inHistor
 
   next.status = "deactivated";
   next.workflowStatus = "deactivated";
-  if (String(mission.status || "").toLowerCase() === "deactivated") return next;
 
   const payload = {
     status: "deactivated",
     workflowStatus: "deactivated",
     reportEnforcement: next.reportEnforcement || "deactivate",
     closedReason: next.closedReason || "Deactivated by an admin from a report.",
+    lastStatusUpdate: serverTimestamp(),
   };
-  const target = inHistory
-    ? doc(db, "organizations", orgId, "history", missionId)
-    : doc(db, "organizations", orgId, "missions", missionId);
-  try {
-    if (orgId) await updateDoc(target, payload);
-  } catch (err) {
-    console.warn("[WARN] persist deactivated mission status:", err);
+  const writes = [
+    updateDoc(doc(db, "mission_submissions", missionId), payload),
+  ];
+  if (orgId) {
+    writes.push(
+      updateDoc(doc(db, "organizations", orgId, "missions", missionId), payload),
+      updateDoc(doc(db, "organizations", orgId, "history", missionId), payload)
+    );
   }
-  try {
-    await updateDoc(doc(db, "mission_submissions", missionId), payload);
-  } catch (err) {
-    console.warn("[WARN] persist deactivated submission status:", err);
-  }
+  const results = await Promise.allSettled(writes);
+  results.forEach((result) => {
+    if (result.status === "rejected") {
+      const code = String(result.reason?.code || "");
+      if (code === "not-found") return;
+      console.warn("[WARN] persist deactivated mission status:", result.reason);
+    }
+  });
   return next;
 }
 

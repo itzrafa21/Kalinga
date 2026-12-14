@@ -789,12 +789,6 @@
                   </button>
                 </li>
                 <li>
-                  <button type="button" class="recog-select__option" data-value="early_checkins" role="option" aria-selected="false">
-                    <i class="ti ti-check recog-select__check" aria-hidden="true"></i>
-                    <span>Early check-ins</span>
-                  </button>
-                </li>
-                <li>
                   <button type="button" class="recog-select__option" data-value="different_organizations" role="option" aria-selected="false">
                     <i class="ti ti-check recog-select__check" aria-hidden="true"></i>
                     <span>Different organizations</span>
