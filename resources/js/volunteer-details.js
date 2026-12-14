@@ -1163,7 +1163,7 @@ function renderBadgeIcon(badge) {
         ? `<img src="${escapeHtml(badge.imageUrl)}" alt="">`
         : tipFallback;
     const kind = isSpecial
-        ? `Special badge${badge.rarity ? ` · ${escapeHtml(String(badge.rarity))}` : ""}`
+        ? "Special badge"
         : "Volunteer level";
     return `
     <button type="button" class="vol-badge-icon${isSpecial ? " vol-badge-icon--special" : ""}" aria-label="${escapeHtml(badge.name || "Badge")}">
