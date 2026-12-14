@@ -17,6 +17,10 @@ import {
     computeMissionPointsPayload,
     computeMissionDurationHours,
 } from "./platform-config.js";
+import {
+    donationRankForUser,
+    loadDonationCountsByUser,
+} from "./donation-badge-stats.js";
 
 async function listApprovedVolunteerUserIds(orgId, missionId) {
     const userIds = new Set();
@@ -203,16 +207,19 @@ export async function recalculateVolunteerLevelsFromConfig(levels = null) {
     if (!ladder.length) return 0;
 
     const snap = await getDocs(collection(db, "users"));
+    const donationCounts = await loadDonationCountsByUser({ force: true });
     let updated = 0;
 
     for (const d of snap.docs) {
         const data = d.data() || {};
+        const donationCount = donationCounts?.get(d.id) || 0;
         const hasVolunteerSignal =
             data.totalPoints != null ||
             data.volunteerLevel ||
             data.missionsCompleted != null ||
             data.applicationCount != null ||
-            Array.isArray(data.badges);
+            Array.isArray(data.badges) ||
+            donationCount > 0;
         if (!hasVolunteerSignal) continue;
 
         const totalPoints = Number(data.totalPoints) || 0;
@@ -228,6 +235,11 @@ export async function recalculateVolunteerLevelsFromConfig(levels = null) {
             totalVolunteerHours:
                 Number(data.totalVolunteerHours ?? data.hoursVolunteered) || 0,
             volunteerLevel: nextName,
+            donationCount: donationCounts ? donationCount : null,
+            donationRank:
+                donationCounts && donationCount > 0
+                    ? donationRankForUser(donationCounts, d.id)
+                    : null,
         });
 
         const prevBadges = Array.isArray(data.badges) ? data.badges : [];

@@ -739,6 +739,16 @@ const BADGE_TRIGGER_META = {
         panel: "leaderboard",
         awarding: "automatic",
     },
+    first_donation: {
+        label: "First donation",
+        panel: "firstDonation",
+        awarding: "automatic",
+    },
+    most_donations: {
+        label: "Most donations",
+        panel: "mostDonations",
+        awarding: "automatic",
+    },
     manual_recognition: {
         label: "Manual recognition",
         panel: "none",
@@ -817,6 +827,8 @@ function syncBadgeTriggerUi() {
     const count = document.getElementById("nbCountFields");
     const category = document.getElementById("nbCategoryFields");
     const board = document.getElementById("nbLeaderboardFields");
+    const firstDonation = document.getElementById("nbFirstDonationFields");
+    const mostDonations = document.getElementById("nbMostDonationsFields");
     const thresholdLabel = document.getElementById("nbThresholdLabel");
     const award = document.getElementById("nbAwardingMethod");
     const awardIcon = document.getElementById("nbAwardingIcon");
@@ -825,6 +837,8 @@ function syncBadgeTriggerUi() {
     if (count) count.hidden = meta.panel !== "count";
     if (category) category.hidden = meta.panel !== "category";
     if (board) board.hidden = meta.panel !== "leaderboard";
+    if (firstDonation) firstDonation.hidden = meta.panel !== "firstDonation";
+    if (mostDonations) mostDonations.hidden = meta.panel !== "mostDonations";
     if (thresholdLabel && meta.thresholdLabel) {
         thresholdLabel.innerHTML = `${escapeHtml(meta.thresholdLabel)} <span class="req">*</span>`;
     }
@@ -1327,8 +1341,13 @@ async function addSpecialBadgeFromModal() {
         triggerType,
         missionCategory: triggerType === "mission_category" ? missionCategory : "",
         leaderboardPeriod,
-        requiredRank,
-        requiredValue: meta.panel === "none" ? null : requiredValue,
+        requiredRank: triggerType === "most_donations" ? 1 : requiredRank,
+        requiredValue:
+            meta.panel === "count" || meta.panel === "category"
+                ? requiredValue
+                : triggerType === "first_donation"
+                  ? 1
+                  : null,
         rarity,
         awardingMethod,
         color: "#8b5cf6",
@@ -1341,7 +1360,7 @@ async function addSpecialBadgeFromModal() {
     const hint = document.getElementById("specialBadgeEmptyHint");
     if (hint) hint.hidden = true;
     closeAddLevelModal();
-    persistConfig();
+    await saveConfigToFirestore({ silent: true, recalculateLevels: true });
 }
 
 window.removeSpecialBadge = async function (k) {
@@ -1356,7 +1375,7 @@ window.removeSpecialBadge = async function (k) {
     const list = document.getElementById("special-badge-list");
     const hint = document.getElementById("specialBadgeEmptyHint");
     if (hint) hint.hidden = Boolean(list?.children?.length);
-    persistConfig();
+    await saveConfigToFirestore({ silent: true, recalculateLevels: true });
 };
 
 window.removeLevel = async function (k) {

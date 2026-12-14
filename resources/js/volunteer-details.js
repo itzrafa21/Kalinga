@@ -35,6 +35,7 @@ import {
     resolveUnlockedBadges,
     resolveVolunteerLevel,
 } from "./platform-config.js";
+import { donationBadgeStatsForUser } from "./donation-badge-stats.js";
 import {
     computeGlobalVolunteerStats,
     readStoredProfileStats,
@@ -316,10 +317,11 @@ async function loadVolunteerStats(userId, coordinatorOrgId) {
         badges: [],
     };
     try {
-        const [, userSnap, global] = await Promise.all([
+        const [, userSnap, global, donationStats] = await Promise.all([
             loadPlatformConfig(),
             getDoc(doc(db, "users", userId)),
             computeGlobalVolunteerStats(userId, coordinatorOrgId),
+            donationBadgeStatsForUser(userId),
         ]);
         const u = userSnap.exists() ? userSnap.data() : {};
         const stored = readStoredProfileStats(u);
@@ -345,6 +347,8 @@ async function loadVolunteerStats(userId, coordinatorOrgId) {
             totalVolunteerHours: totalHours,
             hoursVolunteered: totalHours,
             volunteerLevel,
+            donationCount: donationStats.donationCount,
+            donationRank: donationStats.donationRank,
         });
 
         return {

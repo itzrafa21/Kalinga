@@ -525,9 +525,23 @@ function specialBadgeUnlocked(badge, userStats, alreadyHas) {
     const consecutive = Number(userStats?.consecutiveMissions);
     const earlyCheckins = Number(userStats?.earlyCheckins);
     const orgCount = Number(userStats?.differentOrganizations);
+    const donationCount = Number(userStats?.donationCount);
+    const donationRank = Number(userStats?.donationRank);
 
     if (trigger === "manual_recognition" || trigger === "leaderboard_ranking") {
         return alreadyHas;
+    }
+    if (trigger === "first_donation") {
+        if (userStats?.donationCount == null || userStats.donationCount === "") {
+            return alreadyHas;
+        }
+        return Number.isFinite(donationCount) && donationCount >= 1;
+    }
+    if (trigger === "most_donations") {
+        if (userStats?.donationRank == null || userStats.donationRank === "") {
+            return alreadyHas;
+        }
+        return Number.isFinite(donationRank) && donationRank === 1;
     }
     if (trigger === "completed_missions") {
         return Number.isFinite(requiredValue) && missionsCompleted >= requiredValue;
