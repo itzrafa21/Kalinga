@@ -494,6 +494,7 @@
     }
     .reports-actions-dropdown[hidden] { display: none !important; }
     .reports-actions-toggle {
+      position: relative;
       width: 100%;
       border: 1px solid #cbd5e1;
       border-radius: 999px;
@@ -507,10 +508,13 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 0.4rem;
+    }
+    .reports-actions-toggle .bi-chevron-up {
+      position: absolute;
+      right: 1.05rem;
+      line-height: 1;
     }
     .reports-actions-toggle:hover { background: #f8fafc; color: #0f172a; }
-    .reports-actions-toggle .bi-chevron-up { display: none; }
     .reports-actions-menu {
       position: absolute;
       left: 0;
@@ -888,7 +892,7 @@
             aria-haspopup="menu"
             aria-expanded="false"
           >
-            <span>Send notice</span>
+            <span>Actions</span>
             <i class="bi bi-chevron-up" aria-hidden="true"></i>
           </button>
           <div class="reports-actions-menu" id="reportActionsMenu" role="menu">
