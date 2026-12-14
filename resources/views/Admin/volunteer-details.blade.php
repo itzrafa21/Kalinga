@@ -281,8 +281,8 @@
       width: 220px;
       padding: 0.85rem 0.9rem;
       border-radius: 12px;
-      background: #14532d;
-      color: #f8fafc;
+      background:#effff4;
+      color: #000;
       box-shadow: 0 12px 28px rgba(20, 83, 45, 0.28);
       opacity: 0;
       visibility: hidden;
@@ -326,7 +326,7 @@
     .vol-badge-tip__kind {
       font-size: 11px;
       font-weight: 600;
-      color: #cbd5e1;
+      color: #000;
       margin-bottom: 0.2rem;
     }
     .vol-badge-tip__name {
@@ -334,13 +334,13 @@
       font-weight: 800;
       letter-spacing: 0.02em;
       text-transform: uppercase;
-      color: #fff;
+      color: #000;
       line-height: 1.2;
     }
     .vol-badge-tip__desc {
       margin: 0.35rem 0 0;
       font-size: 12px;
-      color: #94a3b8;
+      color: #000;
       line-height: 1.4;
     }
     .vol-stats-row {
