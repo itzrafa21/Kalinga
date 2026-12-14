@@ -6,6 +6,7 @@ export const CAMPAIGN_STATUS = {
     PUBLISHED: "published",
     REJECTED: "rejected",
     CLOSED: "closed",
+    DEACTIVATED: "deactivated",
 };
 
 export const DONATION_STATUS = {
@@ -222,9 +223,28 @@ export function campaignStatusLabel(status) {
             return "Rejected";
         case CAMPAIGN_STATUS.CLOSED:
             return "Closed";
+        case CAMPAIGN_STATUS.DEACTIVATED:
+            return "Deactivated";
         default:
             return "Unknown";
     }
+}
+
+/** True when an admin deactivated this campaign from a report. */
+export function campaignWasDeactivatedByReport(campaign = {}) {
+    const status = String(campaign?.status || "").toLowerCase();
+    const enforcement = String(campaign?.reportEnforcement || "").toLowerCase();
+    return (
+        status === CAMPAIGN_STATUS.DEACTIVATED ||
+        enforcement === "deactivate" ||
+        enforcement === "deactivated"
+    );
+}
+
+/** Status shown in lists and details. Report deactivation is Deactivated, not Closed. */
+export function campaignDisplayStatus(campaign = {}) {
+    if (campaignWasDeactivatedByReport(campaign)) return CAMPAIGN_STATUS.DEACTIVATED;
+    return String(campaign?.status || "").toLowerCase();
 }
 
 /** Display helper for campaign date fields (YYYY-MM-DD or already formatted). */
@@ -309,7 +329,12 @@ export function isCampaignEndDatePassed(campaign = {}) {
  */
 export function isCampaignHistoryItem(campaign = {}) {
     const status = String(campaign.status || "").toLowerCase();
-    if (status === CAMPAIGN_STATUS.CLOSED || status === CAMPAIGN_STATUS.REJECTED) {
+    if (
+        status === CAMPAIGN_STATUS.CLOSED ||
+        status === CAMPAIGN_STATUS.REJECTED ||
+        status === CAMPAIGN_STATUS.DEACTIVATED ||
+        campaignWasDeactivatedByReport(campaign)
+    ) {
         return true;
     }
     return isCampaignEndDatePassed(campaign);

@@ -54,6 +54,7 @@ import {
     WALLET_STATUS,
     campaignAcceptsGoods,
     campaignAcceptsMoney,
+    campaignDisplayStatus,
     campaignStatusLabel,
     donationModeLabel,
     formatCentavos,
@@ -880,6 +881,7 @@ function adminCampaignStatusClass(status) {
         case "published":
             return "admin-campaign-status admin-campaign-status--published";
         case "rejected":
+        case "deactivated":
             return "admin-campaign-status admin-campaign-status--rejected";
         case "draft":
         case "closed":
@@ -3007,7 +3009,7 @@ function renderCampaignsTable(list) {
     }
     tbody.innerHTML = sortedCampaigns
         .map((c) => {
-            const status = String(c.status || "draft");
+            const status = campaignDisplayStatus(c) || "draft";
             const viewBtn = `<a class="btn btn-sm btn-outline-info" href="/admin/campaigns/${encodeURIComponent(c.id)}" title="View campaign">View</a>`;
             return `<tr>
         <td class="text-nowrap">${renderAdminCreatedAtCell(c.createdAt || c.submittedAt || c.publishedAt)}</td>
@@ -3068,7 +3070,7 @@ window.viewCampaign = async function (campaignId) {
     const footerEl = document.getElementById("adminCampaignModalFooter");
     if (!modal || !bodyEl) return;
 
-    const status = String(c.status || "draft");
+    const status = campaignDisplayStatus(c) || "draft";
     const statusBadgeClass = adminCampaignStatusClass(status);
 
     if (titleEl) titleEl.textContent = c.title || "Campaign Details";
@@ -3129,7 +3131,7 @@ function filterCampaigns() {
     const filterType = document.getElementById("campaignFilter")?.value || "all";
     let filtered = allAdminCampaigns.slice();
     if (filterType !== "all") {
-        filtered = filtered.filter((c) => String(c.status || "") === filterType);
+        filtered = filtered.filter((c) => campaignDisplayStatus(c) === filterType);
     }
     if (q) {
         filtered = filtered.filter((c) =>
@@ -3816,6 +3818,8 @@ function getStatusBadgeClass(status) {
         case "closed":
         case "full":
             return "admin-mission-status admin-mission-status--closed";
+        case "deactivated":
+            return "admin-mission-status admin-mission-status--rejected";
         default:
             return "admin-mission-status admin-mission-status--default";
     }

@@ -20,6 +20,7 @@ import {
     CAMPAIGN_STATUS,
     campaignAcceptsGoods,
     campaignAcceptsMoney,
+    campaignDisplayStatus,
     campaignProgressPercent,
     campaignStatusLabel,
     donationModeLabel,
@@ -237,6 +238,7 @@ function paintDonationCampaignPage(campaigns) {
                     ? `${formatCentavos(c.raisedAmountCentavos)} of ${formatCentavos(c.targetAmountCentavos)} · ${formatInKindSummary(c.inKindItems)}`
                     : `${formatCentavos(c.raisedAmountCentavos)} of ${formatCentavos(c.targetAmountCentavos)}`
                 : formatInKindSummary(c.inKindItems);
+            const displayStatus = campaignDisplayStatus(c);
             const canEdit =
                 c.status === CAMPAIGN_STATUS.DRAFT ||
                 c.status === CAMPAIGN_STATUS.REJECTED;
@@ -251,7 +253,7 @@ function paintDonationCampaignPage(campaigns) {
             }
             <!-- <div class="date-sub" style="margin-top:0.25rem">${escapeHtml(donationModeLabel(resolveDonationMode(c)))}</div> -->
           </td>
-          <td><span class="status-pill status-${escapeHtml(c.status)}">${escapeHtml(campaignStatusLabel(c.status))}</span></td>
+          <td><span class="status-pill status-${escapeHtml(displayStatus)}">${escapeHtml(campaignStatusLabel(displayStatus))}</span></td>
           <td>
             <div class="progress-amounts">${escapeHtml(amountsLabel)}</div>
             <div class="progress-line">

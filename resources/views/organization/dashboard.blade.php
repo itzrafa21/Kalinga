@@ -399,6 +399,8 @@
     .mission-status--completed { background: #dcfce7; color: #15803d; }
     .mission-status--pending { background: #fef3c7; color: #b45309; }
     .mission-status--rejected { background: #fee2e2; color: #b91c1c; }
+    .mission-status--closed { background: #f3f4f6; color: #4b5563; }
+    .mission-status--deactivated { background: #fee2e2; color: #991b1b; }
     .mission-status--default { background: #f3f4f6; color: #4b5563; }
     .missions td.col-actions {
       white-space: nowrap;

@@ -519,9 +519,15 @@ function renderHistoryDateCellHtml(mission) {
 }
 
 function getHistoryStatusClass(status) {
-    return status === "rejected"
-        ? "mission-status--rejected"
-        : "mission-status--completed";
+    if (status === "rejected") return "mission-status--rejected";
+    if (status === "deactivated") return "mission-status--deactivated";
+    return "mission-status--completed";
+}
+
+function historyStatusLabel(status) {
+    if (status === "rejected") return "Rejected";
+    if (status === "deactivated") return "Deactivated";
+    return "Completed";
 }
 
 function getMissionCompletionDate(mission) {
@@ -620,7 +626,7 @@ function buildHistoryRow(item) {
         totalNeeded,
         periodBucket,
     } = item;
-    const statusLabel = status === "rejected" ? "Rejected" : "Completed";
+    const statusLabel = historyStatusLabel(status);
     const statusClass = getHistoryStatusClass(status);
     const missionName = mission.missionName || mission.name || "Untitled";
     const detailsUrl = `/missions/details?id=${encodeURIComponent(missionId)}`;
@@ -654,7 +660,14 @@ function buildHistoryRow(item) {
 function processHistoryMissionLocal(docSnap, userId) {
     const mission = docSnap.data() || {};
     const missionId = docSnap.id;
-    const status = (mission.status || "").toLowerCase();
+    const rawStatus = (mission.status || "").toLowerCase();
+    const enforcement = String(mission.reportEnforcement || "").toLowerCase();
+    const status =
+        rawStatus === "deactivated" ||
+        enforcement === "deactivate" ||
+        enforcement === "deactivated"
+            ? "deactivated"
+            : rawStatus;
     const totalNeeded = parseInt(mission.volunteers, 10) || 0;
     const storedCount = readStoredVolunteerCount(mission);
     const actualVolunteers = status === "rejected" ? 0 : storedCount ?? 0;
@@ -795,6 +808,7 @@ function slimHistoryMission(mission = {}) {
         endTime: mission.endTime || "",
         volunteers: mission.volunteers,
         status: mission.status || "",
+        reportEnforcement: mission.reportEnforcement || "",
         createdAt: mission.createdAt ?? null,
         submittedAt: mission.submittedAt ?? null,
     };

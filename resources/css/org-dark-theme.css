@@ -370,7 +370,9 @@ html[data-theme="dark"] body.org-app .mission-status--pending {
 }
 html[data-theme="dark"] body.org-app .status-rejected,
 html[data-theme="dark"] body.org-app .status-closed,
-html[data-theme="dark"] body.org-app .mission-status--rejected {
+html[data-theme="dark"] body.org-app .status-deactivated,
+html[data-theme="dark"] body.org-app .mission-status--rejected,
+html[data-theme="dark"] body.org-app .mission-status--deactivated {
   background: #7f1d1d !important;
   color: #fecaca !important;
 }

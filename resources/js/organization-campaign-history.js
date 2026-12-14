@@ -12,6 +12,7 @@ import {
     campaignAcceptsGoods,
     campaignAcceptsMoney,
     campaignDateKey,
+    campaignDisplayStatus,
     campaignStatusLabel,
     donationModeLabel,
     escapeHtml,
@@ -48,7 +49,10 @@ let historySortField = "date";
 let campaignHistoryPagination = null;
 
 function statusPillInfo(c) {
-    const status = String(c.status || "").toLowerCase();
+    const status = campaignDisplayStatus(c);
+    if (status === CAMPAIGN_STATUS.DEACTIVATED) {
+        return { cls: "mission-status--deactivated", label: "Deactivated" };
+    }
     if (status === CAMPAIGN_STATUS.REJECTED) {
         return { cls: "mission-status--rejected", label: campaignStatusLabel(status) };
     }
@@ -127,7 +131,7 @@ function paintCampaignHistoryPage(list) {
               <div class="missions-empty">
                 <i class="bi bi-clock-history"></i>
                 <h4>No past campaigns found</h4>
-                <p>Closed, rejected, and end-dated campaigns will appear here.</p>
+                <p>Deactivated, closed, rejected, and ended campaigns will appear here.</p>
               </div>
             </td>
           </tr>`;

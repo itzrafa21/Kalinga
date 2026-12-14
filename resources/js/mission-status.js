@@ -81,10 +81,26 @@ function isApprovedMission(mission, statusKey) {
 }
 
 export function resolveMissionDisplayStatus(mission) {
+    const workflow = String(mission?.workflowStatus || "").trim().toLowerCase();
+    const enforcement = String(mission?.reportEnforcement || "").trim().toLowerCase();
     const stored = String(
         mission?.status || mission?.workflowStatus || "pending"
     ).trim();
     const key = stored.toLowerCase();
+
+    if (
+        enforcement === "deactivate" ||
+        enforcement === "deactivated" ||
+        key === "deactivated" ||
+        workflow === "deactivated"
+    ) {
+        return "Deactivated";
+    }
+
+    if (workflow === "closed" || key === "closed") {
+        return "Closed";
+    }
+
     const approved = isApprovedMission(mission, key);
 
     if (

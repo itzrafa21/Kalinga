@@ -32,6 +32,7 @@ import {
     CAMPAIGN_STATUS,
     campaignAcceptsGoods,
     campaignAcceptsMoney,
+    campaignDisplayStatus,
     campaignStatusLabel,
     donationModeLabel,
     escapeHtml,
@@ -572,10 +573,11 @@ function paintCampaignChrome(c, { skipOwnershipCheck = false } = {}) {
     document.getElementById("campaignCategory").textContent = c.category || "";
     document.getElementById("campaignDescription").textContent =
         c.description || "";
+    const displayStatus = campaignDisplayStatus(c);
     document.getElementById("campaignStatus").textContent =
-        campaignStatusLabel(c.status);
+        campaignStatusLabel(displayStatus);
     document.getElementById("campaignStatus").className =
-        `status-pill status-${c.status}`;
+        `status-pill status-${displayStatus}`;
     const modeEl = document.getElementById("campaignMode");
     if (modeEl) modeEl.textContent = donationModeLabel(resolveDonationMode(c));
     document.getElementById("campaignDates").textContent =

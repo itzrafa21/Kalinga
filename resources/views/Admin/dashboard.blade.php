@@ -1335,6 +1335,7 @@
                   <option value="published">Published</option>
                   <option value="rejected">Rejected</option>
                   <option value="closed">Closed</option>
+                  <option value="deactivated">Deactivated</option>
                 </select>
                 <i class="bi bi-chevron-down admin-filter-caret" aria-hidden="true"></i>
               </div>

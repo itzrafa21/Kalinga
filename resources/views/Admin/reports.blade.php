@@ -213,6 +213,10 @@
       background: #E5E7EB !important;
       color: #374151 !important;
     }
+    .admin-report-status--deactivated {
+      background: #FEE2E2 !important;
+      color: #991B1B !important;
+    }
 
     .reports-empty,
     .reports-loading,

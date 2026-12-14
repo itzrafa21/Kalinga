@@ -578,6 +578,7 @@ function missionStatusBadge(status) {
     return { cls: "md-b-green", label: status || "Open" };
   if (s === "pending") return { cls: "md-b-amber", label: "Pending" };
   if (s === "rejected") return { cls: "md-b-red", label: "Rejected" };
+  if (s === "deactivated") return { cls: "md-b-red", label: "Deactivated" };
   if (s === "closed" || s === "completed" || s === "history")
     return { cls: "md-b-gray", label: status || "Closed" };
   return { cls: "md-b-gray", label: status || "—" };

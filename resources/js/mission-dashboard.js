@@ -227,22 +227,81 @@ onAuthStateChanged(auth, async (user) => {
     }, 5 * 60 * 1000);
 });
 
+function missionWasClosedByReport(data = {}) {
+    const status = String(data?.status || "").trim().toLowerCase();
+    const workflow = String(data?.workflowStatus || "").trim().toLowerCase();
+    const enforcement = String(data?.reportEnforcement || "").trim().toLowerCase();
+    return (
+        status === "deactivated" ||
+        workflow === "deactivated" ||
+        enforcement === "deactivate" ||
+        enforcement === "deactivated"
+    );
+}
+
+async function loadReportClosedMissionIds(orgId) {
+    const ids = new Set();
+    if (!orgId) return ids;
+    try {
+        const snap = await getDocs(
+            query(collection(db, "reports"), where("orgId", "==", orgId))
+        );
+        snap.docs.forEach((reportDoc) => {
+            const data = reportDoc.data() || {};
+            const decision = String(data.decision || "").trim().toLowerCase();
+            if (decision !== "deactivate" && decision !== "deactivated") return;
+            const kind = String(data.targetType || data.type || "").trim().toLowerCase();
+            if (kind && !kind.includes("mission")) return;
+            const targetId = String(data.targetId || "").trim();
+            if (targetId) ids.add(targetId);
+        });
+    } catch (err) {
+        console.warn("[WARN] report-closed missions:", err);
+    }
+    return ids;
+}
+
+async function persistReportClosure(orgId, missionId) {
+    const payload = {
+        status: "deactivated",
+        workflowStatus: "deactivated",
+        reportEnforcement: "deactivate",
+        closedAt: new Date(),
+        closedReason: "Deactivated by an admin from a report.",
+        lastStatusUpdate: new Date(),
+    };
+    try {
+        await updateDoc(doc(db, "organizations", orgId, "missions", missionId), payload);
+    } catch (err) {
+        console.warn("[WARN] close org mission after report:", missionId, err);
+    }
+    try {
+        await updateDoc(doc(db, "mission_submissions", missionId), payload);
+    } catch (err) {
+        console.warn("[WARN] close mission submission after report:", missionId, err);
+    }
+}
+
 async function missionWithSubmissionStatus(missionId, mission) {
-    if (resolveMissionDisplayStatus(mission) !== "Pending") return mission;
     try {
         const subSnap = await getDoc(doc(db, "mission_submissions", missionId));
         if (!subSnap.exists()) return mission;
         const sub = subSnap.data() || {};
-        const merged = {
-            ...mission,
-            status: sub.status || mission.status,
-            workflowStatus: sub.workflowStatus || mission.workflowStatus,
-        };
-        return resolveMissionDisplayStatus(merged) === "Pending" ? mission : merged;
+        if (
+            missionWasClosedByReport(sub) ||
+            resolveMissionDisplayStatus(mission) === "Pending"
+        ) {
+            return {
+                ...mission,
+                status: sub.status || mission.status,
+                workflowStatus: sub.workflowStatus || mission.workflowStatus,
+                reportEnforcement: sub.reportEnforcement || mission.reportEnforcement || "",
+            };
+        }
     } catch (err) {
         console.warn("[WARN] Could not read mission submission status:", missionId, err);
-        return mission;
     }
+    return mission;
 }
 
 async function updateMissionStatuses(user) {
@@ -251,6 +310,7 @@ async function updateMissionStatuses(user) {
 
         const missionsRef = collection(db, "organizations", user.uid, "missions");
         const snapshot = await getDocs(missionsRef);
+        const closedByReport = await loadReportClosedMissionIds(user.uid);
 
         let updatedCount = 0;
 
@@ -258,6 +318,19 @@ async function updateMissionStatuses(user) {
             const stored = docSnap.data();
             const missionId = docSnap.id;
             const mission = await missionWithSubmissionStatus(missionId, stored);
+            const reportClosed =
+                closedByReport.has(missionId) ||
+                missionWasClosedByReport(mission) ||
+                missionWasClosedByReport(stored);
+
+            if (reportClosed) {
+                await archiveReportClosedMission(user.uid, missionId, {
+                    ...stored,
+                    ...mission,
+                });
+                updatedCount++;
+                continue;
+            }
 
             const displayStatus = resolveMissionDisplayStatus(mission);
             const isPending = displayStatus === "Pending";
@@ -493,6 +566,10 @@ function getMissionStatusClass(status) {
             return "mission-status--pending";
         case "rejected":
             return "mission-status--rejected";
+        case "closed":
+            return "mission-status--closed";
+        case "deactivated":
+            return "mission-status--deactivated";
         default:
             return "mission-status--default";
     }
@@ -784,10 +861,23 @@ function initMissionFilters() {
     }
 }
 
-async function buildDashboardMission(user, docSnap, today) {
+async function buildDashboardMission(user, docSnap, today, closedByReport = new Set()) {
     const mission = docSnap.data();
     const missionId = docSnap.id;
     const normalizedStatus = normalizeMissionStatus(mission.status);
+    const statusSource = await missionWithSubmissionStatus(missionId, mission);
+    const reportClosed =
+        closedByReport.has(missionId) ||
+        missionWasClosedByReport(mission) ||
+        missionWasClosedByReport(statusSource);
+
+    if (reportClosed) {
+        void archiveReportClosedMission(user.uid, missionId, {
+            ...mission,
+            ...statusSource,
+        });
+        return null;
+    }
 
     if (normalizedStatus === "rejected") {
         void moveMissionToHistory(user.uid, missionId, mission);
@@ -801,7 +891,6 @@ async function buildDashboardMission(user, docSnap, today) {
 
     const signedUp = await countApprovedForMission(missionId, user.uid);
     const createdAt = await resolveMissionCreatedAt(missionId, mission);
-    const statusSource = await missionWithSubmissionStatus(missionId, mission);
 
     return normalizeDashboardMission({
         id: missionId,
@@ -809,8 +898,8 @@ async function buildDashboardMission(user, docSnap, today) {
         organizationId: user.uid,
         missionName: mission.missionName || mission.name || "Untitled",
         type: mission.type || "—",
-        status: resolveMissionDisplayStatus(statusSource),
-        workflowStatus: mission.workflowStatus || "",
+        status: reportClosed ? "Closed" : resolveMissionDisplayStatus(statusSource),
+        workflowStatus: reportClosed ? "closed" : mission.workflowStatus || "",
         volunteersNeeded: mission.volunteers ?? 0,
         volunteers: mission.volunteers ?? 0,
         signedUp,
@@ -955,6 +1044,7 @@ async function loadMissions(user, { silent = false, force = false, refresh = tru
 
     const missionsRef = collection(db, "organizations", user.uid, "missions");
     const today = new Date();
+    const closedByReport = await loadReportClosedMissionIds(user.uid);
 
     const applySnapshot = async (snapshot) => {
         if (snapshot.empty) {
@@ -966,7 +1056,9 @@ async function loadMissions(user, { silent = false, force = false, refresh = tru
         }
 
         const results = await Promise.all(
-            snapshot.docs.map((docSnap) => buildDashboardMission(user, docSnap, today))
+            snapshot.docs.map((docSnap) =>
+                buildDashboardMission(user, docSnap, today, closedByReport)
+            )
         );
 
         allDashboardMissions = sortMissionsByCreatedAt(results.filter(Boolean));
@@ -1040,15 +1132,36 @@ function isMissionInFuture(mission) {
     }
 }
 
+function historyStatusForMove(mission = {}, orgData = null) {
+    if (missionWasClosedByReport(mission) || missionWasClosedByReport(orgData || {})) {
+        return "deactivated";
+    }
+    const current = orgData?.status || mission.status || "";
+    if (String(current).toLowerCase() === "pending") return "Closed";
+    return current;
+}
+
+async function archiveReportClosedMission(orgId, missionId, mission) {
+    const closedMission = {
+        ...mission,
+        status: "deactivated",
+        workflowStatus: "deactivated",
+        reportEnforcement: mission.reportEnforcement || "deactivate",
+        closedReason:
+            mission.closedReason ||
+            "Deactivated by an admin from a report.",
+    };
+    await persistReportClosure(orgId, missionId);
+    await moveMissionToHistory(orgId, missionId, closedMission);
+}
+
 async function moveMissionToHistory(orgId, missionId, mission) {
     try {
         const historyRef = doc(db, "organizations", orgId, "history", missionId);
 
         let payload = {
             ...mission,
-            status: mission.status === "Pending" || mission.status === "pending"
-                ? "Closed"
-                : mission.status,
+            status: historyStatusForMove(mission),
             movedToHistoryAt: new Date(),
         };
 
@@ -1061,13 +1174,7 @@ async function moveMissionToHistory(orgId, missionId, mission) {
                 payload = {
                     ...mission,
                     ...orgData,
-                    status:
-                        mission.status === "Pending" ||
-                        mission.status === "pending" ||
-                        orgData.status === "Pending" ||
-                        orgData.status === "pending"
-                            ? "Closed"
-                            : orgData.status || mission.status,
+                    status: historyStatusForMove(mission, orgData),
                     movedToHistoryAt: new Date(),
                 };
             }

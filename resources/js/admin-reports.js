@@ -2,6 +2,7 @@ import { collection, collectionGroup, getDocs, query, limit } from "firebase/fir
 import { db } from "./firebase.js";
 import { adminAlert } from "./admin-dialog.js";
 import {
+    campaignDisplayStatus,
     campaignStatusLabel,
     donationModeLabel,
     resolveDonationMode,
@@ -333,7 +334,7 @@ async function fetchDonationsReport(range) {
             rows.push({
                 Campaign: data.title || docSnap.id,
                 Organization: data.orgName || data.orgId || "",
-                Status: campaignStatusLabel(data.status || ""),
+                Status: campaignStatusLabel(campaignDisplayStatus(data)),
                 Mode: donationModeLabel(resolveDonationMode(data)),
                 Target: target ? formatReportMoney(target) : "-",
                 Raised: formatReportMoney(raised),

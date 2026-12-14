@@ -108,7 +108,7 @@
     }
     .status-pending_approval { background: #fef3c7; color: #92400e; }
     .status-published { background: #dcfce7; color: #166534; }
-    .status-rejected, .status-closed { background: #fee2e2; color: #991b1b; }
+    .status-rejected, .status-closed, .status-deactivated { background: #fee2e2; color: #991b1b; }
     .status-draft { background: #f3f4f6; color: #4b5563; }
     .mode-chip {
       display: inline-block;

@@ -307,6 +307,19 @@ function statusLabel(status) {
     }
 }
 
+/** Status pill key. Deactivated content stays distinct from a resolved report. */
+function reportStatusKey(row) {
+    const decision = String(row?.decision || "").trim().toLowerCase();
+    if (decision === "deactivate" || decision === "deactivated") return "deactivated";
+    return row?.status || "pending";
+}
+
+/** @param {Partial<ReportRow> & { decision?: string }} row */
+function reportStatusText(row) {
+    if (reportStatusKey(row) === "deactivated") return "Deactivated";
+    return statusLabel(row?.status);
+}
+
 /** @param {unknown} value */
 function parseReportDate(value) {
     if (!value) return null;
@@ -718,6 +731,7 @@ async function loadReports() {
                 evidence: normalizeReportEvidence(data),
                 statusRaw,
                 status: normalizeReportStatus(statusRaw),
+                decision: String(data.decision || "").trim().toLowerCase(),
                 displayId: String(data.displayId || "").trim(),
             };
         });
@@ -838,6 +852,7 @@ function getFilteredReports() {
             row.kind,
             row.status,
             statusLabel(row.status),
+            reportStatusText(row),
             typeLabelForRow(row),
         ]
             .join(" ")
@@ -891,7 +906,8 @@ function renderFilteredReports() {
     tbody.innerHTML = filtered
         .map((row) => {
             const typeLabel = typeLabelForRow(row);
-            const label = statusLabel(row.status);
+            const label = reportStatusText(row);
+            const statusKey = reportStatusKey(row);
 
             return `
         <tr class="reports-row" data-report-id="${escapeHtml(row.id)}">
@@ -902,7 +918,7 @@ function renderFilteredReports() {
           <td>${escapeHtml(row.orgName)}</td>
           <td>${escapeHtml(row.reporterName)}</td>
           <td>${escapeHtml(row.reason)}</td>
-          <td class="col-status"><span class="badge admin-report-status admin-report-status--${row.status}">${escapeHtml(label)}</span></td>
+          <td class="col-status"><span class="badge admin-report-status admin-report-status--${escapeHtml(statusKey)}">${escapeHtml(label)}</span></td>
           <td class="col-actions text-nowrap">
             <a
               href="#"
@@ -987,12 +1003,12 @@ function hasOrganizationResponse() {
     return activeNotices.some((notice) => isNoticeAnswered(notice));
 }
 
-/** @param {ReportStatusUi} status */
-function syncStatusBadge(status) {
+function syncStatusBadge(row) {
     const badge = document.getElementById("reportModalStatusBadge");
     if (!badge) return;
-    badge.textContent = statusLabel(status);
-    badge.className = `badge admin-report-status admin-report-status--${status}`;
+    const source = typeof row === "string" ? { status: row } : row || {};
+    badge.textContent = reportStatusText(source);
+    badge.className = `badge admin-report-status admin-report-status--${reportStatusKey(source)}`;
 }
 
 /** @param {ReportRow} row */
@@ -1022,7 +1038,7 @@ function syncReportActionMenu(row) {
     if (decisionRow) decisionRow.hidden = !(actionable && orgResponded);
     if (actionsDropdown) actionsDropdown.hidden = !actionable;
     closeActionsDropdown();
-    syncStatusBadge(row.status);
+    syncStatusBadge(row);
 }
 
 function renderHistory() {
@@ -1152,7 +1168,7 @@ async function openReportDetailModal(row) {
     setText("reportModalReportedAt", formatDateShort(row.createdAt));
     setText("reportModalDetails", row.details || "No description provided.");
     renderReportEvidence(row.evidence);
-    syncStatusBadge(row.status);
+    syncStatusBadge(row);
 
     const openTargetBtn = document.getElementById("reportModalOpenTargetBtn");
     if (openTargetBtn) {
@@ -1513,27 +1529,34 @@ async function confirmEnforce() {
             throw new Error("Unknown target type");
         }
 
+        const actionTaken = pendingEnforceAction;
         await updateDoc(doc(db, "reports", row.id), {
             status: "resolved",
-            decision: pendingEnforceAction,
+            decision: actionTaken,
             decisionFindings: findings,
             reviewedAt: serverTimestamp(),
             reviewedBy: currentAdminUid || null,
         });
-        await reflectAdminDecisionToOrg(row, pendingEnforceAction, findings);
+        await reflectAdminDecisionToOrg(row, actionTaken, findings);
 
         patchReportLocal(row.id, {
             statusRaw: "resolved",
             status: "resolved",
+            decision: actionTaken,
         });
         pendingEnforceAction = "";
         closeSubmodal("reportEnforceModal");
         updateStats();
         closeReportDetailModal();
         renderFilteredReports();
-        await adminAlert("Administrative action applied. Report marked Resolved.", {
-            title: "Action confirmed",
-        });
+        await adminAlert(
+            actionTaken === "deactivate"
+                ? row.kind === "mission"
+                    ? "Administrative action applied. The mission is deactivated and the report is marked Deactivated."
+                    : "Administrative action applied. The campaign is deactivated and the report is marked Deactivated."
+                : "Administrative action applied. Report marked Resolved.",
+            { title: "Action confirmed" }
+        );
     } catch (error) {
         console.error("[ERROR] Enforce failed:", error);
         if (err) err.textContent = "Could not apply administrative action.";
@@ -1556,42 +1579,50 @@ async function enforceMission(row, action, findings) {
     }
     const submissionData = submissionSnap.data() || {};
     const orgId = String(row.orgId || submissionData.orgId || submissionData.organizationId || "");
+    const closing = action === "deactivate";
 
-    const rejectionUpdate = {
-        status: "rejected",
-        workflowStatus: "rejected",
-        rejectedAt: serverTimestamp(),
-        rejectedBy: currentAdminEmail || currentAdminUid || "",
-        rejectionReason: findings,
-        reportEnforcement: action,
-        reportId: row.id,
+    const enforcementUpdate = closing
+        ? {
+              status: "deactivated",
+              workflowStatus: "deactivated",
+              closedAt: serverTimestamp(),
+              closedBy: currentAdminEmail || currentAdminUid || "",
+              closedReason: findings,
+              reportEnforcement: action,
+              reportId: row.id,
+          }
+        : {
+              status: "rejected",
+              workflowStatus: "rejected",
+              rejectedAt: serverTimestamp(),
+              rejectedBy: currentAdminEmail || currentAdminUid || "",
+              rejectionReason: findings,
+              reportEnforcement: action,
+              reportId: row.id,
+          };
+
+    await updateDoc(submissionRef, enforcementUpdate);
+
+    if (!orgId) return;
+
+    const liveRef = doc(db, "organizations", orgId, "missions", row.targetId);
+    const liveSnap = await getDoc(liveRef);
+    const liveData = liveSnap.exists() ? liveSnap.data() || {} : {};
+    const historyPayload = {
+        ...submissionData,
+        ...liveData,
+        ...enforcementUpdate,
+        movedToHistoryAt: new Date(),
     };
 
-    await updateDoc(submissionRef, rejectionUpdate);
+    if (closing || action === "remove") {
+        await setDoc(doc(db, "organizations", orgId, "history", row.targetId), historyPayload);
+        if (liveSnap.exists()) await deleteDoc(liveRef);
+        return;
+    }
 
-    if (orgId) {
-        const liveRef = doc(db, "organizations", orgId, "missions", row.targetId);
-        const liveSnap = await getDoc(liveRef);
-        if (liveSnap.exists()) {
-            if (action === "remove") {
-                await setDoc(doc(db, "organizations", orgId, "history", row.targetId), {
-                    ...submissionData,
-                    ...rejectionUpdate,
-                    status: "rejected",
-                    movedToHistoryAt: new Date(),
-                });
-                await deleteDoc(liveRef);
-            } else {
-                await updateDoc(liveRef, rejectionUpdate);
-            }
-        } else if (action === "remove") {
-            await setDoc(doc(db, "organizations", orgId, "history", row.targetId), {
-                ...submissionData,
-                ...rejectionUpdate,
-                status: "rejected",
-                movedToHistoryAt: new Date(),
-            });
-        }
+    if (liveSnap.exists()) {
+        await updateDoc(liveRef, enforcementUpdate);
     }
 }
 
@@ -1610,7 +1641,9 @@ async function enforceCampaign(row, action, findings) {
     /** @type {Record<string, unknown>} */
     const payload = {
         status:
-            action === "remove" ? CAMPAIGN_STATUS.REJECTED : CAMPAIGN_STATUS.CLOSED,
+            action === "remove"
+                ? CAMPAIGN_STATUS.REJECTED
+                : CAMPAIGN_STATUS.DEACTIVATED,
         rejectionReason: findings,
         reportEnforcement: action,
         reportId: row.id,

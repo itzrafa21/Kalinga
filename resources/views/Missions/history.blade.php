@@ -298,6 +298,7 @@
 
     .mission-status--completed { background: #dcfce7; color: #15803d; }
     .mission-status--rejected { background: #fee2e2; color: #b91c1c; }
+    .mission-status--deactivated { background: #fee2e2; color: #991b1b; }
 
     tr.history-mission-row.history-row-paged-out {
       display: none !important;

@@ -17,6 +17,7 @@ import {
     CAMPAIGN_STATUS,
     campaignAcceptsGoods,
     campaignAcceptsMoney,
+    campaignDisplayStatus,
     campaignStatusLabel,
     donationModeLabel,
     escapeHtml,
@@ -275,7 +276,7 @@ function closeOverlay(id) {
 
 function renderCampaign(c) {
     currentCampaignData = c || null;
-    const status = String(c?.status || "draft");
+    const status = campaignDisplayStatus(c) || "draft";
     const canEdit = canAdminEditCampaign(c);
     if (campaignEditing && !canEdit) {
         campaignEditing = false;

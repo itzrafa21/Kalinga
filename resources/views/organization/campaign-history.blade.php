@@ -190,6 +190,7 @@
     .mission-status--ended { background: #fef3c7; color: #b45309; }
     .mission-status--closed { background: #f3f4f6; color: #4b5563; }
     .mission-status--rejected { background: #fee2e2; color: #b91c1c; }
+    .mission-status--deactivated { background: #fee2e2; color: #991b1b; }
     .mission-status--default { background: #f3f4f6; color: #4b5563; }
 
     #campaignHistoryTable tbody tr:hover td {
