@@ -777,18 +777,6 @@
                   </button>
                 </li>
                 <li>
-                  <button type="button" class="recog-select__option" data-value="attendance_rate" role="option" aria-selected="false">
-                    <i class="ti ti-check recog-select__check" aria-hidden="true"></i>
-                    <span>Attendance rate</span>
-                  </button>
-                </li>
-                <li>
-                  <button type="button" class="recog-select__option" data-value="consecutive_missions" role="option" aria-selected="false">
-                    <i class="ti ti-check recog-select__check" aria-hidden="true"></i>
-                    <span>Consecutive missions</span>
-                  </button>
-                </li>
-                <li>
                   <button type="button" class="recog-select__option" data-value="different_organizations" role="option" aria-selected="false">
                     <i class="ti ti-check recog-select__check" aria-hidden="true"></i>
                     <span>Different organizations</span>
@@ -804,12 +792,6 @@
                   <button type="button" class="recog-select__option" data-value="donation" role="option" aria-selected="false">
                     <i class="ti ti-check recog-select__check" aria-hidden="true"></i>
                     <span>Donation</span>
-                  </button>
-                </li>
-                <li>
-                  <button type="button" class="recog-select__option" data-value="manual_recognition" role="option" aria-selected="false">
-                    <i class="ti ti-check recog-select__check" aria-hidden="true"></i>
-                    <span>Manual recognition</span>
                   </button>
                 </li>
               </ul>

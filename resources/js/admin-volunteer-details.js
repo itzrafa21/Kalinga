@@ -27,6 +27,7 @@ import {
 } from "./volunteer-stats.js";
 import { resolveMissionIdFromApplication } from "./application-storage.js";
 import { donationBadgeStatsForUser } from "./donation-badge-stats.js";
+import { leaderboardRanksForUser } from "./leaderboard-badge-stats.js";
 import {
   ADMIN_CACHE_KEYS,
   invalidateAdminCache,
@@ -116,6 +117,7 @@ let volunteerActivityLoading = false;
 let lastPaintedVolunteer = null;
 /** @type {{ donationCount: number|null, donationRank: number|null }|null} */
 let donationBadgeStats = null;
+let leaderboardRanks = null;
 
 function escapeHtml(text) {
   return String(text ?? "")
@@ -993,6 +995,7 @@ function buildVolunteerFromDoc(userId, data, global = null) {
     volunteerLevel: levelMeta.name || data.volunteerLevel || "",
     donationCount: donationBadgeStats?.donationCount,
     donationRank: donationBadgeStats?.donationRank,
+    leaderboardRanks,
   });
 
   return {
@@ -1429,12 +1432,14 @@ async function loadVolunteer() {
     const cachedGlobal =
       readAdminCache(volunteerDetailKey())?.payload?.record?.global || null;
 
-    const [, snap, donationStats] = await Promise.all([
+    const [, snap, donationStats, ranks] = await Promise.all([
       loadPlatformConfig(),
       getDoc(doc(db, "users", volunteerId)),
       donationBadgeStatsForUser(volunteerId),
+      leaderboardRanksForUser(volunteerId),
     ]);
     donationBadgeStats = donationStats;
+    leaderboardRanks = ranks;
     if (!snap.exists()) {
       setStatus("Volunteer not found.", true);
       return;

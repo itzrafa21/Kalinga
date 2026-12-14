@@ -21,6 +21,11 @@ import {
     donationRankForUser,
     loadDonationCountsByUser,
 } from "./donation-badge-stats.js";
+import {
+    leaderboardRanksForUser,
+    loadPointScoresByUser,
+    pointRankForUser,
+} from "./leaderboard-badge-stats.js";
 
 async function listApprovedVolunteerUserIds(orgId, missionId) {
     const userIds = new Set();
@@ -106,11 +111,15 @@ export async function awardMissionPoints(orgId, missionId, mission) {
         const totalPoints = (Number(user.totalPoints) || 0) + points;
         const missionsCompleted = (Number(user.missionsCompleted) || 0) + 1;
         const level = getLevelForPoints(totalPoints);
+        const leaderboardRanks = await leaderboardRanksForUser(uid, {
+            pendingPoints: points,
+        });
         const badges = evaluateBadgeUnlocks({
             ...user,
             totalPoints,
             missionsCompleted,
             volunteerLevel: level.name,
+            leaderboardRanks,
         });
 
         const durationHours =
@@ -207,7 +216,10 @@ export async function recalculateVolunteerLevelsFromConfig(levels = null) {
     if (!ladder.length) return 0;
 
     const snap = await getDocs(collection(db, "users"));
-    const donationCounts = await loadDonationCountsByUser({ force: true });
+    const [donationCounts, pointScores] = await Promise.all([
+        loadDonationCountsByUser({ force: true }),
+        loadPointScoresByUser({ force: true }),
+    ]);
     let updated = 0;
 
     for (const d of snap.docs) {
@@ -240,6 +252,12 @@ export async function recalculateVolunteerLevelsFromConfig(levels = null) {
                 donationCounts && donationCount > 0
                     ? donationRankForUser(donationCounts, d.id)
                     : null,
+            leaderboardRanks: pointScores
+                ? {
+                      quarterly: pointRankForUser(pointScores, d.id),
+                      yearly: pointRankForUser(pointScores, d.id),
+                  }
+                : null,
         });
 
         const prevBadges = Array.isArray(data.badges) ? data.badges : [];

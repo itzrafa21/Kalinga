@@ -710,18 +710,6 @@ const BADGE_TRIGGER_META = {
         panel: "count",
         awarding: "automatic",
     },
-    attendance_rate: {
-        label: "Attendance rate",
-        thresholdLabel: "Required attendance rate (%)",
-        panel: "count",
-        awarding: "automatic",
-    },
-    consecutive_missions: {
-        label: "Consecutive missions",
-        thresholdLabel: "Required consecutive missions",
-        panel: "count",
-        awarding: "automatic",
-    },
     different_organizations: {
         label: "Different organizations",
         thresholdLabel: "Required organizations",
@@ -738,11 +726,6 @@ const BADGE_TRIGGER_META = {
         thresholdLabel: "Required donations",
         panel: "count",
         awarding: "automatic",
-    },
-    manual_recognition: {
-        label: "Manual recognition",
-        panel: "none",
-        awarding: "manual",
     },
 };
 

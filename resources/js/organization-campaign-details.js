@@ -667,7 +667,7 @@ function paintCampaignChrome(c, { skipOwnershipCheck = false } = {}) {
 
     const deactivated = campaignDisplayStatus(c) === CAMPAIGN_STATUS.DEACTIVATED;
     const addBtn = document.getElementById("addCampaignUpdateBtn");
-    if (addBtn) addBtn.hidden = deactivated;
+    if (addBtn) addBtn.hidden = false;
 
     if (deactivated) {
         const reason = String(c.closedReason || c.rejectionReason || "").trim();

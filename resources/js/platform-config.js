@@ -521,13 +521,19 @@ function specialBadgeUnlocked(badge, userStats, alreadyHas) {
                 userStats?.totalHours
         ) || 0;
     const totalPoints = Number(userStats?.totalPoints) || 0;
-    const attendanceRate = Number(userStats?.attendanceRate);
-    const consecutive = Number(userStats?.consecutiveMissions);
     const orgCount = Number(userStats?.differentOrganizations);
     const donationCount = Number(userStats?.donationCount);
 
-    if (trigger === "manual_recognition" || trigger === "leaderboard_ranking") {
-        return alreadyHas;
+    if (trigger === "leaderboard_ranking") {
+        const period = String(badge.leaderboardPeriod || "quarterly").toLowerCase();
+        const ranks = userStats?.leaderboardRanks;
+        const rank =
+            ranks && Object.prototype.hasOwnProperty.call(ranks, period)
+                ? ranks[period]
+                : userStats?.leaderboardRank;
+        if (rank == null || rank === "") return alreadyHas;
+        const requiredRank = Number(badge.requiredRank) || 1;
+        return Number.isFinite(Number(rank)) && Number(rank) <= requiredRank;
     }
     if (trigger === "donation") {
         if (userStats?.donationCount == null || userStats.donationCount === "") {
@@ -544,20 +550,6 @@ function specialBadgeUnlocked(badge, userStats, alreadyHas) {
     }
     if (trigger === "volunteer_service_hours") {
         return Number.isFinite(requiredValue) && hours >= requiredValue;
-    }
-    if (trigger === "attendance_rate") {
-        return (
-            Number.isFinite(requiredValue) &&
-            Number.isFinite(attendanceRate) &&
-            attendanceRate >= requiredValue
-        );
-    }
-    if (trigger === "consecutive_missions") {
-        return (
-            Number.isFinite(requiredValue) &&
-            Number.isFinite(consecutive) &&
-            consecutive >= requiredValue
-        );
     }
     if (trigger === "different_organizations") {
         return (
