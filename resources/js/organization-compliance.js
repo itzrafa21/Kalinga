@@ -616,11 +616,15 @@ function renderTablePage(rows) {
             const status = orgActionStatus(notice);
             const canRespond = canRespondToNotice(notice);
             const actionLabel = canRespond ? "Respond" : "View";
-            return `<tr data-notice-id="${escapeHtml(notice.threadKey || notice.id)}">
+            return `<tr class="compliance-row" data-notice-id="${escapeHtml(notice.threadKey || notice.id)}" title="View details">
           <td class="col-date">${formatDeadlineCell(notice.reportCreatedAt)}</td>
           <td><span class="compliance-report-id">${escapeHtml(notice.reportDisplayId || notice.reportId || "—")}</span></td>
           <td><span class="compliance-type">${escapeHtml(typeLabel(notice.type))}</span></td>
-          <td>${escapeHtml(notice.targetName || "—")}</td>
+          <td>
+            <button type="button" class="compliance-content-link js-open-notice" data-notice-id="${escapeHtml(notice.threadKey || notice.id)}" title="View details">
+              ${escapeHtml(notice.targetName || "—")}
+            </button>
+          </td>
           <td class="col-date">${formatDeadlineCell(notice.deadlineAt)}</td>
           <td class="col-status">${statusPill(status)}</td>
           <td class="col-actions text-nowrap">
@@ -631,16 +635,15 @@ function renderTablePage(rows) {
         </tr>`;
         })
         .join("");
+}
 
-    tbody.querySelectorAll(".js-open-notice").forEach((btn) => {
-        btn.addEventListener("click", () => {
-            const id = btn.getAttribute("data-notice-id");
-            const notice = buildReportThreads(allNotices).find(
-                (item) => item.threadKey === id || item.id === id
-            );
-            if (notice) openNoticeModal(notice);
-        });
-    });
+function openNoticeFromId(id) {
+    const key = String(id || "").trim();
+    if (!key) return;
+    const notice = buildReportThreads(allNotices).find(
+        (item) => item.threadKey === key || item.id === key
+    );
+    if (notice) openNoticeModal(notice);
 }
 
 function renderTable({ keepPage = false } = {}) {
@@ -921,6 +924,12 @@ function wireUi() {
         });
 
     let searchTimer = null;
+    document.getElementById("orgComplianceBody")?.addEventListener("click", (e) => {
+        const row = e.target.closest("tr[data-notice-id]");
+        if (!row) return;
+        openNoticeFromId(row.getAttribute("data-notice-id"));
+    });
+
     document.getElementById("orgComplianceSearch")?.addEventListener("input", (e) => {
         clearTimeout(searchTimer);
         searchTimer = setTimeout(() => {

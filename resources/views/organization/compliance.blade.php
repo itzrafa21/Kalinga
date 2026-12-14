@@ -144,6 +144,9 @@
       border-right: none;
     }
     #complianceTable tbody tr:nth-child(even) td { background: #f6faf8; }
+    #complianceTable tbody tr.compliance-row {
+      cursor: pointer;
+    }
     #complianceTable tbody tr:hover td { background: #eef6f1; }
     #complianceTable th.col-date,
     #complianceTable td.col-date {
@@ -168,6 +171,24 @@
     .compliance-type {
       font-weight: 600;
       color: #1e3a2f;
+    }
+    .compliance-content-link {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      margin: 0;
+      font: inherit;
+      font-weight: 600;
+      color: #166534;
+      text-align: left;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    .compliance-content-link:hover,
+    .compliance-content-link:focus-visible {
+      color: #14532d;
     }
     .compliance-date-main {
       font-size: 12px;
